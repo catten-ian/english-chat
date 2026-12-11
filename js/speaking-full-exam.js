@@ -85,6 +85,13 @@
     const value = Number(input.value || 0);
     const progressValue = max > min ? (value - min) / (max - min) * 100 : 0;
     input.style.setProperty('--range-progress', progressValue + '%');
+    const slider = input.closest('.exam-official-slider');
+    if (slider) {
+      const width = slider.clientWidth || 165;
+      const position = Math.round(width * progressValue / 100);
+      slider.querySelector('.exam-official-fill').style.width = position + 'px';
+      slider.querySelector('.exam-official-thumb').style.left = position + 'px';
+    }
   }
 
   function saveRange(key, value) {
@@ -246,22 +253,26 @@
     setup.busy = false;
     setScreen('trial', '试音');
     setPhase();
-    content.innerHTML = '<div class="exam-trial">' +
-      '<h1 id="exam-title">请按照图示佩戴耳机</h1>' +
-      '<img class="exam-headset-guide" src="img/exam-assets/exam-headset-guide.png?v=e4b4c9d9965c3a3a" width="615" height="161" alt="话筒略低于嘴巴，距离嘴巴 2–3 厘米。录音时请勿触碰话筒，距离不宜过远或过近。">' +
-      (setup.mode === 'listening'
-        ? '<h2>放音测试</h2><p class="exam-trial-instruction">请播放试音内容，并在界面右下角调节放音音量。</p>'
-        : '<h2>录音、放音测试</h2><p class="exam-trial-instruction">朗读任意一段试音内容，并在界面右下角调节录（放）音音量。</p>') +
-      '<div class="exam-trial-card"><p>生活就像海洋，只有意志坚强的人，才能到达彼岸。</p>' +
-      '<p lang="en">This is an apple, I like apples. Apples are good for our health.</p>' +
-      '<div class="exam-trial-play-row"><button id="output-test" class="exam-play-trial" type="button" aria-label="播放试音"></button></div></div>' +
-      '<div class="exam-trial-buttons">' + (setup.mode === 'listening'
-        ? '<button id="exam-start" type="button">开始听力模拟</button>'
-        : '<button id="input-test" type="button">开始录音</button>' +
-        '<button id="exam-start" type="button" hidden disabled>清晰</button>' +
-        '<button id="retry-test" type="button" hidden>不清晰</button>' +
-        '<button id="replay-test" type="button" hidden>录音回放</button>') + '</div>' +
-      '<audio id="speakingPreview" hidden></audio><p id="exam-status" role="status"></p></div>';
+    content.innerHTML = '<div class="container" data-v-f7bc01d6><div class="flow">' +
+      '<p class="text1" data-v-f7bc01d6>请按照图示佩戴耳机</p>' +
+      '<img class="exam-headset-guide" data-v-f7bc01d6 src="img/exam-assets/exam-headset-guide.png?v=e4b4c9d9965c3a3a" width="615" height="161" alt="话筒略低于嘴巴，距离嘴巴 2–3 厘米。录音时请勿触碰话筒，距离不宜过远或过近。">' +
+      '<p class="text1" data-v-f7bc01d6>' + (setup.mode === 'listening' ? '放音测试' : '录音、放音测试') + '</p>' +
+      '<p class="text2" data-v-f7bc01d6>' + (setup.mode === 'listening'
+        ? '请播放试音内容，并在界面右下角调节放音音量。'
+        : '朗读任意一段试音内容，并在界面右下角调节录（放）音音量。') + '</p>' +
+      '<div class="content" data-v-f7bc01d6><div data-v-f7bc01d6>' +
+      '<p class="text3" data-v-f7bc01d6>生活就像海洋，只有意志坚强的人，才能到达彼岸。</p>' +
+      '<p class="text3" lang="en" data-v-f7bc01d6>This is an apple, I like apples. Apples are good for our health.</p>' +
+      '</div><div data-v-f7bc01d6><button id="output-test" class="play-btn" type="button" aria-label="播放试音" data-v-f7bc01d6></button></div></div>' +
+      '<div class="btns" data-v-f7bc01d6>' + (setup.mode === 'listening'
+        ? '<button id="exam-start" class="btn" type="button" data-v-f7bc01d6>开始听力模拟</button>'
+        : '<button id="input-test" class="btn" type="button" data-v-f7bc01d6>开始录音</button>' +
+        '<button id="exam-start" class="btn" type="button" hidden disabled data-v-f7bc01d6>清晰</button>' +
+        '<button id="retry-test" class="btn" type="button" hidden data-v-f7bc01d6>不清晰</button>' +
+        '<button id="replay-test" class="btn" type="button" hidden data-v-f7bc01d6>录音回放</button>') + '</div>' +
+      '<audio id="speakingPreview" hidden></audio><p id="exam-status" role="status"></p></div></div>';
+    setRangeFill(micVolume);
+    setRangeFill(outputVolume);
     content.querySelector('#output-test').addEventListener('click', playTest);
     content.querySelector('#input-test')?.addEventListener('click', recordTest);
     content.querySelector('#replay-test')?.addEventListener('click', () => void replayTrial());
@@ -274,9 +285,13 @@
   }
 
   function updateTrial() {
+    const playButton = content.querySelector('#output-test');
+    playButton?.classList.toggle('disabled', setup.busy);
+    playButton?.classList.toggle('playing', playButton.dataset.playing === 'true');
     if (setup.mode === 'listening') {
       content.querySelector('#output-test').disabled = setup.busy;
       content.querySelector('#exam-start').disabled = setup.busy;
+      content.querySelector('#exam-start').classList.toggle('disabled', setup.busy);
       return;
     }
     content.querySelector('#output-test').disabled = setup.busy;
@@ -287,6 +302,10 @@
     const hasRecording = content.querySelector('#speakingPreview').hasAttribute('src');
     content.querySelector('#input-test').hidden = hasRecording;
     for (const id of ['exam-start', 'retry-test', 'replay-test']) content.querySelector('#' + id).hidden = !hasRecording;
+    for (const id of ['input-test', 'exam-start', 'retry-test', 'replay-test']) {
+      const button = content.querySelector('#' + id);
+      button?.classList.toggle('disabled', button.disabled);
+    }
   }
 
   function audioView(controller) {
@@ -364,6 +383,7 @@
     setup.busy = true;
     updateTrial();
     playButton.dataset.playing = 'true';
+    playButton.classList.add('playing');
     try {
       report('');
       setPhase('放音', 'sound');
@@ -384,6 +404,7 @@
       setPhase();
       setup.busy = false;
       delete playButton.dataset.playing;
+      playButton.classList.remove('playing');
       updateTrial();
     }
   }

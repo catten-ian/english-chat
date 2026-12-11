@@ -7,6 +7,7 @@
   <title>上海高考英语听说全真模拟 · AI 英语教练</title>
   <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=20260829a">
   <link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=20260829a">
+  <link rel="stylesheet" href="css/shanghai-exam-source.css?v=20261212-source">
   <link rel="stylesheet" href="css/speaking-exam.css?v=2027-exam-4">
   <script defer src="js/speaking-exam-support.js?v=4d13a3fe00517d2b"></script>
   <script defer src="js/storage.js?v=speaking-full-exam"></script>
@@ -21,60 +22,74 @@
   <script defer src="js/speaking-full-exam.js?v=2027-exam-5"></script>
 </head>
 <body>
-  <header class="exam-top">
-    <div class="exam-top-inner">
-      <span>AI 英语教练 · 高考口语全真模拟</span>
-      <a id="exam-return" href="./?version=beta#speaking">退出</a>
-      <button id="exam-exit" type="button" class="exam-exit" hidden>退出</button>
-    </div>
-  </header>
-  <main class="exam-layout" aria-labelledby="exam-title">
-    <section class="exam-paper">
-      <div id="exam-content">
-        <h1 id="exam-title">听力与口语全真模拟</h1>
-        <p id="exam-status" role="status">正在检查登录状态…</p>
+  <div id="examination" class="page" data-v-5141a35c>
+    <header class="exam-top" data-v-5141a35c>
+      <div class="exam-top-inner" data-v-5141a35c>
+        <p data-v-5141a35c title="上海市教育考试院外语听说测试在线考试模拟系统">上海市教育考试院外语听说测试在线考试模拟系统</p>
+        <a id="exam-return" data-v-5141a35c href="./?version=beta#speaking">退出</a>
+        <button id="exam-exit" type="button" class="exam-exit" hidden>退出</button>
       </div>
-    </section>
-    <aside class="exam-controls" aria-label="考场状态">
-      <div id="exam-screen" class="exam-screen">试音</div>
-      <div class="exam-student-info">
-      <section class="exam-candidate" aria-label="考生信息">
-        <h2>考生信息</h2>
-        <img class="exam-avatar" src="img/exam-assets/exam-candidate.webp" width="96" height="130" alt="">
-        <dl>
-          <dt>姓名：</dt><dd id="exam-user">—</dd>
-          <dt>报名号：</dt><dd>—</dd>
-        </dl>
-      </section>
-      <nav id="exam-navigation" aria-label="听力题号" hidden>
-        <div class="exam-nav-caption"><span>听力测试</span><span id="exam-answered">已答 0/20</span></div>
-        <div class="exam-nav-card">
-          <strong>I-Section A</strong><div class="exam-question-numbers" id="exam-section-a"></div>
-          <strong>I-Section B</strong><div class="exam-question-numbers" id="exam-section-b"></div>
+    </header>
+    <main class="exam-layout panel" aria-labelledby="exam-title" data-v-5141a35c>
+      <div class="top" data-v-5141a35c>
+        <section class="exam-paper left" data-v-5141a35c>
+          <div id="exam-content" data-v-5141a35c>
+            <h1 id="exam-title">听力与口语全真模拟</h1>
+            <p id="exam-status" role="status">正在检查登录状态…</p>
+          </div>
+        </section>
+        <aside class="exam-controls right" aria-label="考场状态" data-v-5141a35c>
+          <div id="exam-screen" class="exam-screen title" data-v-5141a35c>试音</div>
+          <div class="exam-student-info" data-v-5141a35c>
+            <section class="exam-candidate" aria-label="考生信息" data-v-5141a35c>
+              <h2 data-v-5141a35c>考生信息</h2>
+              <img class="exam-avatar" src="img/exam-assets/exam-candidate.webp" width="96" height="130" alt="" data-v-5141a35c>
+              <dl data-v-5141a35c>
+                <dt data-v-5141a35c>姓名：</dt><dd id="exam-user" data-v-5141a35c>—</dd>
+                <dt data-v-5141a35c>报名号：</dt><dd data-v-5141a35c>—</dd>
+              </dl>
+            </section>
+            <nav id="exam-navigation" aria-label="听力题号" hidden data-v-5141a35c>
+              <div class="exam-nav-caption" data-v-5141a35c><span data-v-5141a35c>听力测试</span><span id="exam-answered" data-v-5141a35c>已答 0/20</span></div>
+              <div class="exam-nav-card" data-v-5141a35c>
+                <strong data-v-5141a35c>I-Section A</strong><div class="exam-question-numbers" id="exam-section-a" data-v-5141a35c></div>
+                <strong data-v-5141a35c>I-Section B</strong><div class="exam-question-numbers" id="exam-section-b" data-v-5141a35c></div>
+              </div>
+            </nav>
+          </div>
+        </aside>
+      </div>
+      <footer class="exam-progress bottom" id="exam-progress" data-v-5141a35c>
+        <div class="left exam-progress-left" data-v-5141a35c>
+          <span id="exam-phase" class="tip" data-v-5141a35c></span>
+          <div id="exam-clock" class="exam-clock" hidden data-v-5141a35c>
+            <svg class="exam-clock-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="17" r="10"/><path d="M16 11v7l4 2M4 9l5-5m14 0 5 5M8 26l-3 3m19-3 3 3"/></svg>
+            <div><span id="exam-position" data-v-5141a35c></span><progress id="exam-timer" value="0" max="1" aria-label="本阶段剩余时间"></progress></div>
+          </div>
+          <canvas id="exam-wave" class="exam-wave" width="400" height="40" hidden aria-label="试音音量波形" data-v-5141a35c></canvas>
+          <span id="exam-wave-remaining" class="exam-wave-remaining" hidden aria-live="polite" data-v-5141a35c></span>
         </div>
-      </nav>
-      <label class="exam-volume-label" hidden>放音音量调节 <input id="exam-volume" type="range" min="0" max="100" value="75"></label>
-      </div>
-    </aside>
-    <footer class="exam-progress" id="exam-progress">
-      <span id="exam-phase"></span>
-      <div id="exam-trial-controls" class="exam-trial-controls" hidden aria-label="试音音量调节">
-        <label class="exam-range-label" title="麦克风音量" aria-label="麦克风音量"><span class="exam-range-icon exam-range-mic" aria-hidden="true"><svg viewBox="0 0 24 32"><rect x="8" y="1" width="8" height="19" rx="4" fill="currentColor"/><path d="M5 13v4a7 7 0 0 0 14 0v-4M12 24v5m-5 0h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><input id="exam-mic-volume" class="exam-range exam-range-trial" type="range" min="0" max="100" value="75"></label>
-        <label class="exam-range-label" title="放音音量" aria-label="放音音量"><span class="exam-range-icon exam-range-speaker" aria-hidden="true"><svg viewBox="0 0 30 28"><path fill="currentColor" d="M1 8h6l8-6v24l-8-6H1z"/><path d="M19 7a10 10 0 0 1 0 14m4-18a15 15 0 0 1 0 22" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><input id="exam-output-volume" class="exam-range exam-range-trial" type="range" min="0" max="100" value="75"></label>
-      </div>
-      <div id="exam-clock" class="exam-clock" hidden>
-        <svg class="exam-clock-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="17" r="10"/><path d="M16 11v7l4 2M4 9l5-5m14 0 5 5M8 26l-3 3m19-3 3 3"/></svg>
-        <div><span id="exam-position"></span><progress id="exam-timer" value="0" max="1" aria-label="本阶段剩余时间"></progress></div>
-      </div>
-      <canvas id="exam-wave" class="exam-wave" width="400" height="40" hidden aria-label="试音音量波形"></canvas>
-      <span id="exam-wave-remaining" class="exam-wave-remaining" hidden aria-live="polite"></span>
-      <div class="exam-indicators" aria-hidden="true">
-        <span class="exam-mic"><svg viewBox="0 0 24 32"><rect x="8" y="1" width="8" height="19" rx="4" fill="currentColor"/><path d="M5 13v4a7 7 0 0 0 14 0v-4M12 24v5m-5 0h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
-        <span class="exam-speaker"><svg viewBox="0 0 30 28"><path fill="currentColor" d="M1 8h6l8-6v24l-8-6H1z"/><path d="M19 7a10 10 0 0 1 0 14m4-18a15 15 0 0 1 0 22" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
-        <span id="exam-level" class="exam-level"><span></span></span>
-      </div>
-    </footer>
-  </main>
+        <div class="right exam-progress-right" data-v-5141a35c>
+          <div class="exam-indicators" aria-hidden="true" data-v-5141a35c>
+            <span class="exam-mic" data-v-5141a35c><svg viewBox="0 0 24 32"><rect x="8" y="1" width="8" height="19" rx="4" fill="currentColor"/><path d="M5 13v4a7 7 0 0 0 14 0v-4M12 24v5m-5 0h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+            <span class="exam-speaker" data-v-5141a35c><svg viewBox="0 0 30 28"><path fill="currentColor" d="M1 8h6l8-6v24l-8-6H1z"/><path d="M19 7a10 10 0 0 1 0 14m4-18a15 15 0 0 1 0 22" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+            <span id="exam-level" class="exam-level" data-v-5141a35c><span data-v-5141a35c></span></span>
+          </div>
+          <label class="exam-volume-label adjust play" title="放音音量" aria-label="放音音量" hidden data-v-5141a35c>
+            <div class="exam-official-slider" data-v-5141a35c><div class="exam-official-fill" data-v-5141a35c></div><i class="exam-official-thumb" data-v-5141a35c></i><input id="exam-volume" class="exam-official-range" type="range" min="0" max="100" value="75" aria-label="放音音量"></div>
+          </label>
+          <div id="exam-trial-controls" class="exam-trial-controls" hidden aria-label="试音音量调节" data-v-5141a35c>
+            <label class="adjust rec" title="麦克风音量" aria-label="麦克风音量" data-v-5141a35c>
+              <div class="exam-official-slider" data-v-5141a35c><div class="exam-official-fill" data-v-5141a35c></div><i class="exam-official-thumb" data-v-5141a35c></i><input id="exam-mic-volume" class="exam-official-range" type="range" min="0" max="100" value="75" aria-label="麦克风音量"></div>
+            </label>
+            <label class="adjust play" title="放音音量" aria-label="放音音量" data-v-5141a35c>
+              <div class="exam-official-slider" data-v-5141a35c><div class="exam-official-fill" data-v-5141a35c></div><i class="exam-official-thumb" data-v-5141a35c></i><input id="exam-output-volume" class="exam-official-range" type="range" min="0" max="100" value="75" aria-label="放音音量"></div>
+            </label>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
   <dialog id="exam-ready-dialog" class="exam-confirm" aria-label="确认试音">
     <div class="exam-dialog-body">
       <p>请确认您的录音、放音音量大小是否调整至合适位置？</p>

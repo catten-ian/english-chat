@@ -507,3 +507,73 @@ dialog .exam-actions .exam-secondary { border-color: #ccc; }
   body[data-exam-screen="trial"] .exam-wave { grid-column: 1; }
   body[data-exam-screen="trial"] .exam-wave-remaining { grid-column: 2; }
 }
+
+#examination.page .panel.exam-layout {
+  width: min(1115px, calc(100% - 24px));
+  height: min(760px, calc(100dvh - 121px));
+  min-height: min(594px, calc(100dvh - 121px));
+  max-height: min(760px, calc(100dvh - 121px));
+  margin: 30px auto;
+}
+#exam-content .container { width: 100%; min-width: 0; }
+#exam-content .container .flow { width: min(615px, 100%); min-width: 0; }
+#exam-content .container .exam-headset-guide { max-width: 100%; height: auto; object-fit: contain; }
+#examination .exam-official-range {
+  position: absolute;
+  inset: -7px 0;
+  z-index: 2;
+  width: 100%;
+  height: 33px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#examination .exam-official-slider:focus-within .exam-official-thumb {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 660px) {
+  #examination.page .exam-top-inner { width: calc(100% - 20px); }
+  #examination.page .panel.exam-layout {
+    width: 100%;
+    height: calc(100dvh - 58px);
+    min-height: 0;
+    max-height: none;
+    margin: 7px 0 0;
+    border-radius: 0;
+  }
+  #examination.page .panel .top { min-height: 0; flex-direction: column; }
+  #examination.page .panel .top .left.exam-paper { width: 100%; min-height: 0; flex: 1; border-right: 0; }
+  #examination.page .panel .top .right.exam-controls {
+    order: -1;
+    flex: none;
+    width: 100%;
+    min-height: 34px;
+    padding: 0;
+    flex-direction: row;
+    justify-content: flex-start;
+    background: #f9f9f9;
+  }
+  #examination.page .exam-student-info { display: none; }
+  #examination.page .exam-screen { min-height: 34px; padding: 0 10px; font-size: 16px; }
+  #exam-content { padding: 8px 8px 10px; }
+  #exam-content .container .flow { width: 100%; }
+  #exam-content .container .exam-headset-guide { width: min(100%, 615px); }
+  #exam-content .container .content { padding-left: 10px; }
+  #exam-content .container .text3 { font-size: clamp(14px, 4.3vw, 18px); line-height: clamp(42px, 13vw, 60px); }
+  #exam-progress.bottom {
+    height: auto;
+    min-height: 64px;
+    padding: 6px 8px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  #exam-progress .exam-progress-left { width: 100%; min-height: 0; justify-content: center; }
+  #exam-progress .exam-progress-right { width: 100%; min-width: 0; justify-content: center; }
+  #exam-progress .adjust { padding-left: 26px; }
+  #exam-progress .adjust > div { width: clamp(88px, 27vw, 165px); }
+  #exam-progress .adjust > div > div { max-width: 100%; }
+  #exam-progress .exam-trial-controls { width: 100%; padding: 0; align-items: center; justify-content: center; flex-direction: row; gap: 5px; }
+  body[data-exam-screen="trial"] #exam-progress .exam-phase { display: none; }
+}
