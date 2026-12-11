@@ -36,13 +36,13 @@ function renderDictHistory() {
       const tm = new Date(x.t || Date.now());
       const ts = (tm.getMonth() + 1) + '-' + tm.getDate() + ' ' + String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0');
       const hasFeedback = !!x.feedback;
-      return '<div data-action="restore-dict-history" data-arg1="' + i + '"' +
+      return '<button type="button" data-action="restore-dict-history" data-arg1="' + i + '"' +
         ' class="dh-item' + (hasFeedback ? ' has-fb' : '') + '"' +
         ' title="' + (hasFeedback ? '点击回看上次结果' : '该记录没有保存结果（点击会重新查询）') + '">' +
         '<span class="dh-text">' + esc(x.text.length > 28 ? x.text.substring(0, 28) + '…' : x.text) + '</span>' +
         (hasFeedback ? '<span class="dh-fb-badge">📋</span>' : '') +
         '<span class="dh-time">' + esc(ts) + '</span>' +
-        '</div>';
+        '</button>';
     }).join('') +
     '</div>';
 }
@@ -89,7 +89,15 @@ async function queryDict() {
   text = text.replace(/^\/(?:ask|t|translate)(?:\s+|$)/, '').trim();
   if (!text) { toastMsg('请在命令后输入要查询的内容'); input.focus(); return; }
   const btn = document.getElementById('dictBtn');
+  if (btn.disabled) return;
   const resultEl = document.getElementById('dictResult');
+  const book = document.documentElement.dataset.betaLayout === 'book';
+  if (book) {
+    input.classList.remove('beta-lexicon-writing');
+    void input.offsetWidth;
+    input.classList.add('beta-lexicon-writing');
+    resultEl.classList.remove('beta-lexicon-reveal');
+  }
   btn.disabled = true;
   btn.textContent = '查询中...';
   resultEl.innerHTML = '<div class="loading">⏳ 查询中...</div>';
@@ -110,6 +118,7 @@ async function queryDict() {
       html += meanings.map((m, i) => '<div style="padding:8px 0;border-bottom:1px solid var(--border)">' + (i + 1) + '. ' + esc(m) + '<button data-action="quick-add-vocab" data-arg1="' + addWord + '" data-arg2="' + esc(m).replace(/'/g, "\\'") + '" data-argc="2" style="margin-left:8px;border:0;background:var(--primary);color:#fff;border-radius:4px;padding:2px 7px;font-size:11px">+ 生词本</button></div>').join('');
       html += '</div>';
       resultEl.innerHTML = html;
+      if (book) resultEl.classList.add('beta-lexicon-reveal');
       saveDictHistory(text, html);
       btn.disabled = false; btn.textContent = '🔍 查询';
       return;
@@ -163,7 +172,7 @@ async function queryDict() {
     // streamDict 负责首字/空闲超时；不要用固定总时长中止长回复。
     const timeoutCtrl = new AbortController();
     try {
-      const result = await streamAndParseJSON(messages, { temperature: 0.4, maxTokens: null, onRetry: () => { accText = ''; seenFields.clear(); resultEl.innerHTML = '<div class="loading">⏳ 结果格式不完整，正在自动重新查询…</div>'; } }, value => typeof value.type === 'string', (d) => {
+      const result = await streamAndParseJSON(messages, { temperature: 0.4, maxTokens: null, taskType: 'dictionary', taskLabel: '词典查询', onRetry: () => { accText = ''; seenFields.clear(); resultEl.innerHTML = '<div class="loading">⏳ 结果格式不完整，正在自动重新查询…</div>'; } }, value => typeof value.type === 'string', (d) => {
         accText += d;
         const cleanAcc = stripThinking(accText);
         if (cleanAcc === accText && !accText.includes('"')) {
@@ -310,6 +319,7 @@ async function queryDict() {
     }
 
     resultEl.innerHTML = html;
+    if (book) resultEl.classList.add('beta-lexicon-reveal');
     saveDictHistory(text, html);
   } catch (err) {
     resultEl.innerHTML = '<div style="color:var(--red);font-size:13px;padding:12px">⚠️ 查询失败: ' + esc(err.message.substring(0, 100)) + '</div>';

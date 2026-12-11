@@ -11,7 +11,7 @@ const shippingAssets = [
 ];
 
 export default defineConfig(({ command }) => ({
-  base: '/world-game/',
+  base: '/english-beta/world-game/',
   define: { 'import.meta.env.WORLD_GAME_CHARACTER_FILES': JSON.stringify(characterFiles) },
   publicDir: command === 'build' ? false : 'public',
   plugins: [{ name: 'shipping-assets', closeBundle() {

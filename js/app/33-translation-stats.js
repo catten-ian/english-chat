@@ -68,10 +68,6 @@ function trReconcileStatsFromHistory() {
   }
   const history = getSetting('trHistory', []);
   const oldStats = getSetting('trQuestionStats', {});
-  if (!Array.isArray(history) || !history.length) {
-    trHistoryStatsCache = { historyRaw, statsRaw, stats: oldStats };
-    return oldStats;
-  }
   const stats = { ...(oldStats && typeof oldStats === 'object' ? oldStats : {}) };
   const byQuestion = new Map();
   for (const [catKey, bank] of Object.entries(TRANSLATION_BANK)) {
@@ -82,6 +78,40 @@ function trReconcileStatsFromHistory() {
       matches.push({ catKey, catIdx });
       byQuestion.set(key, matches);
     });
+  }
+  let changed = false;
+  // The former aggregate mock-bank categories were renamed by year/session.
+  // Preserve standalone score summaries by relocating them through lastZh.
+  for (const [oldKey, oldStat] of Object.entries(oldStats && typeof oldStats === 'object' ? oldStats : {})) {
+    if (!/^上海高考\s+20\d{2}:\d+$/.test(oldKey) || !oldStat || !oldStat.lastZh) continue;
+    const targets = byQuestion.get(trNormalizeQuestionText(oldStat.lastZh)) || [];
+    for (const target of targets) {
+      const key = trStatKey(target.catKey, target.catIdx);
+      const current = stats[key] || {};
+      const next = {
+        ...current,
+        answered: Math.max(Number(current.answered) || 0, Number(oldStat.answered) || 0),
+        bestScore: Math.max(Number(current.bestScore) || 0, Number(oldStat.bestScore) || 0)
+      };
+      if ((Number(oldStat.lastTime) || 0) >= (Number(current.lastTime) || 0)) {
+        for (const field of ['lastScore', 'lastAnswer', 'lastTime', 'lastFeedback', 'lastZh']) {
+          if (oldStat[field] !== undefined) next[field] = oldStat[field];
+        }
+      }
+      if (JSON.stringify(current) !== JSON.stringify(next)) {
+        stats[key] = next;
+        changed = true;
+      }
+    }
+  }
+  if (!Array.isArray(history) || !history.length) {
+    if (changed) setSetting('trQuestionStats', stats);
+    trHistoryStatsCache = {
+      historyRaw,
+      statsRaw: localStorage.getItem('ai_en_setting_trQuestionStats') || '{}',
+      stats
+    };
+    return stats;
   }
   const recovered = new Map();
   for (const rec of history) {
@@ -105,7 +135,6 @@ function trReconcileStatsFromHistory() {
       recovered.set(key, row);
     }
   }
-  let changed = false;
   for (const [key, row] of recovered) {
     const current = stats[key] || { answered: 0, bestScore: 0, lastScore: 0, lastAnswer: '', lastTime: 0, lastFeedback: '', lastZh: '' };
     const latest = row.latest;

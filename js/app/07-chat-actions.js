@@ -22,10 +22,23 @@ function toggleAnki() {
   if (btn) btn.classList.toggle('active', ankiAutoAdd);
 }
 function toggleAutoRead() {
-  autoReadAloud = !autoReadAloud;
+  setChatAutoRead(!autoReadAloud);
+}
+
+function setChatAutoRead(enabled) {
+  autoReadAloud = enabled;
   setSetting('autoRead', autoReadAloud);
   const btn = document.getElementById('autoReadToggle');
   if (btn) btn.classList.toggle('active', autoReadAloud);
+  const voice = document.getElementById('chatVoiceTts');
+  if (voice) voice.checked = autoReadAloud;
+  if (!enabled && typeof stopChatSpeech === 'function') stopChatSpeech(true);
+}
+
+function autoSpeakChatReply(msgId) {
+  if (!autoReadAloud || document.getElementById('chatArea')?.style.display === 'none') return;
+  const button = document.querySelector(`.msg.ai[data-msg-id="${msgId}"] [data-action="speak-text"]`);
+  if (button) void speakText(button, { automatic: true });
 }
 
 /* ---------- Edit / Delete Message ---------- */
@@ -74,7 +87,7 @@ function cancelEdit(msgId) {
 }
 
 function deleteMessage(msgId) {
-  if (!confirm('确定删除这条消息及其后的所有回复？')) return;
+  if (document.documentElement.dataset.betaLayout !== 'book' && !confirm('确定删除这条消息及其后的所有回复？')) return;
   removeNodeFromTree(msgId);
   if (selectedMsgId === msgId) selectedMsgId = null;
   renderMessages();
@@ -130,7 +143,7 @@ async function callAnalysis(userText, userMsgId, attempt, signal, ctx) {
     const analysisRaw = await callAPI([
       { role: 'system', content: buildAnalysisPrompt() + contextBlock },
       { role: 'user', content: userText }
-    ], { temperature: 0.3, maxTokens: 5000, signal: analysisSignal });
+    ], { grading: true, temperature: 0.3, maxTokens: null, signal: analysisSignal });
 
     // 结果回来时先确认上下文没变，再写任何状态
     if (!analysisStillValid(ctx)) {
@@ -166,7 +179,7 @@ async function callAnalysis(userText, userMsgId, attempt, signal, ctx) {
       } else {
         dbg('ANALYSIS_FAIL', 'failed after 3 attempts');
         if (node) {
-          activeVariant(node).feedback = { analysis: null, error: '分析失败，请重试', corrections: [], extensions: [], new_words: [] };
+          activeVariant(node).feedback = { analysis: null, error: '分析失败，请重试', rawResponse: analysisRaw, corrections: [], extensions: [], new_words: [] };
         }
         updateFeedbackHint(userMsgId);
         renderFeedbackForMsg(userMsgId);
@@ -202,13 +215,14 @@ async function resendFrom(msgId) {
       { role: 'system', content: buildChatPrompt() },
       ...buildApiMessages()
     ];
-    const chatRaw = await callAPI(chatMessages, { signal });
+    const chatRaw = await callAPI(chatMessages, { chat: true, temperature: 1, signal });
     const reply = extractChatReply(chatRaw);
     const aiNode = makeNode('assistant', reply || '(no response)', null);
     appendToEnd(aiNode);
     renderMessages();
     saveConversation(conversation);
     // Analysis call (async, non-blocking)
+    if (typeof chatVoiceEnabled !== 'undefined' && chatVoiceEnabled && reply?.trim()) autoSpeakChatReply(aiNode.id);
     const node = findNode(msgId);
     if (node) {
       activeVariant(node).feedback = null;
@@ -261,6 +275,7 @@ async function sendMessage() {
   const userNode = makeNode('user', text, null);
   appendToEnd(userNode);
   const userMsgId = userNode.id;
+  if (document.documentElement.dataset.betaLayout === 'book') document.dispatchEvent(new Event('beta-write-letter'));
   addUserMessage({ id: userNode.id, role: 'user', content: text, feedback: null });
   input.value = '';
   input.style.height = 'auto';
@@ -367,12 +382,7 @@ async function sendMessage() {
     saveConversation(conversation);
 
     // Auto-read-aloud if enabled
-    if (autoReadAloud && (reply || '').trim()) {
-      setTimeout(() => {
-        const tts = document.querySelector(`.msg.ai[data-msg-id="${aiMsgId}"] .tts-btn`);
-        if (tts) speakText(tts);
-      }, 800);
-    }
+    if ((reply || '').trim()) autoSpeakChatReply(aiMsgId);
 
     // 2. Analysis call — async, non-blocking
     activeVariant(userNode).feedback = null;
@@ -445,6 +455,9 @@ function setSending(v) {
   btn.disabled = v;
   const stopBtn = document.getElementById('stopBtn');
   if (stopBtn) stopBtn.style.display = v ? 'inline-block' : 'none';
+  if (v && typeof stopChatVoiceInput === 'function') stopChatVoiceInput();
+  if (v && typeof stopChatSpeech === 'function') stopChatSpeech();
+  if (typeof renderChatVoiceControls === 'function') renderChatVoiceControls();
 }
 
 function stopSending() {
@@ -484,6 +497,7 @@ function pickTopic(k) {
 
 async function startNewConversation(topic) {
   if (isSending) return;
+  if (typeof stopChatSpeech === 'function') stopChatSpeech();
   if (topic) currentTopic = topic;
   // 新对话前取消旧对话的后台分析任务
   cancelAnalysisTasks();
@@ -503,13 +517,14 @@ async function startNewConversation(topic) {
       { role: 'system', content: buildChatPrompt() },
       { role: 'user', content: 'Hello! Let\'s start a conversation. Please introduce yourself and ask me a question.' }
     ];
-    const content = await callAPI(messages, { chat: true });
+    const content = await callAPI(messages, { chat: true, temperature: 1 });
     const reply = extractChatReply(content);
     const aiNode = makeNode('assistant', reply || content, null);
     appendToEnd(aiNode);
     renderMessages();
     saveConversation(conversation);
     renderSidebar();
+    if (typeof chatVoiceEnabled !== 'undefined' && chatVoiceEnabled) autoSpeakChatReply(aiNode.id);
   } catch (err) {
     removeTyping();
     lastApiError = { message: err.message, time: new Date().toISOString() };
@@ -550,6 +565,8 @@ function resumeConversation(convId) {
   if (isSending) return;
   const conv = loadConversation(convId);
   if (!conv) return;
+  if (typeof stopChatVoiceInput === 'function') stopChatVoiceInput();
+  if (typeof stopChatSpeech === 'function') stopChatSpeech();
   // 切换对话前取消上一个对话的后台分析，避免结果写进新对话
   cancelAnalysisTasks();
   setCurrentConvId(convId);
@@ -579,7 +596,9 @@ function toggleSidebar() {
   document.body.classList.toggle('drawer-open', isMobile() && sidebarOpen);
   const btn = document.getElementById('sidebarToggle');
   if (btn) btn.textContent = sidebarOpen ? '◀' : '▶';
-  try { localStorage.setItem('ai_en_sidebar_open', sidebarOpen ? '1' : '0'); } catch (e) {}
+  if (document.documentElement.dataset.betaLayout !== 'book') {
+    try { localStorage.setItem('ai_en_sidebar_open', sidebarOpen ? '1' : '0'); } catch (e) {}
+  }
   // On mobile, close the right panel when opening the sidebar
   if (isMobile() && sidebarOpen) {
     // Use the panel state helper so the shared backdrop and floating-panel
@@ -598,7 +617,7 @@ function applySidebarPreference() {
   let saved = null;
   try { saved = localStorage.getItem('ai_en_sidebar_open'); } catch (e) {}
   const desktop = window.innerWidth >= 1440;
-  sidebarOpen = !isMobile() && (saved !== null ? saved === '1' : desktop);
+  sidebarOpen = document.documentElement.dataset.betaLayout !== 'book' && (saved !== null ? saved === '1' : desktop);
   const sb = document.getElementById('sidebar');
   const btn = document.getElementById('sidebarToggle');
   if (sb) sb.classList.toggle('open', sidebarOpen);
@@ -673,7 +692,7 @@ function renderSidebar() {
 }
 
 function deleteConv(id) {
-  if (!confirm('确定删除此对话？')) return;
+  if (document.documentElement.dataset.betaLayout !== 'book' && !confirm('确定删除此对话？')) return;
   deleteConversation(id);
   if (getCurrentConvId() === id || getCurrentConvId() === null) {
     const convs = getAllConversations();

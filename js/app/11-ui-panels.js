@@ -202,13 +202,15 @@ function localStorageBackup() {
 
 function backupNow() {
   localStorageBackup();
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'backup', label: '数据备份', stage: '创建快照' }) : null;
   // 服务器端：SQLite 数据库快照（VACUUM INTO）
   try {
     fetch((BACKEND_URL || '') + '/api/backup', { method: 'POST', headers: { ...authHeaders() } }).then(r => r.json()).then(d => {
-      if (d && d.status) toastMsg('✅ 已备份到服务器数据库');
-      else toastMsg('⚠️ 本地已备份，服务器备份失败');
-    }).catch(() => toastMsg('⚠️ 本地已备份，服务器备份失败'));
+      if (d && d.status) { if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '快照校验通过'); toastMsg('✅ 已备份到服务器数据库'); }
+      else { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, new Error('服务器备份失败')); toastMsg('⚠️ 本地已备份，服务器备份失败'); }
+    }).catch(error => { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, error); toastMsg('⚠️ 本地已备份，服务器备份失败'); });
   } catch (e) {
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, e);
     toastMsg('✅ 已本地备份');
   }
 }

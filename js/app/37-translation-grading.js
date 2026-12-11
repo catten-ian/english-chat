@@ -45,6 +45,8 @@ function normalizeTranslationEvaluation(obj) {
 }
 
 // ---- 翻译历史记录 ----
+let trVisibleHistoryRecords = [];
+
 function saveTranslationRecord(rec) {
   if (!rec || !rec.question) return;
   let list = getSetting('trHistory', []);
@@ -72,7 +74,33 @@ function navigateTranslationFeedback(delta) {
 }
 
 function renderTranslateHistory() {
-  const list = getSetting('trHistory', []);
+  const saved = getSetting('trHistory', []);
+  const list = Array.isArray(saved) ? saved.filter(r => r && r.question) : [];
+  // Older sessions may retain the latest answer only in per-question stats.
+  // Recover those records so the bank history is reachable from this panel too.
+  const stats = typeof trReconcileStatsFromHistory === 'function'
+    ? trReconcileStatsFromHistory()
+    : getSetting('trQuestionStats', {});
+  const fingerprints = new Set(list.map(r => String(r.question || '').trim() + '\n' + String(r.userAnswer || '').trim()));
+  for (const [key, stat] of Object.entries(stats && typeof stats === 'object' ? stats : {})) {
+    if (!stat || !stat.lastZh || !stat.lastAnswer || !stat.lastTime) continue;
+    const fingerprint = String(stat.lastZh).trim() + '\n' + String(stat.lastAnswer).trim();
+    if (fingerprints.has(fingerprint)) continue;
+    const sep = key.lastIndexOf(':');
+    const catKey = sep > 0 ? key.slice(0, sep) : '';
+    const catIdx = sep > 0 ? Number(key.slice(sep + 1)) : NaN;
+    list.push({
+      id: stat.lastSubmissionId || 'tr-recovered-' + key + '-' + stat.lastTime,
+      question: stat.lastZh, userAnswer: stat.lastAnswer,
+      score: stat.lastScore === undefined ? '-' : String(stat.lastScore) + '/10',
+      feedback: stat.lastFeedback || '',
+      feedbackHtml: /^\s*</.test(String(stat.lastFeedback || '')) ? stat.lastFeedback : '',
+      action: 'submit', t: stat.lastTime, catKey, catIdx, status: 'done', recovered: true
+    });
+    fingerprints.add(fingerprint);
+  }
+  list.sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+  trVisibleHistoryRecords = list;
   const countEl = document.getElementById('trHistCount');
   if (countEl) countEl.textContent = '(' + list.length + ')';
   const wrap = document.getElementById('trHistoryList');
@@ -111,6 +139,18 @@ function renderTranslateHistory() {
 }
 
 function expandTrRecord(i) {
+  const record = trVisibleHistoryRecords[i];
+  if (record) {
+    const question = String(record.question || '');
+    const title = question.substring(0, 20) + (question.length > 20 ? '…' : '');
+    let feedback = record.feedbackHtml || '';
+    if (!feedback && record.feedback) feedback = '<div class="pf-section"><div class="pf-title">📋 评分反馈</div><div class="pf-highlight md-content">' + renderMD(record.feedback) + '</div></div>';
+    if (!record.feedbackHtml && record.ref) feedback += '<div class="pf-section"><div class="pf-title">📚 参考答案</div><div class="pf-highlight md-content">' + renderMD(record.ref) + '</div></div>';
+    if (record.status === 'pending' || record.score === '评分中') feedback = '<div class="loading">⏳ AI 正在评分…</div>' + feedback;
+    if (!feedback) feedback = '<div class="empty">这条记录没有保存详细评分反馈。</div>';
+    const score = !record.feedbackHtml && record.score && record.score !== 'N/A' ? '<div class="pf-section"><div class="pf-title">🎯 历史评分</div><div class="pf-highlight">' + esc(record.score) + '</div></div>' : '';
+    showModuleFeedback('translation', title, '<div class="pf-section"><div class="pf-title">📝 题目</div><div class="pf-highlight md-content">' + renderMD(question) + '</div><div class="pf-title" style="margin-top:8px">✍️ 你的答案</div><div class="pf-highlight md-content">' + renderMD(record.userAnswer || '(空)') + '</div></div>' + score + feedback, true);
+  }
   const exp = document.getElementById('trRecExp_' + i);
   if (exp) exp.style.display = exp.style.display === 'none' ? 'block' : 'none';
 }
@@ -127,42 +167,44 @@ function clearTranslateHistory() {
 }
 
 async function gradeTranslationSubmission(submission) {
+  const owner = currentUser();
   submission.status = 'pending';
   submission.error = '';
   submission.html = '';
   submission.progress = '';
   saveTranslationRecord({ id: submission.id, question: submission.question, ref: submission.ref, userAnswer: submission.userAnswer, score: '评分中', feedback: '', feedbackHtml: '', action: 'submit', t: submission.submittedAt, catKey: submission.catKey, catIdx: submission.catIdx, status: 'pending' });
   renderTranslateHistory();
-  if (trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager();
+  if (trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager(false);
   try {
     const prompt = buildTranslationEvalPrompt({ zh: submission.question, ref: submission.ref, user: submission.userAnswer, words: submission.words, ruleVersion: submission.ruleVersion });
     const messages = [{ role: 'system', content: prompt + '\n\nNo markdown, no thinking, only valid JSON.' }, { role: 'user', content: 'Chinese: ' + submission.question + '\nUser translation: ' + submission.userAnswer + (submission.ref ? '\nReference: ' + submission.ref : '') + (submission.words.length ? '\nRequired words (must appear): ' + submission.words.join(', ') : '') }];
     let streamed = '', lastPreview = 0, lastPreviewKey = '';
     const result = await streamAndParseJSON(messages, {
-      temperature: 0.3, maxTokens: null, reasoningEffort: 'high',
+      grading: true, taskType: 'grading', taskLabel: '翻译评分', temperature: 0.3, maxTokens: null, reasoningEffort: 'high',
       onRetry: () => {
         streamed = ''; lastPreview = 0; lastPreviewKey = '';
         submission.html = '';
         submission.progress = '⏳ 结果格式不完整，正在自动重新评分…';
-        if (trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager();
+        if (currentUser() === owner && trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager(false);
       },
       onStatus: status => {
         if (submission.progress === status) return;
         submission.progress = status;
-        if (status && trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager();
+        if (status && currentUser() === owner && trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager(false);
       }
     }, isTranslationEvaluation, delta => {
       streamed += delta;
       const now = Date.now();
-      if (now - lastPreview < 700 || trFeedbackItems[trFeedbackPage] !== submission) return;
+      if (currentUser() !== owner || now - lastPreview < 700 || trFeedbackItems[trFeedbackPage] !== submission) return;
       const partial = partialTranslationFeedback(streamed);
       if (!partial) return;
       const previewKey = JSON.stringify(partial);
       if (previewKey === lastPreviewKey) return;
       lastPreview = now; lastPreviewKey = previewKey;
       submission.html = buildTranslationFeedbackHtml(submission, partial);
-      renderTranslationFeedbackPager();
+      renderTranslationFeedbackPager(false);
     });
+    if (currentUser() !== owner) return;
     const obj = normalizeTranslationEvaluation(result.obj);
     submission.status = 'done';
     submission.obj = obj;
@@ -172,10 +214,11 @@ async function gradeTranslationSubmission(submission) {
     trUpdateQuestionStat(submission.catKey, submission.catIdx, { submissionId: submission.id, question: submission.question, userAnswer: submission.userAnswer, score, feedback: submission.html, t: submission.submittedAt });
     if (obj.segments.length) submission.segments = obj.segments;
   } catch (e) {
-    submission.status = 'error'; submission.error = e.message || '请求失败'; submission.html = buildTranslationFeedbackHtml(submission, null, submission.error);
+    if (currentUser() !== owner) return;
+    submission.status = 'error'; submission.error = e.message || '请求失败'; submission.html = buildTranslationFeedbackHtml(submission, null, submission.error) + (e.rawResponse ? '<div style="margin-top:10px">模型原始响应：<pre style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(e.rawResponse) + '</pre></div>' : '');
     saveTranslationRecord({ id: submission.id, question: submission.question, ref: submission.ref, userAnswer: submission.userAnswer, score: '错误', feedback: submission.error, feedbackHtml: submission.html, action: 'submit', t: submission.submittedAt, catKey: submission.catKey, catIdx: submission.catIdx, status: 'error' });
     trUpdateQuestionStat(submission.catKey, submission.catIdx, { submissionId: submission.id, question: submission.question, userAnswer: submission.userAnswer, score: '0', feedback: submission.error, t: submission.submittedAt });
   }
   renderTranslateHistory();
-  if (trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager();
+  if (trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager(false);
 }

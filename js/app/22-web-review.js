@@ -20,7 +20,8 @@ let webReviewState = null;
 // 生词阶段：阶段 1 看英文想中文，连续 N 次「良好/简单」后升入阶段 2 默写
 const VOCAB_REC_STREAK = 3;
 
-function startWebReview() {
+function startWebReview(limit) {
+  const sessionLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 2000) : 2000;
   removeAllModals();
   if (webReviewState && webReviewState.keyHandler) document.removeEventListener('keydown', webReviewState.keyHandler);
   webReviewState = { cardId: null, total: 0, current: 0, correct: 0, queueStats: null, currentQueue: null, history: [], native: false, nativeCards: [], nativeIndex: -1, nativeReviewed: Object.create(null) };
@@ -51,9 +52,9 @@ function startWebReview() {
       if (typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode()) {
         session.native = true;
         modal.innerHTML = '<div style="text-align:center;padding:20px"><div style="font-size:16px;margin-bottom:12px">⏳ 正在读取网页 FSRS 队列…</div><div class="spinner" style="width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto"></div></div>';
-        const response = await nativeSchedulerDueCards({ limit: 2000 });
+        const response = await nativeSchedulerDueCards({ limit: sessionLimit });
         if (webReviewState !== session) return;
-        session.nativeCards = Array.isArray(response && response.data) ? response.data : [];
+        session.nativeCards = Array.isArray(response && response.data) ? response.data.slice(0, sessionLimit) : [];
         session.queueStats = webReviewQueueCounts(session.nativeCards);
         session.total = session.nativeCards.length;
         if (!session.nativeCards.length) {
@@ -319,6 +320,13 @@ function webReviewFieldRaw(cardData, name) {
   return String((f && (f.value !== undefined ? f.value : f)) || '');
 }
 
+function webReviewNormalizeEscapedText(value) {
+  // Some legacy Anki fields contain JavaScript-style escaped apostrophes
+  // (for example, "give one\\'s all"). Apostrophes need no escaping in HTML
+  // text, so remove the stray backslash before displaying or parsing them.
+  return String(value || '').replace(/\\+(['’])/g, '$1');
+}
+
 function webReviewTextFromHTML(raw) {
   const d = document.createElement('div');
   d.innerHTML = String(raw || '');
@@ -327,7 +335,7 @@ function webReviewTextFromHTML(raw) {
   d.querySelectorAll('div, p, li, ul, ol, h1, h2, h3, h4, blockquote').forEach(el => {
     el.prepend('\n'); el.append('\n');
   });
-  return (d.textContent || '').replace(/\r/g, '').replace(/\u00a0/g, ' ').replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n').trim();
+  return webReviewNormalizeEscapedText((d.textContent || '').replace(/\r/g, '').replace(/\u00a0/g, ' ').replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n').trim());
 }
 
 function webReviewFieldText(cardData, name) {
@@ -335,7 +343,7 @@ function webReviewFieldText(cardData, name) {
 }
 
 function webReviewStripHTML(raw) {
-  return String(raw || '')
+  return webReviewNormalizeEscapedText(String(raw || '')
     .replace(/<br\s*\/?>(?:\n)?/gi, '\n')
     .replace(/<\/(?:div|p|li|ul|ol|h[1-4]|blockquote)>/gi, '\n')
     .replace(/<[^>]*>/g, ' ')
@@ -347,7 +355,7 @@ function webReviewStripHTML(raw) {
     .replace(/&#39;/gi, '\'')
     .replace(/[ \t]+/g, ' ')
     .replace(/\s*\n\s*/g, '\n')
-    .trim();
+    .trim());
 }
 
 function webReviewStructuredQuiz(raw) {

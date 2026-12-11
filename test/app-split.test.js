@@ -246,7 +246,20 @@ describe('app.js 拆分完整性', () => {
     for (const p of parts) {
       const head = fs.readFileSync(p, 'utf8').slice(0, 400);
       assert.match(head, /^\/\* =+/, `${path.basename(p)} 缺少头注释`);
-      assert.match(head, /由 js\/app\.js 拆分而来|Extracted from js\/app\//, `${path.basename(p)} 头注释缺少来源说明`);
+      assert.match(head, /由 js\/app\.js 拆分而来|Extracted from js\/app\/|App module: +\S/, `${path.basename(p)} 头注释缺少模块说明`);
+    }
+  });
+
+  test('所有 data-action 动作在各切片中只注册一次', () => {
+    const registrations = new Map();
+    for (const p of parts) {
+      const source = fs.readFileSync(p, 'utf8');
+      for (const match of source.matchAll(/\bregisterAction\(\s*(['"])([^'"]+)\1/g)) {
+        const name = match[2];
+        const previous = registrations.get(name);
+        assert.equal(previous, undefined, `${name} 在 ${path.basename(previous || '')} 与 ${path.basename(p)} 中重复注册`);
+        registrations.set(name, p);
+      }
     }
   });
 

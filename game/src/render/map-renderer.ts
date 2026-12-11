@@ -224,7 +224,7 @@ export function createMapRenderer(canvas: HTMLCanvasElement): Renderer {
     ink.fillText('2D · LIGHTWEIGHT HARBOR', mobile ? 15 : 25, mobile ? height * .61 : height - 87);
   }
   return {
-    setMode() {}, resize, render,
+    ready: Promise.resolve(), setMode() {}, rotateCamera() {}, cameraYaw() { return 0; }, resize, render,
     dispose() { window.removeEventListener('resize', resize); scenery.width = scenery.height = 0; }
   };
 }

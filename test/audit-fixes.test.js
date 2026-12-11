@@ -317,7 +317,7 @@ describe('背景音乐播放逻辑', () => {
         addEventListener() {}
       };
     },
-    navigator: {}, window: {}, BACKEND_URL: '', console,
+    navigator: {}, window: {}, location: { pathname: '/' }, BACKEND_URL: '', console,
     setTimeout, clearTimeout, Date, Math, JSON, isFinite, parseInt, parseFloat, String, Number, Array,
     getSetting: (k, d) => (k in settings ? settings[k] : d),
     setSetting: (k, v) => { settings[k] = v; },
@@ -336,6 +336,17 @@ describe('背景音乐播放逻辑', () => {
     };`;
     vm.runInContext(src + hooks, sandbox);
     T = sandbox.__t;
+  });
+
+  test('音乐地址兼容稳定版挂载前缀与隔离版本 API 前缀', () => {
+    const item = { file: 'Collapsing World - Lightscape.mp3', version: '123-456' };
+    sandbox.location.pathname = '/english/';
+    assert.strictEqual(sandbox.musicAssetUrl(item), '/english/music/Collapsing%20World%20-%20Lightscape.mp3?v=123-456');
+    sandbox.BACKEND_URL = '/api-beta';
+    assert.strictEqual(sandbox.musicAssetUrl(item), '/api-beta/music/Collapsing%20World%20-%20Lightscape.mp3?v=123-456');
+    sandbox.BACKEND_URL = '';
+    sandbox.location.pathname = '/';
+    assert.strictEqual(sandbox.musicAssetUrl(item), '/music/Collapsing%20World%20-%20Lightscape.mp3?v=123-456');
   });
 
   test('播放模式三档循环并持久化', () => {

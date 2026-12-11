@@ -224,7 +224,7 @@
   "notes": [
     "Test the avatar footprint against the union of walkable surfaces; do not shrink each rectangle separately.",
     "Building boxes include roof/eave overhang and are intentionally conservative.",
-    "Current WORLD maxZ16 clips the lighthouse headland; full exploration needs maxZ28.",
+    "World bounds include the lighthouse headland through maxZ28.",
     "All heights include renderer harbor y offset +.025."
   ]
 }

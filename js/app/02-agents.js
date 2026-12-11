@@ -192,41 +192,56 @@ async function readStreamChunk(reader, firstChunk, signal) {
 
 async function streamChat(messages, onDelta, signal, options) {
   options = options || {};
-  const pref = options.chat && typeof chatLlmPreference === 'function' ? chatLlmPreference() : null;
-  const body = { provider: pref ? pref.provider : activeProvider(), model: pref ? pref.textModel : activeTextModel(), messages: messages, temperature: 0.9, max_tokens: 4000, stream: true };
-  const res = await fetch((BACKEND_URL || '') + '/api/proxy/chat/stream', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    signal,
-    body: JSON.stringify(body)
-  });
-  if (!res.ok || !res.body) throw new Error('stream HTTP ' + res.status);
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let full = '';
-  let receivedChunk = false;
-  const handleLine = (line, flush) => {
-    const t = line.trim();
-    if (!t.startsWith('data:')) return;
-    if (flush) buffer = ''; // 尾部行处理时不再回存
-    const delta = consumeSSE(t.slice(5).trim());
-    if (delta) { full += delta; onDelta(delta); }
-  };
-  while (true) {
-    const { done, value } = await readStreamChunk(reader, !receivedChunk, signal);
-    if (done) break;
-    receivedChunk = true;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop();
-    for (const line of lines) handleLine(line, false);
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({
+    type: options.taskType || 'chat', label: options.taskLabel || '流式对话', stage: '等待首字'
+  }) : null;
+  try {
+    const pref = options.chat && typeof chatLlmPreference === 'function' ? chatLlmPreference() : null;
+    const body = { provider: pref ? pref.provider : activeProvider(), model: pref ? pref.textModel : activeTextModel(), messages: messages, temperature: 1, max_tokens: 4000, stream: true };
+    const res = await fetch((BACKEND_URL || '') + '/api/proxy/chat/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      signal,
+      body: JSON.stringify(body)
+    });
+    if (!res.ok || !res.body) throw new Error('stream HTTP ' + res.status);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let full = '';
+    let receivedChunk = false;
+    const handleLine = (line, flush) => {
+      const t = line.trim();
+      if (!t.startsWith('data:')) return;
+      if (flush) buffer = ''; // 尾部行处理时不再回存
+      const delta = consumeSSE(t.slice(5).trim());
+      if (delta) {
+        full += delta;
+        if (taskId && typeof updateAsyncTask === 'function') {
+          updateAsyncTask(taskId, { progress: Math.min(88, 8 + Math.floor(full.length / 24)), stage: '已收到 ' + full.length + ' 字' });
+        }
+        onDelta(delta);
+      }
+    };
+    while (true) {
+      const { done, value } = await readStreamChunk(reader, !receivedChunk, signal);
+      if (done) break;
+      receivedChunk = true;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) handleLine(line, false);
+    }
+    // EOF：flush decoder 的尾部多字节序列，并处理没有换行结尾的最后一行
+    buffer += decoder.decode();
+    for (const line of buffer.split('\n')) { if (line.trim()) handleLine(line, false); }
+    llmLog('streamChat', { ...body, model: res.headers?.get?.('X-AI-Model') || body.model }, full, '');
+    if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '流式回复完成');
+    return full;
+  } catch (error) {
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, error);
+    throw error;
   }
-  // EOF：flush decoder 的尾部多字节序列，并处理没有换行结尾的最后一行
-  buffer += decoder.decode();
-  for (const line of buffer.split('\n')) { if (line.trim()) handleLine(line, false); }
-  llmLog('streamChat', body, full, '');
-  return full;
 }
 
 /* ---------- 增量 JSON 字段渲染（词典/翻译流式时，每个字段完成即渲染） ---------- */
@@ -279,8 +294,15 @@ function renderDictField(key, value, dictType) {
 /* ---------- 流式词典/翻译（与 streamChat 类似，但接受自定义 options） ---------- */
 async function streamDict(messages, options, onDelta, signal) {
   options = options || {};
-  const body = { provider: activeProvider(), model: activeTextModel(), messages: messages, temperature: options.temperature ?? 0.3, max_tokens: options.maxTokens ?? 3000, stream: true };
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({
+    type: options.taskType || (options.grading ? 'grading' : 'dictionary'),
+    label: options.taskLabel || (options.grading ? '评分请求' : '词典 / 翻译'), stage: '等待首字'
+  }) : null;
+  try {
+  const route = options.grading ? { purpose: 'grading' } : { provider: activeProvider(), model: activeTextModel() };
+  const body = { ...route, messages, temperature: options.temperature ?? 0.3, max_tokens: options.maxTokens ?? 3000, stream: true };
   if (options.maxTokens === null) delete body.max_tokens;
+  if (options.grading && options.keepalive) body.stream_keepalive = true;
   if (options.thinking !== undefined) body.thinking = options.thinking;
   if (options.reasoningEffort !== undefined) body.reasoning_effort = options.reasoningEffort;
   const res = await fetch((BACKEND_URL || '') + '/api/proxy/chat/stream', {
@@ -297,6 +319,7 @@ async function streamDict(messages, options, onDelta, signal) {
   let lastReasoningUpdate = 0;
   let finishReason = '';
   let jsonBody = false;
+  let awaitingBody = !!body.stream_keepalive;
   const handleLine = (line) => {
     const t = line.trim();
     if (!t.startsWith('data:')) return;
@@ -304,7 +327,9 @@ async function streamDict(messages, options, onDelta, signal) {
     if (!payload || payload === '[DONE]') return;
     let obj;
     try { obj = JSON.parse(payload); } catch (_) { return; }
-    if (obj.error) throw Object.assign(new Error('模型流式响应报错，请重试'), { code: 'STREAM_UPSTREAM_ERROR' });
+    if (obj.error) throw Object.assign(new Error('模型流式响应报错，请重试'), {
+      code: 'STREAM_UPSTREAM_ERROR', status: Number.isInteger(obj.status) ? obj.status : undefined
+    });
     const choice = obj.choices && obj.choices[0];
     const delta = consumeSSE(payload);
     if (choice && choice.finish_reason) finishReason = choice.finish_reason;
@@ -315,6 +340,9 @@ async function streamDict(messages, options, onDelta, signal) {
     }
     if (delta) {
       full += delta;
+      if (taskId && typeof updateAsyncTask === 'function') {
+        updateAsyncTask(taskId, { progress: Math.min(88, 8 + Math.floor(full.length / 24)), stage: '已收到 ' + full.length + ' 字' });
+      }
       if (typeof options.onStatus === 'function') options.onStatus('');
       onDelta(delta);
     }
@@ -325,6 +353,12 @@ async function streamDict(messages, options, onDelta, signal) {
       if (done) break;
       receivedChunk = true;
       buffer += decoder.decode(value, { stream: true });
+      if (awaitingBody) {
+        // Keepalive comments may arrive fragmented, or alongside a JSON completion.
+        buffer = buffer.replace(/^(?:\s*:[^\r\n]*\r?\n)+/, '').trimStart();
+        if (!buffer || buffer.startsWith(':')) continue;
+        awaitingBody = false;
+      }
       // A few OpenAI-compatible gateways return a JSON completion even for stream:true.
       // The proxy keeps SSE headers, so detect the body instead of trusting Content-Type.
       if (jsonBody || /^\s*\{/.test(buffer)) { jsonBody = true; continue; }
@@ -340,8 +374,13 @@ async function streamDict(messages, options, onDelta, signal) {
     reader.releaseLock();
   }
   if (typeof options.onFinish === 'function') options.onFinish(finishReason);
-  llmLog('streamDict', body, full, '');
+  llmLog('streamDict', { ...body, model: res.headers?.get?.('X-AI-Model') || body.model }, full, '');
+  if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '流式结果完成');
   return full;
+  } catch (error) {
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, error);
+    throw error;
+  }
 }
 
 function addStreamingBubble(msgId) {
@@ -350,7 +389,7 @@ function addStreamingBubble(msgId) {
   const div = document.createElement('div');
   div.className = 'msg ai';
   div.dataset.msgId = msgId;
-  div.innerHTML = '<div class="avatar">🤖</div><div class="bubble ai-bubble"><div class="ai-text"></div></div>';
+  div.innerHTML = '<div class="avatar">🤖</div><div class="bubble ai-bubble"><div class="ai-text"></div><span class="chat-voice-waiting">正在回复…</span></div>';
   m.appendChild(div);
   scrollToBottom();
   return div;

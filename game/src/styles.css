@@ -8,9 +8,10 @@
 html, body, #game-root { width: 100%; height: 100%; min-height: 100%; margin: 0; overflow: hidden; }
 button, textarea { font: inherit; }
 [hidden] { display: none !important; }
+button, kbd, .wg-touch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
-.wg-shell { position: relative; width: 100%; height: 100%; background: #10282e; }
-.wg-shell canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.wg-shell { position: relative; width: 100%; height: 100%; background: #10282e; --wg-control-opacity: .82; --wg-control-scale: 1; }
+.wg-shell canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
 .wg-back { position: absolute; z-index: 3; top: max(24px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right)); color: #e6d4b7; font-size: 12px; text-decoration: none; padding: 10px; border: 1px solid #dcc59f66; border-radius: 4px; background: #182320b8; }
 .wg-objective {
   position: absolute;
@@ -56,6 +57,7 @@ button, textarea { font: inherit; }
 .wg-panel-title { color: #fbf3e7; font-family: Georgia, serif; font-size: 21px; font-weight: 500; }
 .wg-transcript { min-height: 74px; color: #e5e4dc; font-family: Georgia, serif; font-size: 16px; line-height: 1.52; white-space: pre-wrap; }
 .wg-panel form { display: grid; gap: 9px; margin-top: auto; }
+.wg-panel form .wg-newline { display: none; }
 .wg-panel textarea {
   min-height: 84px;
   resize: vertical;
@@ -87,6 +89,9 @@ button, textarea { font: inherit; }
   left: max(22px, env(safe-area-inset-left));
   display: flex;
   gap: 6px;
+  opacity: var(--wg-control-opacity);
+  transform: scale(var(--wg-control-scale));
+  transform-origin: bottom left;
 }
 .wg-controls button { min-width: 58px; transition: border-color 0.15s, background 0.15s, color 0.15s; }
 .wg-controls button:hover:not(.active) { border-color: #e0c7999c; background: #23302bd9; }
@@ -119,22 +124,55 @@ button, textarea { font: inherit; }
   bottom: 82px;
   left: 18px;
   display: none;
-  width: 136px;
-  grid-template-columns: repeat(3, 44px);
-  gap: 4px;
-}
-.wg-touch button {
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid #d9c1979c;
-  border-radius: 3px;
-  background: #182320cf;
-  color: #fff7e9;
+  opacity: var(--wg-control-opacity);
+  transform: scale(var(--wg-control-scale));
+  transform-origin: center;
+  width: 118px;
+  height: 118px;
   touch-action: none;
+  user-select: none;
 }
-.wg-touch button:first-child, .wg-touch button:nth-child(3) { grid-column: 2; }
-.wg-touch button:nth-child(2) { grid-column: 1; grid-row: 2; }
-.wg-touch button:nth-child(4) { grid-column: 3; grid-row: 2; }
+.wg-stick-ring { position: absolute; inset: 0; display: grid; place-items: center; border: 1px solid #d9c19773; border-radius: 50%; background: #18232077; backdrop-filter: blur(4px); }
+.wg-stick-ring::before { content: ''; width: 56%; height: 56%; border: 1px solid #d9c19735; border-radius: 50%; }
+.wg-stick-knob { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px; border: 1px solid #efd39c; border-radius: 50%; background: #d2b17f9c; box-shadow: 0 2px 10px #0007; pointer-events: none; }
+.wg-key-hint { position: absolute; z-index: 3; left: 50%; bottom: 30px; transform: translateX(-50%); color: #eee2c8b8; font-size: 11px; text-shadow: 0 1px 5px #000; pointer-events: none; }
+.wg-interact kbd { margin-left: 6px; padding: 2px 5px; border: 1px solid #d8c19675; border-radius: 3px; font: 11px ui-monospace, monospace; }
+.wg-translate-tip { position: absolute; z-index: 10; left: 50%; bottom: 76px; display: grid; gap: 7px; width: min(340px, calc(100vw - 28px)); padding: 15px 38px 15px 15px; transform: translateX(-50%); border: 1px solid #d9c197a3; border-radius: 5px; background: #17211ff5; box-shadow: 0 12px 42px #060d0dc9; color: #f5ecdd; }
+.wg-translate-tip strong { color: #e7c58f; }
+.wg-translate-tip span { font-size: 14px; line-height: 1.5; }
+.wg-translate-tip button { position: absolute; top: 8px; right: 8px; border: 0; background: none; color: inherit; font-size: 19px; }
+.wg-feedback.is-compact { width: min(330px, calc(100vw - 32px)); height: min(390px, calc(100dvh - 32px)); bottom: auto; }
+.wg-feedback header { cursor: grab; touch-action: none; }
+.wg-feedback header:active { cursor: grabbing; }
+.wg-feedback-actions { display: flex; gap: 6px; }
+.wg-feedback-actions button { min-height: 34px; padding: 6px 9px; }
+.wg-feedback-score { display: inline-block; margin: 13px 0 0; color: #f0cc95; font-size: 21px; }
+.wg-feedback:has(.wg-feedback-score) blockquote { margin-top: 6px; }
+#wg-translate-result { white-space: pre-line; }
+#wg-layout-panel { width: min(360px, calc(100vw - 28px)); padding: 17px; border: 1px solid #d9c197a3; border-radius: 5px; background: #17211f; color: #f5ecdd; }
+#wg-layout-panel::backdrop { background: #071211ad; backdrop-filter: blur(3px); }
+#wg-layout-panel form { display: grid; gap: 14px; }
+#wg-layout-panel header { display: flex; align-items: center; justify-content: space-between; }
+#wg-layout-panel h2 { margin: 0; font: 500 21px Georgia, serif; }
+#wg-layout-panel label { display: grid; grid-template-columns: 1fr auto; gap: 8px; color: #e5dfd1; font-size: 13px; }
+#wg-layout-panel input, #wg-layout-panel select { grid-column: 1 / -1; width: 100%; accent-color: #d4b485; }
+#wg-layout-panel select { min-height: 38px; padding: 6px; border: 1px solid #d9c19770; border-radius: 3px; background: #101817; color: inherit; }
+#wg-layout-panel button { min-height: 38px; padding: 7px 11px; border: 1px solid #d8c1969c; border-radius: 3px; background: #192321; color: inherit; }
+#wg-layout-save { justify-self: end; }
+.wg-shell[data-controls-position="right-bottom"] .wg-controls,
+.wg-shell[data-controls-position="right-top"] .wg-controls { right: max(22px, env(safe-area-inset-right)); left: auto; transform-origin: bottom right; }
+.wg-shell[data-controls-position="left-bottom"] .wg-controls,
+.wg-shell[data-controls-position="right-bottom"] .wg-controls { top: auto; bottom: max(22px, env(safe-area-inset-bottom)); }
+.wg-shell[data-controls-position="left-top"] .wg-controls,
+.wg-shell[data-controls-position="right-top"] .wg-controls { top: max(22px, env(safe-area-inset-top)); bottom: auto; transform-origin: top left; }
+.wg-shell[data-controls-position="right-top"] .wg-controls { transform-origin: top right; }
+.wg-shell[data-controls-position="right-bottom"] .wg-touch,
+.wg-shell[data-controls-position="right-top"] .wg-touch { right: 18px; left: auto; }
+.wg-shell[data-controls-position="left-top"] .wg-touch,
+.wg-shell[data-controls-position="right-top"] .wg-touch { top: 78px; bottom: auto; }
+#wg-translate-toggle.active { border-color: #f0cf9b; background: #cfab79; color: #1b2421; }
+.wg-key-hint { display: block; }
+@media (pointer: coarse) { .wg-key-hint { display: none; } }
 
 .wg-journal {
   width: min(440px, calc(100vw - 32px));
@@ -155,7 +193,7 @@ button, textarea { font: inherit; }
   .wg-objective { max-width: 52vw; }
   .wg-objective strong { font-size: 25px; }
   .wg-panel { top: 15%; right: 16px; width: min(300px, 31vw); padding: 17px; }
-  .wg-touch { display: grid; }
+  .wg-touch { display: block; }
   .wg-interact { right: max(16px, calc(min(300px, 31vw) + 16px)); bottom: 22px; }
 }
 
@@ -165,9 +203,9 @@ button, textarea { font: inherit; }
     left: max(22px, env(safe-area-inset-left));
     bottom: calc(max(22px, env(safe-area-inset-bottom)) + 80px);
     width: 140px;
-    grid-template-columns: repeat(3, 44px);
+    width: 118px;
+    height: 118px;
   }
-  .wg-touch button { min-width: 44px; min-height: 44px; }
   .wg-controls {
     max-width: calc(100% - max(22px, env(safe-area-inset-left)) - max(24px, env(safe-area-inset-right)) - 150px);
     flex-wrap: nowrap;
@@ -201,15 +239,42 @@ button, textarea { font: inherit; }
   .wg-brand span { display: inline; margin-left: 6px; }
   .wg-panel-title { font-size: 17px; }
   .wg-transcript { min-height: 40px; max-height: 68px; overflow: auto; font-size: 14px; }
-  .wg-panel form { grid-template-columns: minmax(0, 1fr) auto; gap: 7px; margin-top: 0; }
+  .wg-panel form { grid-template-columns: minmax(0, 1fr) 42px auto; gap: 7px; margin-top: 0; }
   .wg-panel textarea { min-height: 42px; max-height: 60px; padding: 9px; resize: none; }
-  .wg-panel form button { min-width: 76px; min-height: 42px; }
+  .wg-panel form .wg-newline { display: block; min-width: 42px; min-height: 42px; padding: 7px; font-size: 20px; }
+  .wg-panel form button[type="submit"] { min-width: 68px; min-height: 42px; padding: 8px 10px; }
   .wg-controls { bottom: max(9px, env(safe-area-inset-bottom)); left: 12px; gap: 4px; }
   .wg-controls button { min-width: 47px; min-height: 38px; padding: 7px 9px; }
   .wg-controls #wg-journal { min-width: 100px; }
-  .wg-touch { bottom: calc(37vh + 81px + env(safe-area-inset-bottom)); left: 12px; width: 126px; grid-template-columns: repeat(3, 40px); }
-  .wg-touch button { min-width: 40px; min-height: 40px; }
+  .wg-touch { bottom: calc(37vh + 81px + env(safe-area-inset-bottom)); left: 12px; width: 104px; height: 104px; }
+  .wg-stick-knob { width: 38px; height: 38px; margin: -19px; }
+  .wg-key-hint { display: none; }
+  .wg-feedback { padding: 13px; }
+  .wg-feedback h2 { font-size: 19px; }
+  .wg-feedback-intro { font-size: 12px; }
   .wg-interact { right: 12px; bottom: calc(37vh + 80px + env(safe-area-inset-bottom)); min-width: 106px; min-height: 42px; }
+  #game-root .wg-shell[data-controls-position="left-top"] .wg-controls,
+  #game-root .wg-shell[data-controls-position="right-top"] .wg-controls { top: max(14px, env(safe-area-inset-top)); bottom: auto; }
+  #game-root .wg-shell[data-controls-position="right-bottom"] .wg-controls,
+  #game-root .wg-shell[data-controls-position="right-top"] .wg-controls { right: max(12px, env(safe-area-inset-right)); left: auto; }
+  #game-root .wg-shell[data-controls-position="left-bottom"] .wg-controls,
+  #game-root .wg-shell[data-controls-position="right-bottom"] .wg-controls { top: auto; bottom: max(9px, env(safe-area-inset-bottom)); }
+  #game-root .wg-shell[data-controls-position="right-bottom"] .wg-touch,
+  #game-root .wg-shell[data-controls-position="right-top"] .wg-touch { right: 12px; left: auto; }
+  #game-root .wg-shell[data-controls-position="left-top"] .wg-touch,
+  #game-root .wg-shell[data-controls-position="right-top"] .wg-touch { top: max(72px, calc(env(safe-area-inset-top) + 58px)); bottom: auto; }
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  .wg-shell.is-typing > :not(canvas):not(.wg-panel) { display: none !important; }
+  .wg-shell.is-typing .wg-panel {
+    position: fixed; z-index: 20; top: auto; right: 0; bottom: 0; left: 0;
+    width: 100%; max-width: none; max-height: 100dvh; min-height: 0;
+    padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+    border-radius: 8px 8px 0 0;
+  }
+  .wg-shell.is-typing .wg-transcript { max-height: min(24dvh, 150px); }
+  .wg-shell.is-typing .wg-panel textarea { min-height: 54px; max-height: min(22dvh, 130px); }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

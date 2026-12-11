@@ -97,13 +97,24 @@ function readingPreparedArticle() {
 
 async function readingFetchRssArticle() {
   const configured = String(getSetting('readingRssSource', getSetting('readingRssUrl', 'bbc')));
-  const source = configured === 'guardian' || configured.includes('theguardian.com') ? 'guardian' : 'bbc';
-  const response = await apiFetch('/api/reading/sources?source=' + source, { headers: authHeaders(), signal: AbortSignal.timeout(25000) });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || '时文加载失败');
-  const articles = (result.articles || []).filter(article => Array.isArray(article.paragraphs) && article.paragraphs.join(' ').split(/\s+/).length >= 600);
-  if (!articles.length) throw new Error('RSS 没有足够长的正文');
-  return { ...articles[Math.floor(Math.random() * articles.length)], sourceType: 'rss' };
+  const legacySource = configured.includes('theguardian.com') ? 'guardian' : configured.includes('feeds.bbci.co.uk') ? 'bbc' : '';
+  const allowedSources = ['bbc', 'guardian', 'aljazeera', 'npr', 'pbs', 'dw', 'france24', 'bbcScience', 'scienceDaily', 'nature'];
+  const source = allowedSources.includes(configured) ? configured : (legacySource || 'bbc');
+  const load = async publisher => {
+    const response = await apiFetch('/api/reading/sources?source=' + publisher, { headers: authHeaders(), signal: AbortSignal.timeout(25000) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || '时文加载失败');
+    const articles = (result.articles || []).filter(article => Array.isArray(article.paragraphs) && article.paragraphs.join(' ').split(/\s+/).length >= 600);
+    if (!articles.length) throw new Error('RSS 没有足够长的正文');
+    return { ...articles[Math.floor(Math.random() * articles.length)], sourceType: 'rss' };
+  };
+  try {
+    return await load(source);
+  } catch (error) {
+    if (typeof betaPracticeEnabled !== 'function' || !betaPracticeEnabled()) throw error;
+    const alternatives = ['guardian', 'scienceDaily', 'npr'].filter(publisher => publisher !== source).slice(0, 2);
+    return Promise.any(alternatives.map(load));
+  }
 }
 
 async function readingTranslateHardWords() {
@@ -141,6 +152,15 @@ function readingExportRoot() {
   root.className = 'reading-export-sheet';
   root.style.cssText = 'background:#fff;color:#111;max-width:820px;margin:0 auto;padding:28px;font:16px/1.8 Georgia,"Times New Roman",serif;';
   root.innerHTML = article.innerHTML + (questions ? questions.innerHTML : '');
+  root.querySelectorAll('[data-qg-history], .beta-gr-choice').forEach(el => el.remove());
+  root.querySelectorAll('.beta-gr-options').forEach(el => { el.open = true; });
+  root.querySelectorAll('select[data-beta-gr]').forEach(el => {
+    const inline = el.closest('.reading-inline-control');
+    if (!inline || el.options.length > 5) return;
+    const choices = document.createElement('small');
+    choices.textContent = ' (' + [...el.options].slice(1).map((option, i) => String.fromCharCode(65 + i) + '. ' + option.textContent).join(' / ') + ')';
+    inline.after(choices);
+  });
   root.querySelectorAll('input,select,button').forEach((el) => {
     if (el.matches('input,select')) {
       const blank = document.createElement('span');

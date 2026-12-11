@@ -74,6 +74,25 @@ test('movement trail retains unsent steps while a batch is in flight, preserves 
   assert.ok(trail.take().position.z < 10.2, 'straight-line simplification cannot allow unlimited offline distance');
 });
 
+test('browser navigation math matches the server movement module', () => {
+  const source = require('../shared/world-game-navigation.cjs');
+  const manifest = require('../game/src/content/navigation.json');
+  const browser = loadTs('simulation/navigation.ts', { require: id => {
+    assert.equal(id, '../content/navigation.json');
+    return { default: manifest };
+  } });
+  for (let x = -28; x <= 28; x += 1.37) for (let z = -25; z <= 28; z += 1.61) {
+    assert.equal(browser.isWalkable({ x, z }), source.isWalkable({ x, z }), `walkability differs at ${x}, ${z}`);
+    assert.equal(browser.floorHeightAt(x, z), source.floorHeightAt(x, z), `floor height differs at ${x}, ${z}`);
+  }
+  const points = [{ x: 1.2, z: -10.5 }, { x: 5, z: -8 }, { x: 21, z: -16 }];
+  for (const to of points) {
+    const stepsA = [], stepsB = [];
+    assert.deepEqual(JSON.parse(JSON.stringify(browser.moveSafely(points[0], to, p => stepsA.push(p)))), source.moveSafely(points[0], to, p => stepsB.push(p)));
+    assert.deepEqual(JSON.parse(JSON.stringify(stepsA)), stepsB);
+  }
+});
+
 test('main loop keeps in-flight movement, reconciles rejected paths, resets on chapter switch and aborts on exit', async () => {
   const { document, window } = parseHTML('<html><body><main id="game-root"></main></body></html>');
   const state = { player: { x: 2, z: -8 }, mode: '2d', currentStage: 'low-tide', activeNpcIds: [], clues: [] };
@@ -95,7 +114,8 @@ test('main loop keeps in-flight movement, reconciles rejected paths, resets on c
     } },
     './ui/chapter': { createChapterPanel(root, handlers) { options = handlers; return { update() {}, idle() {}, busy() {}, error() {} }; } },
     './services/journey': { createJourneyApi: () => api }, './services/feedback': { readArchivedFeedback: () => [], mergeArchivedFeedback: value => value },
-    './services/npc-stream': {}, './simulation/input': { movementFromScreen: (mode, x, z) => ({ x, z }) }, './services/movement-trail': { MovementTrail }
+    './services/npc-stream': {}, './simulation/input': { movementFromScreen: (mode, x, z) => ({ x, z }) }, './services/movement-trail': { MovementTrail },
+    './translation-response': { extractTranslationText: () => '' }
   };
   loadTs('main.ts', {
     document, window, location: { search: '?version=beta&view=2d', pathname: '/english-beta/world-game/' },

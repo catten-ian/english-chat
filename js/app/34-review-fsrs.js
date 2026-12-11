@@ -12,8 +12,8 @@ function nativeSchedulerStorageLabel(health) {
 function prefersNativeSchedulerMode() {
   try {
     const preference = localStorage.getItem(NATIVE_SCHEDULER_MODE_KEY);
-    const isDevEntry = typeof BACKEND_URL === 'string' && BACKEND_URL === '/api-dev';
-    return preference === '1' || (isDevEntry && preference !== '0');
+    const prefersWebScheduler = typeof BACKEND_URL === 'string' && ['/api-dev', '/api-beta'].includes(BACKEND_URL);
+    return preference === '1' || (prefersWebScheduler && preference !== '0');
   } catch (_) { return false; }
 }
 

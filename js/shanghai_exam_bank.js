@@ -457,17 +457,30 @@ window.SHANGHAI_EXAM_BANK = {
 (function mergeShanghaiExamBank() {
   const records = (window.SHANGHAI_EXAM_BANK && window.SHANGHAI_EXAM_BANK.records) || [];
   if (typeof TRANSLATION_BANK === 'object' && TRANSLATION_BANK) {
+    const groups = new Map();
     records.forEach(record => {
-      const key = 'shanghai_' + record.year + '_' + record.season;
-      TRANSLATION_BANK[key] = {
-        label: record.label,
-        items: (record.translation || []).map(item => ({
+      const startYear = Math.floor(Number(record.year) / 5) * 5;
+      const endYear = startYear + 4;
+      const key = 'shanghai_gaokao_' + startYear + '_' + endYear;
+      if (!groups.has(key)) groups.set(key, { startYear, endYear, items: [] });
+      const group = groups.get(key);
+      (record.translation || []).forEach(item => {
+        group.items.push({
           zh: item.zh,
           ref: item.ref,
-          words: item.words || []
-        }))
-      };
+          words: item.words || [],
+          source: record.label
+        });
+      });
     });
+    [...groups.entries()]
+      .sort((a, b) => b[1].startYear - a[1].startYear)
+      .forEach(([key, group]) => {
+        TRANSLATION_BANK[key] = {
+          label: '上海高考 ' + group.startYear + '-' + group.endYear + '（' + group.items.length + '题）',
+          items: group.items
+        };
+      });
   }
   if (typeof WRITING_TOPICS !== 'undefined' && Array.isArray(WRITING_TOPICS)) {
     const importedWriting = records

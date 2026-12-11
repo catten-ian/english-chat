@@ -138,7 +138,7 @@ function isGiftLearningRequest(entry) {
   const kind = String(entry.kind || '');
   if (!['chat', 'chat_stream'].includes(kind)) return false;
   const model = String(entry.model || '').toLowerCase();
-  return entry.provider === 'aihub8' ? model === 'gpt-6.1-terra' : model.includes('m3');
+  return entry.provider === 'aihub8' ? !!model.trim() : model.includes('m3');
 }
 
 /* 从 MiniMax 非流式响应里抽 usage。返回 null 表示上游没给。 */

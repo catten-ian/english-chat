@@ -14,9 +14,10 @@ function getSavedCharacters() {
 }
 function settingsVersionSwitchMarkup() {
   const requested = new URLSearchParams(location.search).get('version');
-  const current = requested === 'dev' || requested === 'old' ? requested : 'stable';
+  const current = requested === 'dev' || requested === 'old' ? requested : requested && requested.startsWith('beta') ? 'beta' : 'stable';
   const versions = [
     ['dev', 'DEV', '/english/?version=dev'],
+    ['beta', 'BETA', '/english/?version=beta'],
     ['stable', 'STABLE', '/english/?version=stable'],
     ['old', 'OLD', '/english/?version=old']
   ];
@@ -96,8 +97,9 @@ function openSettings() {
     </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="help">
-      <div style="font-size:14px;font-weight:600;margin-bottom:8px">❓ 帮助</div>
-      <button data-action="open-help-guide" style="padding:6px 14px;border-radius:6px;border:1px solid var(--border);background:#fff;font-size:12px;cursor:pointer">查看使用帮助</button><button data-action="open-feedback" style="margin-left:6px;padding:6px 14px;border-radius:6px;border:1px solid var(--border);background:#fff;font-size:12px;cursor:pointer">提交反馈</button>
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">❓ 帮助与反馈</div>
+      <a href="help.html" target="_blank" rel="noopener" class="settings-help-link">📘 打开帮助文档</a>
+      <button data-action="open-feedback" class="settings-help-link" style="margin-left:6px;cursor:pointer">💬 提交反馈</button>
     </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="characters">
@@ -192,6 +194,9 @@ function openSettings() {
     </div>
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="tts">
         <div style="font-size:13px;font-weight:600;margin-bottom:8px">🔊 TTS 设置</div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin-bottom:8px">
+          <input type="checkbox" id="setChatVoiceAutoTts" ${getSetting('chatVoiceAutoEnableTts', true) ? 'checked' : ''}> 进入 Chat 语音模式时自动开启朗读
+        </label>
         <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">语音速度
           <input id="setTtsRate" type="range" min="0.6" max="1.4" step="0.05" value="${getSetting('ttsRate', 1)}" style="flex:1">
           <span id="setTtsRateValue" style="width:40px;text-align:right">${Number(getSetting('ttsRate', 1)).toFixed(2)}x</span>
@@ -205,6 +210,15 @@ function openSettings() {
           <span id="setTtsDuckRatioValue" style="width:44px;text-align:right;font-size:12px;color:var(--text2)">${ttsDuckRatio === 0 ? '暂停' : ttsDuckRatio + '%'}</span>
         </div>
         <div style="font-size:11px;color:var(--text3)">朗读期间背景音乐压到该音量，结束后自动恢复；0 = 朗读时完全暂停音乐。</div>
+    </div>
+    <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="speaking">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px">🎙️ 听说模拟</div>
+      <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px">
+        <input type="checkbox" id="setSpeakingSyncRecordings" ${getSetting('speakingSyncRecordings', true) !== false ? 'checked' : ''}>
+        <span>录音同步上传服务器
+          <small style="display:block;color:var(--text3);line-height:1.5;margin-top:3px">开启后每道口语题录完会先上传服务器再进入下一题，换设备也可以恢复录音；关闭后只保存在当前浏览器。</small>
+        </span>
+      </label>
     </div>
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="quiz">
       <div style="font-size:14px;font-weight:600;margin-bottom:8px">📝 薄弱点出题策略</div>
@@ -231,7 +245,25 @@ function openSettings() {
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="reading-practice">
       <div style="font-size:14px;font-weight:600;margin-bottom:8px">📚 阅读练习</div>
-      <label>时文来源 <select id="setReadingRssSource"><option value="bbc" ${getSetting('readingRssSource', 'bbc') === 'bbc' ? 'selected' : ''}>BBC</option><option value="guardian" ${getSetting('readingRssSource', 'bbc') === 'guardian' ? 'selected' : ''}>The Guardian</option></select></label>
+      <label>时文来源 <select id="setReadingRssSource">
+        <optgroup label="全球新闻">
+          <option value="bbc" ${getSetting('readingRssSource', 'bbc') === 'bbc' ? 'selected' : ''}>BBC News · 世界</option>
+          <option value="guardian" ${getSetting('readingRssSource', 'bbc') === 'guardian' ? 'selected' : ''}>The Guardian · 世界</option>
+          <option value="aljazeera" ${getSetting('readingRssSource', 'bbc') === 'aljazeera' ? 'selected' : ''}>Al Jazeera English</option>
+          <option value="dw" ${getSetting('readingRssSource', 'bbc') === 'dw' ? 'selected' : ''}>DW</option>
+          <option value="france24" ${getSetting('readingRssSource', 'bbc') === 'france24' ? 'selected' : ''}>France 24</option>
+        </optgroup>
+        <optgroup label="美国新闻">
+          <option value="npr" ${getSetting('readingRssSource', 'bbc') === 'npr' ? 'selected' : ''}>NPR</option>
+          <option value="pbs" ${getSetting('readingRssSource', 'bbc') === 'pbs' ? 'selected' : ''}>PBS NewsHour</option>
+        </optgroup>
+        <optgroup label="科学与环境">
+          <option value="bbcScience" ${getSetting('readingRssSource', 'bbc') === 'bbcScience' ? 'selected' : ''}>BBC · 科学与环境</option>
+          <option value="scienceDaily" ${getSetting('readingRssSource', 'bbc') === 'scienceDaily' ? 'selected' : ''}>ScienceDaily</option>
+          <option value="nature" ${getSetting('readingRssSource', 'bbc') === 'nature' ? 'selected' : ''}>Nature</option>
+        </optgroup>
+      </select></label>
+      <div style="font-size:11px;color:var(--muted);margin:4px 0 8px">来源依据 Feeder RSS 清单；能否提取全文取决于媒体当前的文章页面。</div>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
         <input type="checkbox" id="setReadingGlossary" ${getSetting('readingShowGlossary', true) === false ? '' : 'checked'} style="width:16px;height:16px">
         为超纲难词显示中文释义
@@ -299,10 +331,10 @@ function openSettings() {
         <input type="radio" name="setTrRule" value="" ${!getSetting('translationRuleVersion', null) ? 'checked' : ''} style="margin-top:3px">
         <div>
           <div style="font-size:13px;font-weight:600">🤖 自动</div>
-          <div style="font-size:11px;color:var(--text2);line-height:1.5">选择题库自动判定（上海高考 → 高考版，其他 → 标准版）。这是默认行为。</div>
+          <div style="font-size:11px;color:var(--text2);line-height:1.5">选择题库自动判定（上海高考真题及一、二、三模 → 高考版，其他 → 标准版）。这是默认行为。</div>
         </div>
       </label>
-      <div style="font-size:11px;color:var(--text3);margin-top:6px">注：「必用词」来自题目 JSON 中的「词」字段。当前翻译题库（上海高考 2020-2024 一二三模）共 348 道已注入必用词。</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:6px">注：「必用词」来自题目中的指定词。当前模拟题库共 460 道，另有春/秋季高考真题 49 道；来源待核的试卷会单独标注。</div>
     </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="strategist">
@@ -323,7 +355,7 @@ function openSettings() {
       <div id="keysStatusBox" style="font-size:12px;color:var(--text2)">⏳ 正在读取密钥状态…</div>
       <div id="keysEditor" style="display:none;margin-top:10px">
         <div style="margin-bottom:10px">
-          <div style="font-size:12px;margin-bottom:4px">MiniMax（对话 / 评分 / 出题 / 联网搜索）</div>
+          <div style="font-size:12px;margin-bottom:4px">MiniMax（个人提供商 / 联网搜索）</div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <input id="setKeyMinimax" type="password" placeholder="粘贴新 key（留空不修改）" autocomplete="new-password"
               style="flex:1;min-width:180px;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;outline:none">
@@ -356,7 +388,7 @@ function openSettings() {
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="llm">
       <div style="font-size:14px;font-weight:600;margin-bottom:6px">🤖 大模型与搜索偏好</div>
-      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">默认使用 gpt-6.1-terra；MiniMax M3.1 在主模型失败时自动回退。自定义提供商需在服务端配置对应密钥，浏览器不会保存 API key。</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">评分与赠送额度使用上方显示的平台模型。对话等其他功能可使用配有个人密钥的提供商。密钥由服务端保存。</div>
       <label style="display:block;font-size:12px;margin:6px 0">文本模型
         <select id="setLlmProvider" style="width:100%;padding:6px;margin-top:3px">
           ${Object.entries(LLM_PROVIDER_OPTIONS).map(([id, def]) => `<option value="${id}">${def.label}${id === 'aihub8' ? '（默认）' : ''}</option>`).join('')}
@@ -455,12 +487,15 @@ function openSettings() {
     const cd = document.getElementById('setChatDebateSide'); if (cd) cd.value = cv.side;
   }
   // Check backend status
-  fetch(BACKEND_URL + '/api/health').then(r => r.json()).then(d => {
-    const label = (d && d.status === 'ok') ? '✅ 在线' : ('⚠️ ' + ((d && d.status) || '未知'));
-    document.getElementById('backendStatus').textContent = label + ((d && d.minimax !== undefined) ? (' · MiniMax ' + (d.minimax ? '✓' : '✗')) : '');
-  }).catch(() => {
-    document.getElementById('backendStatus').textContent = '❌ 离线 (需运行 node server.js)';
-  });
+  const backendStatus = modal.querySelector('#backendStatus');
+  if (backendStatus) {
+    fetch(BACKEND_URL + '/api/health').then(r => r.json()).then(d => {
+      const label = (d && d.status === 'ok') ? '✅ 在线' : ('⚠️ ' + ((d && d.status) || '未知'));
+      backendStatus.textContent = label + ((d && d.minimax !== undefined) ? (' · MiniMax ' + (d.minimax ? '✓' : '✗')) : '');
+    }).catch(() => {
+      backendStatus.textContent = '❌ 离线 (需运行 node server.js)';
+    });
+  }
   // 服务与密钥：读取当前状态（掩码 + 来源）
   loadKeysStatus();
   // Auto-check AnkiConnect on settings open
@@ -747,6 +782,8 @@ async function reconnectAnkiConnect() {
 /* ---------- 退出登录 ---------- */
 async function logoutUser() {
   if (!confirm('退出登录？本机缓存将被清空，数据仍在服务器数据库中。')) return;
+  if (typeof stopChatVoiceInput === 'function') stopChatVoiceInput();
+  if (typeof stopChatSpeech === 'function') stopChatSpeech();
   try { await apiLogout(); } catch (e) {}
   // 退出前停掉所有后台任务，避免旧账户的分析结果写入下一个账户
   if (currentAbort) { try { currentAbort.abort(); } catch (e) {} }
@@ -785,12 +822,15 @@ function saveSettings() {
   const llmVisionModel = (document.getElementById('setLlmVisionModel')?.value || '').trim().slice(0, 120);
   const searchProvider = document.getElementById('setSearchProvider')?.value || 'minimax';
   const readingShowGlossary = document.getElementById('setReadingGlossary')?.checked !== false;
-  const readingRssSource = document.getElementById('setReadingRssSource')?.value === 'guardian' ? 'guardian' : 'bbc';
+  const readingRssSourceOptions = ['bbc', 'guardian', 'aljazeera', 'npr', 'pbs', 'dw', 'france24', 'bbcScience', 'scienceDaily', 'nature'];
+  const selectedReadingRssSource = document.getElementById('setReadingRssSource')?.value || 'bbc';
+  const readingRssSource = readingRssSourceOptions.includes(selectedReadingRssSource) ? selectedReadingRssSource : 'bbc';
   const musicEnabledSetting = !!document.getElementById('setMusicEnabled')?.checked;
   const musicAutoNextSetting = !!document.getElementById('setMusicAutoNext')?.checked;
   const ttsDuckSetting = document.getElementById('setTtsDuck') ? !!document.getElementById('setTtsDuck').checked : true;
   const ttsDuckRatioSetting = Math.max(0, Math.min(100, parseInt(document.getElementById('setTtsDuckRatio')?.value, 10) || 0));
   const ttsRateSetting = Math.max(0.6, Math.min(1.4, parseFloat(document.getElementById('setTtsRate')?.value) || 1));
+  const speakingSyncRecordings = document.getElementById('setSpeakingSyncRecordings')?.checked !== false;
   const musicTrackSetting = parseInt(document.getElementById('setMusicTrack')?.value, 10);
   const musicVolumeSetting = parseInt(document.getElementById('setMusicVol')?.value, 10) || 0;
   const userTopic = (document.getElementById('setUserTopic').value || '').trim();
@@ -817,7 +857,6 @@ function saveSettings() {
   const translationRuleVersion = trRuleEl ? (trRuleEl.value || '') : '';
   if (typeof saveChatModeSettings === 'function') saveChatModeSettings();
   ankiAutoAdd = anki;
-  autoReadAloud = autoRead;
   streamChatEnabled = stream;
   strategistEnabled = strategist;
   executorEnabled = executor;
@@ -835,7 +874,9 @@ function saveSettings() {
   setSetting('ankiPreference', ankiPreference);
   setSetting('ankiNeverPublic', ankiNeverPublic && ankiPreference === 'private');
   setSetting('ankiPrivateUrl', /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(ankiPrivateUrl) ? ankiPrivateUrl : 'http://127.0.0.1:8765');
-  setSetting('autoRead', autoRead);
+  setChatAutoRead(autoRead);
+  const chatVoiceAutoEnableTts = document.getElementById('setChatVoiceAutoTts')?.checked ?? getSetting('chatVoiceAutoEnableTts', true);
+  setSetting('chatVoiceAutoEnableTts', chatVoiceAutoEnableTts);
   setSetting('streamChat', stream);
   setSetting('strategistEnabled', strategist);
   setSetting('executorEnabled', executor);
@@ -852,6 +893,7 @@ function saveSettings() {
   setSetting('ttsDuckMusic', ttsDuckSetting);
   setSetting('ttsDuckRatio', ttsDuckRatioSetting);
   setSetting('ttsRate', ttsRateSetting);
+  setSetting('speakingSyncRecordings', speakingSyncRecordings);
   setMusicVol(musicVolumeSetting);
   if (Number.isInteger(musicTrackSetting) && musicTrackSetting >= 0) {
     localStorage.setItem('ai_en_music_idx', String(musicTrackSetting));
@@ -881,6 +923,7 @@ function saveSettings() {
     ankiAutoSync: quizAutoSync,
     ankiAutoAudio: quizAudio,
     autoRead: autoRead,
+    chatVoiceAutoEnableTts,
     streamChat: stream,
     strategistEnabled: strategist,
     executorEnabled: executor,
@@ -898,18 +941,24 @@ function saveSettings() {
     answerFontSize,
     answerFontFamily,
     activeCharacter: activeCharacterId,
-    translationRuleVersion: translationRuleVersion || null
+    translationRuleVersion: translationRuleVersion || null,
+    speakingSyncRecordings
     ,llmProvider, llmTextModel, llmVisionModel, llmVisionProvider, searchProvider
   };
   // 本地快照与服务端保持一致，避免后续 setCurrentConvId 用旧快照覆盖这次保存
   saveSettingsBackup(mergedSettings);
   apiSave('settings', mergedSettings);
   const aBtn = document.getElementById('ankiToggle');
-  const rBtn = document.getElementById('autoReadToggle');
   if (aBtn) aBtn.classList.toggle('active', anki);
-  if (rBtn) rBtn.classList.toggle('active', autoRead);
   applyMusicEnabledUI();
-  document.getElementById('settingsModal').parentElement.remove();
+  const settingsOverlay = document.getElementById('settingsModal')?.parentElement;
+  if (document.documentElement.dataset.betaLayout === 'book' && settingsOverlay) {
+    settingsOverlay.querySelector('#settingsModal').insertAdjacentHTML('beforeend', '<span class="beta-wax-seal" aria-hidden="true">✦</span>');
+    settingsOverlay.classList.add('beta-wax-closing');
+    setTimeout(() => settingsOverlay.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 460);
+  } else {
+    settingsOverlay?.remove();
+  }
   applyAnswerFontSettings();
   if (anki) { syncAnkiReviewData({ force: true }).catch(() => {}); renderAnkiSidebar().catch(() => {}); }
 }

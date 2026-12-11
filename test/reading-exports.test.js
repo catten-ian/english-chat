@@ -60,12 +60,16 @@ test('featured reading uses an offline authored 40-point bank without an AI call
   assert.equal(questions.reduce((sum, q) => sum + (q.type === 'seven' ? 5 : 1), 0), 40);
   assert.equal(questions.filter(q => q.type === 'cloze').length, 20);
   assert.equal(questions.filter(q => q.type === 'grammar').length, 10);
+  const grammar = questions.filter(q => q.type === 'grammar');
+  assert.ok(grammar.some(q => /____/.test(q.q)));
+  assert.ok(grammar.some(q => /\([A-Za-z]/.test(q.q)));
+  assert.ok(new Set(grammar.map(q => q.q.match(/\(([^)]+)\)/)?.[1] || 'no-prompt')).size > 2);
   assert.equal(questions.filter(q => q.type === 'reading').length, 5);
   const cloze = questions.filter(q => q.type === 'cloze');
   assert.ok(new Set(cloze.map(q => q.q)).size === cloze.length);
   assert.ok(new Set(cloze.map(q => q.answer)).size > 1);
   assert.ok(cloze.every(q => !q.q.includes(q.options[q.answer])));
-  assert.ok(questions.filter(q => q.type === 'grammar').every(q => /\([^)]{2,}\)/.test(q.q)));
+  assert.ok(questions.filter(q => q.type === 'grammar').every(q => /(?:\([A-Za-z][A-Za-z -]*\)|____)/.test(q.q)));
   const seven = questions.filter(q => q.type === 'seven');
   assert.equal(seven.length, 1);
   assert.ok(seven.every(q => q.options.length === 7 && q.answer.length === 5));
@@ -83,16 +87,16 @@ test('reading generator returns 40 validated questions with real seven-choose-fi
     generatedTotal: 0,
     callAPI: async messages => {
       const system = messages[0].content;
-      if (system.startsWith('Check every question')) {
+      if (system.startsWith('Check each item')) {
         const questions = JSON.parse(messages[1].content.split('Questions:\n')[1]);
         return JSON.stringify({ ok: true, questions });
       }
       const type = system.match(/all of type (\w+)/)[1];
       const count = Number(system.match(/Return exactly (\d+) questions/)[1]);
       const questions = Array.from({ length: count }, (_, i) => ({
-        type, q: type === 'seven' ? `Passage ${++sandbox.generatedTotal}: (1) ____ (2) ____ (3) ____ (4) ____ (5) ____. Context ${String.fromCharCode(96 + sandbox.generatedTotal)}.` : `${type} question ${++sandbox.generatedTotal}`,
+        type, q: type === 'seven' ? `Passage ${++sandbox.generatedTotal}: (1) ____ (2) ____ (3) ____ (4) ____ (5) ____. Context ${String.fromCharCode(96 + sandbox.generatedTotal)}.` : type === 'grammar' ? `The district ____ its warning system after review ${++sandbox.generatedTotal}.` : `${type} question ${++sandbox.generatedTotal}`,
         options: type === 'seven' ? Array.from({ length: 7 }, (_, n) => `Sentence ${n + 1}`) : ['A', 'B', 'C', 'D'],
-        answer: type === 'seven' ? [0, 1, 2, 3, 4] : type === 'grammar' ? 'completes' : 0, hint: type === 'grammar' ? 'complete' : undefined
+        answer: type === 'seven' ? [0, 1, 2, 3, 4] : type === 'grammar' ? 'revised' : 0
       }));
       return JSON.stringify({ questions });
     }
@@ -105,7 +109,7 @@ test('reading generator returns 40 validated questions with real seven-choose-fi
   assert.equal(questions.reduce((sum, q) => sum + (q.type === 'seven' ? 5 : 1), 0), 40);
   assert.equal(questions.filter(question => question.type === 'reading').length, 5);
   assert.ok(questions.filter(question => question.type === 'seven').every(question => question.options.length === 7 && question.answer.length === 5));
-  assert.ok(questions.filter(question => question.type === 'grammar').every(question => /\([^)]{2,}\)/.test(question.q)));
+  assert.ok(questions.filter(question => question.type === 'grammar').every(question => /(?:\([A-Za-z][A-Za-z -]*\)|____)/.test(question.q)));
 });
 
 test('cloze, grammar, and seven-choose-five are answered inline before reading questions', async () => {
@@ -144,23 +148,30 @@ test('cloze, grammar, and seven-choose-five are answered inline before reading q
   });
   assert.ok(inlineTypes.slice(0, -1).some((type, i) => type !== inlineTypes[i + 1]));
   assert.equal(articleRoot.querySelectorAll('.reading-seven-section').length, 0);
-  assert.equal(articleRoot.querySelectorAll('.reading-seven-passage').length, 5);
+  assert.equal(articleRoot.querySelectorAll('.reading-seven-passage').length, 0);
+  assert.equal(articleRoot.querySelectorAll('.reading-inline-exercise').length, 35);
+  assert.equal(articleRoot.querySelector('.reading-gap-number').textContent, '(1)');
+  assert.equal(articleRoot.querySelectorAll('p').length, article.length, 'exercise injection must preserve source paragraph breaks');
+  assert.equal(articleRoot.querySelectorAll('.reading-task-tag').length, 0);
+  const sevenSelect = articleRoot.querySelector('select[data-gr-gap]');
+  assert.match(sevenSelect.textContent, /A citywide average can hide/);
+  assert.equal(sevenSelect.querySelectorAll('option').length, 8);
   assert.equal(articleRoot.querySelectorAll('.reading-seven-options').length, 1);
   const comprehension = document.querySelector('.reading-comprehension');
   assert.ok(comprehension);
   assert.equal(comprehension.querySelectorAll('input[type="radio"]').length, 20);
+  assert.match(comprehension.querySelector('h4').textContent, /^36\. /);
   assert.ok(articleMarkup.includes('reading-main-article'));
   assert.ok(articleMarkup.indexOf('reading-seven-options-wrap') > articleMarkup.indexOf('reading-main-article'));
   assert.ok(questionMarkup.includes('reading-comprehension'));
   assert.doesNotMatch(articleMarkup + questionMarkup, /参考答案|gr-feedback/);
   assert.doesNotMatch(articleMarkup + questionMarkup, /"answer"\s*:/);
-  assert.match(questionMarkup, /data-reading-submit/);
-  assert.doesNotMatch(questionMarkup, /data-action="reading-practice-submit"/);
+  assert.match(questionMarkup, /data-action="reading-practice-submit"/);
 });
 
 test('seven-choose-five awards partial credit per blank', async () => {
   const result = { textContent: '' };
-  const card = { innerHTML: '', querySelector: () => null };
+  const card = { innerHTML: '', querySelector: () => null, insertAdjacentHTML(_, markup) { this.innerHTML += markup; } };
   const selected = ['0', '1', '9', '3', '9'];
   const document = {
     querySelectorAll: selector => selector.includes('data-gr-gap') ? selected.map(value => ({ value })) : [],
@@ -179,7 +190,7 @@ test('reading generator rejects malformed seven-choose-five answer sets', async 
   const sandbox = {
     AbortSignal,
     callAPI: async messages => {
-      if (messages[0].content.startsWith('Check every question')) return JSON.stringify({ ok: true, questions: JSON.parse(messages[1].content.split('Questions:\n')[1]) });
+      if (messages[0].content.startsWith('Check each item')) return JSON.stringify({ ok: true, questions: JSON.parse(messages[1].content.split('Questions:\n')[1]) });
       return JSON.stringify({ questions: [{ type: 'seven', q: 'Passage (1) ____ (2) ____ (3) ____ (4) ____ (5) ____.', options: ['A', 'B', 'C', 'D'], answer: [0] }] });
     }
   };

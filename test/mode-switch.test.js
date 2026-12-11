@@ -9,9 +9,135 @@ const assert = require('node:assert');
 const { APP_DIR } = require('./helpers');
 
 const SRC = fs.readFileSync(path.join(APP_DIR, 'js', 'app', '15-modes.js'), 'utf8');
+const INDEX = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
+const STYLE = fs.readFileSync(path.join(APP_DIR, 'css', 'style.css'), 'utf8');
 const REVIEW_SRC = ['22-web-review.js', '34-review-fsrs.js']
   .map(file => fs.readFileSync(path.join(APP_DIR, 'js', 'app', file), 'utf8'))
   .join('\n');
+
+test('essay scoring and its follow-up revision survive mode changes and update one practice record', async () => {
+  const writing = fs.readFileSync(path.join(APP_DIR, 'js/app/17-practice.js'), 'utf8');
+  const revisions = fs.readFileSync(path.join(APP_DIR, 'js/app/43-beta-revisions.js'), 'utf8');
+  const submission = 'This is the original submitted essay for the scoring flow. It contains enough words to let us check that the page restores feedback correctly.';
+  const topic = 'Directions: Write an English composition in 120﹣150 words.';
+  const elements = {
+    wText: { value: submission }, wExamType: { value: '高考英语' }, wTopicInput: { value: topic }, wWordCount: {}
+  };
+  const button = {};
+  const settings = new Map();
+  const requests = [];
+  const actions = {};
+  let historyOpen = null;
+  const feedback = [];
+  const annotations = [];
+  const app = vm.createContext({
+    currentMode: 'writing', currentUser: () => 'test', saveAnswerDraft() {},
+    crypto: { randomUUID: () => 'essay-1' },
+    getSetting(key, fallback) { return settings.get(key) ?? fallback; },
+    setSetting(key, value) { settings.set(key, value); },
+    restoreImportedWritingPrompt: text => text,
+    importedExamImageUrls: async () => [],
+    renderImportedExamText: text => text,
+    registerAction(name, fn) { actions[name] = fn; },
+    document: {
+      addEventListener() {},
+      getElementById: id => elements[id],
+      querySelector: selector => selector.includes('submit-writing') ? button :
+        selector.includes('[data-beta-writing-version]') ? historyOpen : null
+    },
+    streamAndParseJSON: (messages, options, validate) => new Promise((resolve, reject) => {
+      requests.push({ messages, options, validate, resolve, reject });
+    }),
+    esc: value => String(value).replace(/</g, '&lt;')
+  });
+  vm.runInContext(writing + '\n' + revisions, app);
+  app.showModuleFeedback = (...args) => feedback.push(args);
+  app.renderSegments = (...args) => annotations.push(args);
+  app.updateWordCount();
+  assert.match(elements.wWordCount.textContent, /练习参考约 200 词/);
+  assert.equal(app.writingLengthGuide(topic, '雅思').practice, '');
+  assert.equal(app.writingLengthGuide('Write 80–100 words.', '高考英语').practice, '');
+  const job = app.submitWriting();
+  assert.equal(button.disabled, true);
+  assert.match(feedback.at(-1)[2], /可以先去做其他练习/);
+  await new Promise(setImmediate); // Allow the grading request to load the prompt attachments.
+  assert.equal(requests.length, 1);
+  assert.doesNotMatch(requests[0].messages[0].content, /sample_sentence/);
+  assert.match(requests[0].messages[0].content, /approximately 200 English words/);
+  app.currentMode = 'translation';
+  const grade = { score: '86/100', segments: [{ text: submission, type: 'correct' }], sample_sentence: 'old example' };
+  requests[0].resolve({ obj: grade });
+  await job;
+  assert.equal(requests.length, 2);
+  const input = JSON.parse(requests[1].messages[1].content);
+  assert.equal(input.originalEssay, submission);
+  assert.equal(input.topic, topic);
+  assert.deepStrictEqual(input.gradingFeedback, grade);
+  assert.match(requests[1].messages[0].content, /comparable sophistication/);
+  assert.match(requests[1].messages[0].content, /approximately 200 English words/);
+  assert.equal(settings.get('betaWritingVersions')[0].grade.score, '86/100');
+  assert.equal(feedback.length, 1);
+  assert.equal(annotations.length, 0);
+  app.currentMode = 'writing';
+  elements.wText.value += ' New draft edit.';
+  app.renderWritingGradeAttempt();
+  assert.match(feedback.at(-1)[2], /查看本次提交的作文/);
+  assert.match(feedback.at(-1)[2], /86\/100/);
+  assert.match(feedback.at(-1)[2], /改进稿生成中/);
+  assert.doesNotMatch(feedback.at(-1)[2], /old example|示范句/);
+  assert.equal(feedback.at(-1)[4], false);
+  assert.equal(annotations.length, 0);
+  elements.wText.value = submission;
+  app.renderWritingGradeAttempt();
+  assert.equal(annotations[0][0][0].text, submission);
+  assert.equal(button.disabled, false);
+  requests[1].reject(new Error('upstream unavailable'));
+  await new Promise(setImmediate);
+  assert.match(feedback.at(-1)[2], /86\/100[\s\S]*重试生成改进稿/);
+  const entry = settings.get('betaWritingVersions')[0];
+  historyOpen = { dataset: { betaWritingVersion: entry.id } };
+  actions['beta-writing-improve'].call({ dataset: { arg1: entry.id } });
+  await new Promise(setImmediate);
+  assert.equal(requests.length, 3);
+  assert.match(feedback.at(-1)[2], /该版原文与批注[\s\S]*改进稿生成中/);
+  const improved = 'The original idea merits further consideration.\n\n<Second paragraph> makes the argument more precise.';
+  assert.ok(requests[2].validate({ improved_essay: improved }));
+  assert.ok(!requests[2].validate({ improved_essay: ' ' }));
+  historyOpen.dataset.betaWritingVersion = 'different-record';
+  const previousFeedback = feedback.at(-1);
+  requests[2].resolve({ obj: { improved_essay: improved } });
+  await new Promise(setImmediate);
+  assert.equal(feedback.at(-1), previousFeedback);
+  assert.equal(settings.get('betaWritingVersions').length, 1);
+  assert.equal(settings.get('betaWritingVersions')[0].improvedEssay, improved);
+  app.openBetaWritingVersion(entry.id);
+  assert.match(feedback.at(-1)[2], /原题[\s\S]*该版原文与批注[\s\S]*86\/100[\s\S]*完整改进稿/);
+  assert.match(feedback.at(-1)[2], /<\/p><p>&lt;Second paragraph>/);
+
+  // Editing the selector must not reassign the current answer to the new topic.
+  elements.wText.style = {};
+  elements.wText.value = 'An unfinished revision of the original essay.';
+  app.updateAnswerPadding = () => {};
+  app.resetAnalysisForMode = () => {};
+  app.beginWritingTopic(app.selectedWritingTopic());
+  app.beginWritingTopic(app.selectedWritingTopic());
+  assert.equal(elements.wText.value, 'An unfinished revision of the original essay.');
+  let annotationsVisible = true;
+  elements.wAnnOverlay = {
+    dataset: { segments: JSON.stringify(grade.segments) },
+    classList: { remove: name => { if (name === 'visible') annotationsVisible = false; } }
+  };
+  elements.wText.style.display = 'none';
+  elements.wTopicInput.value = 'An unrelated essay question';
+  app.beginWritingTopic(app.selectedWritingTopic());
+  assert.equal(elements.wText.value, '');
+  assert.equal(elements.wText.style.display, '');
+  assert.equal(annotationsVisible, false);
+  assert.equal(elements.wAnnOverlay.dataset.segments, undefined);
+  assert.equal(settings.get('betaWritingVersions')[0].topic, topic);
+  assert.equal(settings.get('betaWritingVersions')[0].text, 'An unfinished revision of the original essay.');
+  assert.equal(settings.get('betaWritingVersions')[0].grade.score, '草稿');
+});
 
 test('首页点击当前模式 Chat 仍会进入聊天区', () => {
   const elements = {
@@ -45,6 +171,42 @@ test('首页点击当前模式 Chat 仍会进入聊天区', () => {
   assert.strictEqual(elements.homePage.style.display, 'none');
   assert.strictEqual(elements.chatArea.style.display, 'flex');
   assert.strictEqual(stored.get('ai_en_mode'), 'chat');
+});
+
+test('Game 内共用题型面板在每种题型切换后保持可见', () => {
+  const panel = { style: { display: 'none' } };
+  const buttons = ['reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking']
+    .map(game => ({ dataset: { game }, classList: { toggle() {} } }));
+  const elements = { questionGameArea: panel };
+  const sandbox = {
+    localStorage: { setItem() {} }, location: { href: 'https://www.catten.cyou/english/?version=beta', pathname: '/english/' },
+    document: {
+      body: { classList: { remove() {} } },
+      querySelectorAll(selector) { return selector === '.game-tab' ? buttons : selector === '.game-module' ? [panel] : []; },
+      getElementById(id) { return elements[id] || null; }
+    },
+    setTimeout, clearTimeout,
+    switchMode() {},
+    renderQuestionGame() {},
+    startFocusedReadingGame() {},
+    summaryPracticeInit() {}
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(SRC, sandbox, { filename: '15-modes.js' });
+
+  for (const game of ['reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking']) {
+    sandbox.switchGameTab(game);
+    assert.strictEqual(panel.style.display, 'flex', `${game} should show the shared question panel`);
+  }
+});
+
+test('Game 题型导航在横向空间不足时切换为下拉栏', () => {
+  assert.match(INDEX, /id="gameTabSelect"/);
+  assert.match(SRC, /function updateGameTabOverflow\(\)/);
+  assert.match(INDEX, /data-action="switch-game-select"/);
+  assert.match(STYLE, /\.game-tabs\.game-tabs-overflow \.game-tab-select-wrap/);
+  assert.match(STYLE, /\.game-tabs\.game-tabs-overflow \.game-tab \{ display: none; \}/);
 });
 
 test('填空输入框 Enter 提交后不会冒泡为下一题', () => {

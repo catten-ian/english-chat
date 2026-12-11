@@ -677,8 +677,9 @@ function maybeGenerateQuizQuestions(newWpList) {
 async function ankiAttachAudio(text) {
   if (typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode()) return '';
   // 通过 ElevenLabs TTS 生成音频 → storeMediaFile → 返回 [sound:filename] 字符串
+  if (!text || !getSetting('ankiAutoAudio', false)) return '';
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'audio', label: 'Anki 卡片音频', stage: '生成音频' }) : null;
   try {
-    if (!text || !getSetting('ankiAutoAudio', false)) return '';
     const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + ANKI_TTS_VOICE_ID, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
@@ -696,9 +697,13 @@ async function ankiAttachAudio(text) {
     if (!b64) return '';
     const filename = 'ai_en_' + Date.now() + '.mp3';
     const result = await ankiPostCall({ action: 'storeMediaFile', version: 6, params: { filename, data: b64, deleteExisting: true } });
-    if (result && result.ok) return '[sound:' + filename + ']';
+    if (result && result.ok) {
+      if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '音频已附加');
+      return '[sound:' + filename + ']';
+    }
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, new Error('Anki 未接受音频'));
     return '';
-  } catch (e) { dbg('ANKI_AUDIO', e.message); return ''; }
+  } catch (e) { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, e); dbg('ANKI_AUDIO', e.message); return ''; }
 }
 
 // ---- 批量同步生词本 + 薄弱点到 Anki 卡组 ----

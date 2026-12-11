@@ -9,6 +9,7 @@ import { mergeArchivedFeedback, readArchivedFeedback } from './services/feedback
 import { createNpcStreamReader } from './services/npc-stream';
 import { movementFromScreen } from './simulation/input';
 import { MovementTrail } from './services/movement-trail';
+import { extractTranslationText } from './translation-response';
 
 const root = document.querySelector<HTMLElement>('#game-root')!;
 const accountId = localStorage.getItem('ai_en_user') || sessionStorage.getItem('ai_en_user') || 'guest';
@@ -19,6 +20,7 @@ const hud = createHud(root);
 const canvas = root.querySelector<HTMLCanvasElement>('#wg-canvas')!;
 const renderer = createRenderer(canvas);
 const keys = new Set<string>();
+const stick = { x: 0, y: 0 };
 let last = performance.now(), syncElapsed = 0, saveElapsed = 0, frameId = 0;
 let disposed = false, loadingJourney = false, journeyReady = false;
 let moveRequest: Promise<boolean> | undefined;
@@ -40,7 +42,18 @@ const providerSettings = () => {
 };
 const releaseVersion = new URLSearchParams(location.search).get('version') || '';
 const apiBase = location.pathname.startsWith('/english-beta/') || releaseVersion.startsWith('beta') ? '/api-beta' : location.pathname.startsWith('/english-dev/') || releaseVersion.startsWith('dev') ? '/api-dev' : '';
-root.querySelector<HTMLAnchorElement>('#wg-back')!.href = apiBase === '/api-beta' ? '/english/?version=beta' : apiBase === '/api-dev' ? '/english/?version=dev' : '/';
+const backLink = root.querySelector<HTMLAnchorElement>('#wg-back')!;
+backLink.href = apiBase === '/api-beta' ? '/english/?version=beta' : apiBase === '/api-dev' ? '/english/?version=dev' : '/';
+if (location.hash === '#grimoire') {
+  let returnPath = '';
+  try { returnPath = sessionStorage.getItem('beta_grimoire_return') || ''; } catch { /* Follow the regular back link. */ }
+  if (returnPath.startsWith('/english-beta/') || returnPath === '/?version=beta' || /^\/english\/?\?version=beta$/.test(returnPath)) {
+    const saved = new URL(returnPath, location.origin);
+    if (saved.origin === location.origin) backLink.href = saved.href;
+  }
+  backLink.hash = 'grimoire-return';
+  backLink.textContent = '返回魔法书';
+}
 const api = createJourneyApi({ apiBase, headers, provider: providerSettings });
 const showFeedback = (feedback: Journey['feedback']) => {
   hud.refreshFeedback(mergeArchivedFeedback(feedback.records, archivedFeedback), retryFeedback);
@@ -186,12 +199,12 @@ function interact() {
   state.activeNpc = npc.id;
   hud.openDialogue(npc, async text => {
     const line = root.querySelector<HTMLElement>('#wg-transcript')!;
-    if (!token) { line.textContent = 'Sign in from the English app, then return here.'; return; }
-    if (nearestNpc(state, [npc])?.id !== npc.id) { line.textContent = `Walk back to ${npc.name} to continue speaking.`; return; }
+    if (!token) throw new Error('Sign in from the English app, then return here.');
+    if (nearestNpc(state, [npc])?.id !== npc.id) throw new Error(`Walk back to ${npc.name} to continue speaking.`);
     keys.clear();
     if (moveRequest) await moveRequest;
-    if (!await syncPosition()) { line.textContent = 'Your position could not be confirmed. Wait a moment, then try again.'; return; }
-    if (nearestNpc(state, [npc])?.id !== npc.id) { line.textContent = `Walk back to ${npc.name} to continue speaking.`; return; }
+    if (!await syncPosition()) throw new Error('Your position could not be confirmed. Wait a moment, then try again.');
+    if (nearestNpc(state, [npc])?.id !== npc.id) throw new Error(`Walk back to ${npc.name} to continue speaking.`);
     const controller = new AbortController(); conversationRequest = controller;
     const timeout = setTimeout(() => controller.abort(), 90000);
     let partialAnswer = '';
@@ -202,8 +215,7 @@ function interact() {
       });
       if (!response.ok || !response.body) {
         const detail = await response.json().catch(() => ({}));
-        line.textContent = providerError(response.status, detail) || (response.status === 401 ? 'Sign in from the English app, then return here.' : response.status === 429 ? 'The harbor line or your call allowance is busy. Wait a moment, then try again.' : 'The harbor line was interrupted. Your saved notes are unchanged; please try again.');
-        return;
+        throw new Error(providerError(response.status, detail) || (response.status === 401 ? 'Sign in from the English app, then return here.' : response.status === 429 ? 'The harbor line or your call allowance is busy. Wait a moment, then try again.' : 'The harbor line was interrupted. Your saved notes are unchanged; please try again.'));
       }
       const reader = response.body.getReader(), decoder = new TextDecoder();
       const stream = createNpcStreamReader(text => { partialAnswer = text; line.textContent = text; });
@@ -213,14 +225,18 @@ function interact() {
         stream.push(decoder.decode(value, { stream: true }));
       }
       const result = stream.finish();
-      if (!result.complete) line.textContent = result.text ? `${result.text}\n\nThis reply was interrupted and was not recorded as evidence. You can ask again.` : 'The connection ended before the resident could answer. You can ask again.';
+      if (!result.complete) throw new Error(result.text ? `${result.text}\n\nThis reply was interrupted and was not recorded as evidence. You can ask again.` : 'The connection ended before the resident could answer. You can ask again.');
       // Evidence and English jobs are awarded by the server only after a real
       // successful turn. They are never inferred from text or client keywords.
-      await refreshJourney();
-    } catch {
-      line.textContent = partialAnswer.trim()
+      await refreshJourney().catch(() => undefined);
+    } catch (error) {
+      const errorMessage = typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+        ? error.message : 'The connection was interrupted. You can try speaking again.';
+      const message = partialAnswer.trim()
         ? `${partialAnswer}\n\nThis reply was interrupted and was not recorded as evidence. You can ask again.`
-        : 'The connection was interrupted. You can try speaking again.';
+        : errorMessage;
+      line.textContent = message;
+      throw new Error(message);
     } finally {
       clearTimeout(timeout); if (conversationRequest === controller) conversationRequest = undefined;
       // Even a rejected NPC provider call can have a durable learner-feedback job.
@@ -229,12 +245,19 @@ function interact() {
   });
 }
 root.querySelector<HTMLButtonElement>('#wg-interact')!.addEventListener('click', interact);
+root.querySelector<HTMLButtonElement>('#wg-interact')!.title = 'Talk (E)';
 window.addEventListener('keydown', event => {
   const target = event.target as HTMLElement;
   if (feedbackIsOpen()) { if (event.key === 'Escape') root.querySelector<HTMLButtonElement>('#wg-feedback-close')!.click(); return; }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) || paused()) return;
+  const shortcut = event.key.toLowerCase();
+  if (!event.repeat && shortcut === 'j') root.querySelector<HTMLButtonElement>('#wg-journal')!.click();
+  if (!event.repeat && shortcut === 'f') root.querySelector<HTMLButtonElement>('#wg-feedback-toggle')!.click();
+  if (!event.repeat && shortcut === '2') setMode('2d');
+  if (!event.repeat && shortcut === '3') setMode('3d');
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
-  keys.add(event.key.toLowerCase()); if (event.key.toLowerCase() === 'e' && !event.repeat) interact();
+  keys.add(shortcut);
+  if (shortcut === 'e' && !event.repeat) { event.preventDefault(); interact(); }
 });
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
@@ -242,11 +265,93 @@ root.addEventListener('focusin', event => { if ((event.target as HTMLElement)?.c
 root.addEventListener('click', event => { if ((event.target as HTMLElement)?.closest('#wg-journal, #wg-journal-close, #wg-feedback-toggle, #wg-feedback-close, #wg-chapter-toggle')) keys.clear(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
 root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(button => button.addEventListener('click', () => setMode(button.dataset.mode as typeof state.mode)));
-root.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(button => {
-  const key = button.dataset.move!;
-  button.addEventListener('pointerdown', event => { event.preventDefault(); if (paused()) return; button.setPointerCapture(event.pointerId); keys.add(key); });
-  const up = () => keys.delete(key);
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, up);
+const stickRoot = root.querySelector<HTMLElement>('#wg-stick');
+const stickKnob = root.querySelector<HTMLElement>('#wg-stick-knob');
+const updateStick = (event: PointerEvent) => {
+  if (!stickRoot || !stickKnob) return;
+  const rect = stickRoot.getBoundingClientRect();
+  const radius = Math.min(rect.width, rect.height) * .34;
+  const dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2);
+  const length = Math.hypot(dx, dy), scale = length > radius ? radius / length : 1;
+  stick.x = dx * scale / radius; stick.y = dy * scale / radius;
+  stickKnob.style.transform = `translate(${stick.x * radius}px, ${stick.y * radius}px)`;
+  stickRoot.setAttribute('aria-valuetext', `Horizontal ${stick.x.toFixed(1)}, vertical ${stick.y.toFixed(1)}`);
+};
+stickRoot?.addEventListener('pointerdown', event => { event.preventDefault(); if (paused()) return; stickRoot.setPointerCapture(event.pointerId); updateStick(event); });
+stickRoot?.addEventListener('pointermove', event => { if (stickRoot.hasPointerCapture(event.pointerId)) updateStick(event); });
+const releaseStick = () => { stick.x = 0; stick.y = 0; if (stickKnob) stickKnob.style.transform = ''; stickRoot?.setAttribute('aria-valuetext', 'Centered'); };
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) stickRoot?.addEventListener(name, releaseStick);
+
+let cameraPointer: { id: number; x: number; y: number } | undefined;
+let selectionTranslationEnabled = false;
+try { selectionTranslationEnabled = localStorage.getItem('bellweather:selection-translation') === 'true'; } catch { /* Optional browser preference. */ }
+const translateToggle = root.querySelector<HTMLButtonElement>('#wg-translate-toggle')!;
+const translateTip = root.querySelector<HTMLElement>('#wg-translate-tip')!;
+const gameShell = root.querySelector<HTMLElement>('.wg-shell')!;
+const talkInput = root.querySelector<HTMLTextAreaElement>('#wg-input')!;
+talkInput?.addEventListener('focus', () => gameShell?.classList.add('is-typing'));
+talkInput?.addEventListener('blur', () => setTimeout(() => {
+  if (document.activeElement !== talkInput) gameShell?.classList.remove('is-typing');
+}, 120));
+translateToggle?.setAttribute('aria-pressed', String(selectionTranslationEnabled));
+translateToggle?.classList.toggle('active', selectionTranslationEnabled);
+translateToggle?.addEventListener('click', () => {
+  selectionTranslationEnabled = !selectionTranslationEnabled;
+  translateToggle.setAttribute('aria-pressed', String(selectionTranslationEnabled));
+  translateToggle.classList.toggle('active', selectionTranslationEnabled);
+  try { localStorage.setItem('bellweather:selection-translation', String(selectionTranslationEnabled)); } catch { /* Keep the preference for this page. */ }
+  if (translateTip) translateTip.hidden = true;
+});
+root.querySelector<HTMLButtonElement>('#wg-translate-close')?.addEventListener('click', () => { if (translateTip) translateTip.hidden = true; });
+root.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse' && (event.target as HTMLElement).closest('button, textarea, input, dialog, aside')) return;
+  if (event.target instanceof HTMLCanvasElement) cameraPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+});
+root.addEventListener('pointermove', event => {
+  if (!cameraPointer || cameraPointer.id !== event.pointerId) return;
+  const dx = event.clientX - cameraPointer.x, dy = event.clientY - cameraPointer.y;
+  cameraPointer.x = event.clientX; cameraPointer.y = event.clientY;
+  renderer.rotateCamera(-dx * .006, dy * .004);
+});
+const releaseCamera = (event: PointerEvent) => { if (cameraPointer?.id === event.pointerId) cameraPointer = undefined; };
+root.addEventListener('pointerup', releaseCamera); root.addEventListener('pointercancel', releaseCamera);
+let selectionTimer: ReturnType<typeof setTimeout> | undefined;
+let translationSequence = 0;
+const translateCurrentSelection = (target: EventTarget | null) => {
+  if (!selectionTranslationEnabled || (target instanceof HTMLElement && target.closest('button, textarea, input, dialog:not(#wg-journal-panel), #wg-feedback-panel, #wg-translate-tip, .wg-controls, .wg-touch'))) return;
+  const selection = window.getSelection(), text = selection?.toString().trim() || '';
+  if (!text || text.length > 80 || !/[A-Za-z]/.test(text)) return;
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+  if (!range || !root.contains(range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement)) return;
+  const sequence = ++translationSequence;
+  const selectedWords = text.split(/\s+/).filter(Boolean).length;
+  const mode = /[.!?;:]/.test(text) || selectedWords > 5 ? 'sentence' : selectedWords > 1 ? 'phrase' : 'word';
+  const contextElement = range.commonAncestorContainer instanceof Element
+    ? range.commonAncestorContainer.closest('p, li, blockquote')
+    : range.commonAncestorContainer.parentElement?.closest('p, li, blockquote');
+  const context = contextElement?.textContent?.trim().slice(0, 320) || '';
+  root.querySelector('#wg-translate-word')!.textContent = text;
+  root.querySelector('#wg-translate-result')!.textContent = `Looking up ${mode}…`;
+  translateTip.hidden = false;
+  fetch(`${apiBase}/api/proxy/chat`, { method: 'POST', headers: headers(), body: JSON.stringify({ ...providerSettings(), messages: [
+    { role: 'system', content: `You are the English selection tutor inside a story game. The selected text is a ${mode}; answer in Chinese, tailored to this exact selection. Be useful but compact and never invent context. Return plain text with line breaks, no markdown tables. For a word: give lemma, IPA, part of speech, numbered core senses with the context-relevant sense first, one natural bilingual example, two useful collocations, and a brief distinction from a near-synonym when valuable. For a phrase: give phrase type and whole-phrase meaning, explain important component roles, give one bilingual example and two related collocations. For a sentence: give a natural Chinese translation, explain clause structure and key grammar, then explain only the important vocabulary and phrases. Do not list every token. Context: ${context || '(not available)'}` },
+    { role: 'user', content: `Selected ${mode}: ${text}${context ? `\nSurrounding sentence: ${context}` : ''}` }
+  ], temperature: 0.2, max_tokens: 1800 }) }).then(async response => {
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Translation unavailable');
+    const answer = extractTranslationText(data);
+    if (!answer) throw new Error('Translation unavailable');
+    if (sequence === translationSequence) root.querySelector('#wg-translate-result')!.textContent = answer.trim();
+  }).catch(() => { if (sequence === translationSequence) root.querySelector('#wg-translate-result')!.textContent = 'Translation is unavailable right now.'; });
+};
+document.addEventListener('selectionchange', () => {
+  if (!selectionTranslationEnabled) return;
+  if (selectionTimer !== undefined) clearTimeout(selectionTimer);
+  selectionTimer = setTimeout(() => {
+    const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : undefined;
+    const anchor = range?.commonAncestorContainer;
+    translateCurrentSelection(anchor instanceof Element ? anchor : anchor?.parentElement || null);
+  }, 250);
 });
 function syncPosition(): Promise<boolean> {
   if (!token || !journeyReady || disposed) return Promise.resolve(false);
@@ -287,8 +392,9 @@ function frame(now: number) {
     if (keys.has('s') || keys.has('arrowdown') || keys.has('down')) dz += 1;
     if (keys.has('a') || keys.has('arrowleft') || keys.has('left')) dx -= 1;
     if (keys.has('d') || keys.has('arrowright') || keys.has('right')) dx += 1;
+    dx += stick.x; dz += stick.y;
   }
-  const movement = movementFromScreen(state.mode, dx, dz);
+  const movement = movementFromScreen(state.mode, dx, dz, renderer.cameraYaw?.() ?? 0);
   movePlayer(state, movement.x, movement.z, dt, token && journeyReady ? point => movementTrail.append(point) : undefined); syncElapsed += dt; saveElapsed += dt;
   if (syncElapsed >= .5) { syncElapsed = 0; if (!loadingJourney) void syncPosition(); }
   updateNearby(); renderer.render(state, dt);

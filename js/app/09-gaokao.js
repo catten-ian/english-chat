@@ -7,8 +7,22 @@
 /* ---------- Gaokao Translation Question Bank ---------- */
 let _gaokaoExams = [];
 let _gaokaoPushed = new Set();
-let _gaokaoSearch = '';
 let _gaokaoCurrentExam = null;
+let _gaokaoLoadId = 0;
+
+function bundledGaokaoExams() {
+  const exams = new Map();
+  for (const row of window.SHANGHAI_PRACTICE_BANK?.translate || []) {
+    if (!row.paperTitle || !row.prompt) continue;
+    if (!exams.has(row.paperTitle)) exams.set(row.paperTitle, {
+      exam: row.paperTitle, year: row.year, q_count: 0, bundled: [], category: row.category
+    });
+    const exam = exams.get(row.paperTitle);
+    exam.bundled.push(row);
+    exam.q_count++;
+  }
+  return [...exams.values()];
+}
 
 async function loadGaokaoList(force) {
   // 如果当前在翻译题库模式，调用 renderTrBankPanel
@@ -19,19 +33,26 @@ async function loadGaokaoList(force) {
     return;
   }
   if (!isAuthed()) return;
+  const loadId = ++_gaokaoLoadId;
+  const isCurrent = () => loadId === _gaokaoLoadId && modeEl?.value === 'gaokao';
   const el = document.getElementById('gaokaoList');
+  const detail = document.getElementById('gaokaoDetail');
+  if (detail) detail.style.display = 'none';
+  if (el) el.style.display = 'block';
   if (el) el.innerHTML = '<div class="empty" style="padding:18px 0">⏳ 加载中...</div>';
   const data = await apiGaokaoExams();
-  if (!data) { if (el) el.innerHTML = '<div class="empty" style="color:var(--red)">❌ 加载失败</div>'; return; }
-  _gaokaoExams = data.exams || [];
-  const pushedData = await apiGaokaoPushed();
-  _gaokaoPushed = new Set(pushedData.ids || []);
-  renderGaokaoList();
-  const sEl = document.getElementById('gaokaoSearch');
-  if (sEl && !sEl._bound) {
-    sEl._bound = true;
-    sEl.addEventListener('input', e => { _gaokaoSearch = e.target.value.trim(); renderGaokaoList(); });
+  if (!isCurrent()) return;
+  _gaokaoExams = data?.exams?.length ? data.exams : bundledGaokaoExams();
+  if (!data && !_gaokaoExams.length) { if (el) el.innerHTML = '<div class="empty" style="color:var(--red)">❌ 加载失败</div>'; return; }
+  if (!_gaokaoExams.some(exam => !exam.bundled)) {
+    _gaokaoPushed = new Set();
+    renderGaokaoList();
+    return;
   }
+  const pushedData = await apiGaokaoPushed();
+  if (!isCurrent()) return;
+  _gaokaoPushed = new Set(pushedData?.ids || []);
+  renderGaokaoList();
 }
 
 function bindTrBankSearch() {
@@ -42,15 +63,30 @@ function bindTrBankSearch() {
   }
 }
 
+function questionBankSearchTerms(query) {
+  return String(query || '').normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+}
+
+function questionBankMatches(terms, ...values) {
+  if (!terms.length) return true;
+  const content = values.flat(2).filter(value => typeof value === 'string' || typeof value === 'number')
+    .join(' ').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
+  return terms.every(term => content.includes(term));
+}
+
+function gaokaoPromptWithoutHint(text) {
+  return trNormalizeQuestionText(String(text || '').normalize('NFKC').replace(/\([^()]*\)\s*[.。]?\s*$/, ''));
+}
+
 function renderGaokaoList() {
   const el = document.getElementById('gaokaoList');
   if (!el) return;
+  el.style.display = 'block';
+  const detail = document.getElementById('gaokaoDetail');
+  if (detail) detail.style.display = 'none';
   if (!_gaokaoExams.length) { el.innerHTML = '<div class="empty" style="padding:18px 0">题库为空</div>'; return; }
-  const search = _gaokaoSearch.toLowerCase();
-  const filtered = _gaokaoExams.filter(e => {
-    if (!search) return true;
-    return (e.exam || '').toLowerCase().includes(search) || (e.year || '').includes(search);
-  });
+  const terms = questionBankSearchTerms(document.getElementById('bankSearch')?.value);
+  const filtered = _gaokaoExams.filter(e => questionBankMatches(terms, e.exam, e.year, e.category));
   if (!filtered.length) { el.innerHTML = '<div class="empty">无匹配结果</div>'; return; }
   // 按年份倒序、分组显示
   const byYear = {};
@@ -64,20 +100,15 @@ function renderGaokaoList() {
   for (const y of years) {
     html += `<div style="font-weight:700;color:var(--primary);margin:8px 0 4px;font-size:13px">📅 ${y}年 (${byYear[y].length}套)</div>`;
     for (const e of byYear[y]) {
-      const pushedCount = e.first_id && e.last_id ? Math.max(0, e.last_id - e.first_id + 1 - countUnpushedInExam(e)) : 0;
       // 简单标记：每套的 first_id 在 _gaokaoPushed 中则认为已部分推送
       const isPushed = _gaokaoPushed.has(e.first_id);
-      html += `<div class="gaokao-exam-item" data-action="open-gaokao-exam" data-arg1="${esc(e.exam).replace(/'/g, "&#39;")}" style="padding:8px 10px;border:1px solid var(--border);border-radius:6px;margin-bottom:4px;cursor:pointer;font-size:12px;background:${isPushed ? '#f0f9ff' : '#fff'};position:relative">
+      html += `<button type="button" class="qb-item gaokao-exam-item" data-action="open-gaokao-exam" data-arg1="${esc(e.exam).replace(/'/g, "&#39;")}">
         <div style="font-weight:600">${esc(e.exam)}</div>
         <div style="font-size:11px;color:var(--text2);margin-top:2px">${e.q_count} 道翻译题 ${isPushed ? '<span style="color:var(--green);margin-left:6px">✓ 已推送</span>' : ''}</div>
-      </div>`;
+      </button>`;
     }
   }
   el.innerHTML = html;
-}
-
-function countUnpushedInExam(exam) {
-  return exam.last_id - exam.first_id + 1;
 }
 
 async function openGaokaoExam(examName) {
@@ -89,7 +120,33 @@ async function openGaokaoExam(examName) {
     detail.style.display = '';
     detail.innerHTML = '<div class="empty" style="padding:20px 0">⏳ 加载题目...</div>';
   }
+  const bundled = _gaokaoExams.find(exam => exam.exam === examName)?.bundled;
+  if (bundled && detail) {
+    mergeShGaokaoBank();
+    const prompts = new Map();
+    const promptsWithoutHints = new Map();
+    for (const [catKey, bank] of Object.entries(TRANSLATION_BANK)) {
+      bank.items.forEach((item, index) => {
+        const target = { catKey, index };
+        const exact = trNormalizeQuestionText(item.zh);
+        if (prompts.has(exact)) return;
+        prompts.set(exact, target);
+        const key = gaokaoPromptWithoutHint(item.zh);
+        promptsWithoutHints.set(key, promptsWithoutHints.has(key) ? null : target);
+      });
+    }
+    detail.innerHTML = '<button type="button" class="dict-btn" data-action="back-gaokao-list">← 返回列表</button>' +
+      '<h3>' + esc(examName) + '</h3>' + bundled.map((row, index) => {
+        const target = prompts.get(trNormalizeQuestionText(row.prompt)) || promptsWithoutHints.get(gaokaoPromptWithoutHint(row.prompt));
+        return '<div class="qb-item"><b>' + (index + 1) + '. ' + esc(row.prompt) + '</b>' +
+          (target ? '<button type="button" class="dict-btn" data-action="tr-select-question" data-arg1="' +
+            esc(target.catKey) + '" data-arg2="' + target.index + '" data-argc="2">去作答</button>' : '') +
+          (row.ref ? '<details><summary>参考译文</summary>' + esc(row.ref) + '</details>' : '') + '</div>';
+      }).join('');
+    return;
+  }
   const data = await apiGaokaoExam(examName);
+  if (_gaokaoCurrentExam !== examName || document.getElementById('bankModeSel')?.value !== 'gaokao') return;
   if (!data) { if (detail) detail.innerHTML = '<div class="empty" style="color:var(--red)">❌ 加载失败</div>'; return; }
   renderGaokaoDetail(data);
 }

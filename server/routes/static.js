@@ -61,11 +61,55 @@ function sendFile(res, abs, cacheControl) {
   });
 }
 
+function sendListeningRecording(req, res, abs) {
+  fs.stat(abs, (error, info) => {
+    if (error || !info.isFile() || !info.size) { sendJson(res, 404, { error: 'not found' }); return; }
+    const headers = {
+      'Content-Type': 'audio/mpeg',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff'
+    };
+    let start = 0;
+    let end = info.size - 1;
+    const range = req?.headers.range;
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (match && match[1]) {
+        start = Number(match[1]);
+        if (match[2]) end = Math.min(end, Number(match[2]));
+      } else if (match && match[2]) {
+        start = Math.max(0, info.size - Number(match[2]));
+      } else {
+        start = info.size;
+      }
+      if (start > end) {
+        res.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + info.size });
+        res.end();
+        return;
+      }
+      headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + info.size;
+    }
+    headers['Content-Length'] = end - start + 1;
+    res.writeHead(range ? 206 : 200, headers);
+    if (req?.method === 'HEAD') { res.end(); return; }
+    const stream = fs.createReadStream(abs, { start, end });
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
+  });
+}
+
 function serveStatic(res, pathname, opts) {
   // URL pathname 保留百分号编码，需解码以支持中文文件名；解码失败直接拒绝
   let decoded;
   try { decoded = decodeURIComponent(pathname); } catch (e) { sendJson(res, 400, { error: 'bad request' }); return; }
   if (decoded.includes('\0')) { sendJson(res, 400, { error: 'bad request' }); return; }
+
+  if (decoded === '/help.html' || decoded === '/speaking-exam.html' || decoded === '/speaking-review.html') {
+    sendFile(res, path.join(path.dirname(INDEX_FILE), decoded.slice(1)));
+    return;
+  }
 
   // The public dev entry is /english?version=dev.  Its HTML uses relative
   // assets, so serve the dev checkout's index with a base path marker; the
@@ -91,6 +135,10 @@ function serveStatic(res, pathname, opts) {
     }
     const abs = resolveInside(root, decoded.slice(prefix.length));
     if (!abs) { sendJson(res, 404, { error: 'not found' }); return; }
+    if (prefix === '/img/' && /^\/img\/listening\/(?:exams\/)?[a-z0-9-]+\.mp3$/.test(decoded)) {
+      sendListeningRecording(opts?.request, res, abs);
+      return;
+    }
     // Music URLs include the source file version, so audio can be kept in the
     // browser cache for a long time without serving a stale replacement.
     sendFile(res, abs, prefix === '/music/' ? 'public, max-age=31536000, immutable' : undefined);

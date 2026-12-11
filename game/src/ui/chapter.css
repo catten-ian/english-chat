@@ -47,8 +47,7 @@
   #game-root #wg-feedback-toggle, #game-root #wg-chapter-toggle { grid-column: span 3; }
   #game-root .wg-panel { bottom: calc(110px + env(safe-area-inset-bottom)); }
   #game-root .wg-feedback { bottom: calc(110px + env(safe-area-inset-bottom)); }
-  #game-root .wg-touch { bottom: calc(37vh + 130px + env(safe-area-inset-bottom)); width: 140px; grid-template-columns: repeat(3, 44px); }
-  #game-root .wg-touch button { min-width: 44px; min-height: 44px; }
+  #game-root .wg-touch { bottom: calc(37vh + 130px + env(safe-area-inset-bottom)); width: 104px; height: 104px; }
   #game-root .wg-interact { bottom: calc(37vh + 129px + env(safe-area-inset-bottom)); }
   #game-root .wg-back { bottom: calc(37vh + 181px + env(safe-area-inset-bottom)); }
 }

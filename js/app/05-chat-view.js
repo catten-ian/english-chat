@@ -54,12 +54,14 @@ function addAiMessage(msg) {
   }
   const m = document.getElementById('messages');
   const div = document.createElement('div');
-  div.className = 'msg ai';
+  div.className = 'msg ai beta-ink-message';
   div.dataset.msgId = msg.id || '';
   const textAttr = esc(text.replace(/"/g, '&quot;'));
   const msgIdAttr = esc(msg.id || '');
   div.innerHTML = `<div class="avatar">${aiAvatarHTML()}</div><div class="bubble ai-bubble"><div class="ai-text md-content">${renderMD(text)}</div><div class="ai-msg-actions"><button class="tts-btn" data-text="${textAttr}" data-action="speak-text" title="朗读">🔊 朗读</button><button class="tts-btn" data-action="translate-ai-msg" data-arg1="${msgIdAttr}" title="翻译整段">🌐 翻译</button></div></div>`;
   m.appendChild(div);
+  const inkLines = div.querySelectorAll('.ai-text > *');
+  inkLines.forEach((line, index) => line.style.setProperty('--ink-line-delay', (0.18 + Math.min(index, 7) * 0.11) + 's'));
   renderChatMath(div.querySelector('.ai-text'));
   scrollToBottom();
   return div;
@@ -179,6 +181,7 @@ function renderMessages() {
     });
   }
   // Restore scroll: if user was near bottom, go to bottom; otherwise keep same distance from bottom
+  if (document.documentElement.dataset.betaLayout === 'book') return;
   if (hadScroll && wasNearBottom) {
     m.scrollTop = m.scrollHeight;
   } else if (hadScroll) {
@@ -208,7 +211,7 @@ function switchVariant(msgId, delta) {
 function scrollToBottom() {
   const m = document.getElementById('messages');
   // If we're in the middle of a full re-render, skip (renderMessages restores scroll at the end)
-  if (_suppressAutoScroll) return;
+  if (_suppressAutoScroll || document.documentElement.dataset.betaLayout === 'book') return;
   // Only auto-scroll if user was already near the bottom
   if (m.scrollTop + m.clientHeight >= m.scrollHeight - 100) {
     m.scrollTop = m.scrollHeight;
@@ -257,6 +260,7 @@ function renderFeedbackForMsg(userMsgId) {
   if (!parsed || !parsed.analysis) {
     if (parsed && parsed.error) {
       html += '<div class="empty" style="margin-top:10px;color:var(--red)">⚠️ ' + esc(parsed.error) + '</div>';
+      if (parsed.rawResponse) html += '<div>模型原始响应：<pre style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(parsed.rawResponse) + '</pre></div>';
       html += '<div style="text-align:center;margin-top:10px"><button class="retry-btn" data-action="retry-analysis" data-arg1="' + userMsgId + '">🔄 重新分析</button></div>';
     } else {
       html += '<div class="empty" style="margin-top:10px">该消息暂无反馈</div>';
@@ -310,9 +314,10 @@ function renderVocab() {
   const countEl = document.getElementById('wordCount');
   if (countEl) countEl.textContent = v.length;
   const el = document.getElementById('vocabContent');
-  if (!v.length) { el.innerHTML = '<div class="empty">还没有生词</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="a-btn primary" data-action="add-vocab-manual">＋ 手动添加</button><button class="a-btn" data-action="import-vocab">批量导入</button></div>'; return; }
+  const actions = '<div class="vocab-actions" role="toolbar" aria-label="生词本操作"><button class="a-btn primary" data-action="add-vocab-manual">＋ 手动添加</button><button class="a-btn" data-action="import-vocab">批量导入</button></div>';
+  if (!v.length) { el.innerHTML = actions + '<div class="empty">还没有生词</div>'; return; }
   // Use the card layout; each card is clickable to view details
-  el.innerHTML = '<div class="vocab-list">' + v.map((item, i) => {
+  el.innerHTML = actions + '<div class="vocab-list">' + v.map((item, i) => {
     const translations = Array.isArray(item.meanings) && item.meanings.length ? item.meanings : (item.translation || '').split(/\s*\/\s*/).filter(Boolean);
     const translation = translations[0] || '未填写释义';
     const example = item.example ? `<div class="v-example">"${esc(item.example)}"</div>` : '';
@@ -325,7 +330,13 @@ function renderVocab() {
       <div class="v-foot"><span class="v-date">${date}</span><button class="del" data-action="edit-vocab" data-arg1="${i}" title="编辑">✎</button><button class="del" data-action="remove-word" data-arg1="${i}" title="删除">×</button></div>
     </div>`;
   }).join('') + '</div>' +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="a-btn" data-action="add-vocab-manual">＋ 手动添加</button><button class="a-btn" data-action="import-vocab">批量导入</button><button class="vocab-clear" data-action="clear-all-vocab">清空所有生词</button></div>';
+    '<div class="vocab-footer-actions"><button class="vocab-clear" data-action="clear-all-vocab">清空所有生词</button></div>';
+}
+
+function mountVocabOverlay(overlay) {
+  const container = document.querySelector('.beta-desk-vocabulary[open]') || document.body;
+  container.appendChild(overlay);
+  overlay.onclick = event => { if (event.target === overlay) overlay.remove(); };
 }
 
 function addVocabManual(idx) {
@@ -344,8 +355,7 @@ function addVocabManual(idx) {
     </div>
     <div class="modal-footer"><button class="a-btn" data-action="close-overlay">取消</button><button class="a-btn primary" data-action="save-vocab-editor" data-arg1="${Number.isInteger(idx) ? idx : -1}">保存</button></div>
   </div>`;
-  document.body.appendChild(overlay);
-  overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
+  mountVocabOverlay(overlay);
 }
 
 function vocabSenseEditorRow(sense, index) {
@@ -402,8 +412,7 @@ function importVocab() {
     </div>
     <div class="modal-footer"><button class="a-btn" data-action="close-overlay">取消</button><button class="a-btn primary" data-action="save-vocab-import">立即加入</button></div>
   </div>`;
-  document.body.appendChild(overlay);
-  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  mountVocabOverlay(overlay);
   document.getElementById('vocabImportFile').addEventListener('change', async e => {
     const file = e.target.files && e.target.files[0]; if (!file) return;
     try { document.getElementById('vocabImportText').value = await file.text(); } catch (_) { toastMsg('无法读取该文件'); }
@@ -557,12 +566,11 @@ function showVocabDetail(idx) {
       <button data-action="close-overlay" style="padding:7px 18px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:13px;cursor:pointer">知道了</button>
     </div>`;
   overlay.appendChild(modal);
-  document.body.appendChild(overlay);
-  overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
+  mountVocabOverlay(overlay);
 }
 
 function clearAllVocab() {
-  if (!confirm('确定清空所有生词？')) return;
+  if (document.documentElement.dataset.betaLayout !== 'book' && !confirm('确定清空所有生词？')) return;
   saveVocab([]);
   renderVocab();
 }

@@ -5,17 +5,39 @@
    （存在顶层 IIFE / 事件绑定 / const 声明的执行顺序依赖）。
 ============================================================ */
 /* ---------- TTS ---------- */
-async function speakText(btn) {
-  // 同一按钮正在播放 → 停止；在别处朗读时点击 → 发起新朗读，AudioManager 会替换旧的并复位旧按钮
-  if (btn.classList.contains('playing')) { AudioManager.stopSpeech(); return; }
+let chatSpeech = null;
+
+function stopChatSpeech(automaticOnly = false) {
+  const speech = chatSpeech;
+  if (!speech || (automaticOnly && !speech.automatic)) return;
+  speech.controller.abort();
+  if (speech.playing) AudioManager.stopSpeech();
+  else speech.reset();
+}
+
+async function speakText(btn, { automatic = false } = {}) {
+  const stop = chatSpeech?.button === btn;
+  stopChatSpeech();
+  if (stop) return;
   const text = btn.getAttribute('data-text');
   if (!text) return;
+  const controller = new AbortController();
+  const speech = { button: btn, automatic, controller, playing: false,
+    reset() {
+      btn.classList.remove('loading', 'playing');
+      btn.textContent = '🔊 朗读';
+      if (chatSpeech === speech) chatSpeech = null;
+    }
+  };
+  chatSpeech = speech;
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'audio', label: automatic ? '自动朗读' : '生成朗读', stage: '请求语音' }) : null;
   btn.classList.add('loading');
-  btn.innerHTML = '⏳ 生成中...';
+  btn.textContent = '⏳ 生成中…';
   try {
     // Use backend TTS proxy (same-origin, avoids CORS)
     const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + ELEVEN_VOICE_ID, {
       method: 'POST',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ text, model_id: ELEVEN_MODEL, voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.95 } })
     });
@@ -25,26 +47,42 @@ async function speakText(btn) {
       throw new Error('TTS ' + res.status + ': ' + detail.substring(0, 100));
     }
     const blob = await res.blob();
+    if (controller.signal.aborted) return;
+    if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '音频已生成');
+    if (!btn.isConnected || (automatic && !autoReadAloud)) {
+      speech.reset();
+      return;
+    }
     btn.classList.remove('loading');
     btn.classList.add('playing');
-    btn.innerHTML = '🔊 播放中...';
-    // 统一走 AudioManager：替换上一段朗读、朗读期间压低背景音乐、结束后恢复
-    AudioManager.speakBlob(blob, function () {
-      btn.classList.remove('playing');
-      btn.innerHTML = '🔊 朗读';
+    btn.textContent = '⏹ 停止朗读';
+    speech.playing = true;
+    AudioManager.speakBlob(blob, function (reason) {
+      speech.reset();
+      if (reason === 'error') toastMsg('语音未能播放，请点击消息下方的「朗读」重试。');
     });
   } catch (err) {
-    btn.classList.remove('loading');
-    btn.innerHTML = '🔊 失败';
+    if (controller.signal.aborted) return;
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, err);
+    speech.reset();
     dbg('TTS_ERR', err.message);
-    console.error('TTS error:', err);
-    setTimeout(() => { btn.innerHTML = '🔊 朗读'; }, 3000);
+    toastMsg('朗读生成失败，请稍后重试。');
   }
 }
 
 /* ---------- Translation ---------- */
+let tipPreserveNextSidePanelClick = false;
+document.addEventListener('mouseup', function(e) {
+  if (!e.target.closest('.side-panel')) return;
+  const selection = window.getSelection();
+  if (!selection || !selection.toString().trim()) return;
+  // The click following this mouse selection is part of the selection gesture.
+  tipPreserveNextSidePanelClick = true;
+  setTimeout(() => { tipPreserveNextSidePanelClick = false; }, 0);
+});
 document.getElementById('messages').addEventListener('mouseup', function(e) {
-  if (document.body.classList.contains('floating-panel-open') || sidebarOpen) return;
+  if (sidebarOpen || (document.body.classList.contains('floating-panel-open') &&
+    !(document.documentElement.dataset.betaLayout === 'book' && !isMobile() && feedbackPanelMode === 'expanded'))) return;
   const selection = window.getSelection();
   const selected = selection.toString().trim();
   if (!selected || selected.length > 200) return;
@@ -86,7 +124,8 @@ function wordAtPoint(x, y) {
 }
 
 document.getElementById('messages').addEventListener('click', function(e) {
-  if (document.body.classList.contains('floating-panel-open') || sidebarOpen) return;
+  if (sidebarOpen || (document.body.classList.contains('floating-panel-open') &&
+    !(document.documentElement.dataset.betaLayout === 'book' && !isMobile() && feedbackPanelMode === 'expanded'))) return;
   if (e.target.closest('button, a, .msg-actions, .variant-switcher, .msg-btn, #translateTip')) return;
   const bubble = e.target.closest('.ai-bubble, .user-bubble');
   if (!bubble) return;
@@ -104,10 +143,12 @@ document.getElementById('messages').addEventListener('click', function(e) {
 });
 
 async function translateSelection(text, isSentence, isPhrase, contextBlock) {
+  if (/^(?:评分|分析|翻译|请求)失败\s*[:：]/.test(String(text || '').trim())) return;
   const wordEl = document.getElementById('tipWord');
   const meanEl = document.getElementById('tipMeaning');
   const tipAdd = document.getElementById('tipAdd');
   wordEl.textContent = text;
+  document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text } }));
   if (translateCache[text]) {
     meanEl.innerHTML = translateCache[text];
     repositionTip();
@@ -140,7 +181,7 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock) {
     // streamDict 负责首字/空闲超时；不要用固定总时长中止长回复。
     const timeoutController = new AbortController();
     try {
-      const full = await streamDict(messages, { temperature: 0.3, maxTokens: maxTokens, thinking: { type: 'disabled' } }, (d) => {
+      const full = await streamDict(messages, { temperature: 0.3, maxTokens: maxTokens, thinking: { type: 'disabled' }, taskType: 'translation', taskLabel: '划词翻译' }, (d) => {
         accText += d;
         const cleanAcc = stripThinking(accText);   // 去掉 thinking 前缀，避免干扰字段检测
         if (cleanAcc === accText && !accText.includes('"')) {
@@ -277,6 +318,8 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock) {
       // Fallback: try to extract readable content from the response
       html = renderDictFallback(stripThinking(accText), text);
     }
+    const meaning = obj?.meanings?.[0] || obj?.meaning || obj?.translation;
+    if (typeof meaning === 'string') document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text, meaning, update: true } }));
     // Only cache single-word lookups; sentence/phrase meanings are context-dependent
     if (!isPhrase && !isSentence) translateCache[text] = html;
     meanEl.innerHTML = html;
@@ -292,11 +335,12 @@ function quickAddVocab(word, meaning) {
   const v = getVocab();
   const existing = v.find(i => i.word && i.word.toLowerCase() === word.toLowerCase());
   if (existing) {
-    const meanings = Array.isArray(existing.meanings) ? existing.meanings : String(existing.translation || '').split(/\s*\/\s*/).filter(Boolean);
-    if (meaning && !meanings.includes(meaning)) meanings.push(meaning);
-    existing.meanings = meanings; existing.translation = meanings.join(' / ');
-    saveVocab(v); renderVocab();
-    if (!meanings.length && typeof generateVocabMeaningAsync === 'function') generateVocabMeaningAsync(existing.word, existing.context || '');
+    if (meaning && !existing.senses.some(sense => sense.text === meaning)) {
+      existing.senses.push({ text: meaning });
+      saveVocab(v);
+      renderVocab();
+    }
+    if (!existing.senses.length && typeof generateVocabMeaningAsync === 'function') generateVocabMeaningAsync(existing.word, existing.context || '');
     return;
   }
   {
@@ -548,6 +592,14 @@ function addFromTip() {
 }
 
 document.addEventListener('click', function(e) {
+  // Selecting text in the feedback panel is commonly followed by a click on
+  // the same panel. That click belongs to the selection gesture; dismissing
+  // the tooltip here hides the result while the asynchronous lookup is still
+  // running. Suppress only that immediate click, then restore normal behavior.
+  if (tipPreserveNextSidePanelClick && e.target.closest('.side-panel')) {
+    tipPreserveNextSidePanelClick = false;
+    return;
+  }
   if (!e.target.closest('#translateTip') && !e.target.closest('.ai-bubble') && !e.target.closest('.user-bubble')) {
     hideTip();
   }
@@ -691,13 +743,16 @@ function exportDebug() {
 
 /* ---------- Right Panel Tabs ---------- */
 function switchRightTab(tab) {
+  if (tab === 'dict' && document.documentElement.dataset.betaLayout === 'book' &&
+      !document.dispatchEvent(new Event('beta-open-lexicon', { cancelable: true }))) return;
   document.querySelectorAll('.right-tab[data-tab]').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
-  document.querySelectorAll('.right-tab-content').forEach(c => c.style.display = c.id === 'tab-' + tab ? '' : 'none');
+  document.querySelectorAll('#sidePanel > .right-tab-content').forEach(c => c.style.display = c.id === 'tab-' + tab ? '' : 'none');
   if (tab === 'dict') { updateDictContext(); renderDictHistory(); }
   if (tab === 'gaokao') {
     const mode = document.getElementById('bankModeSel');
     if (mode && mode.value === 'translate') renderTrBankPanel();
-    else loadGaokaoList();
+    else if (mode && mode.value === 'gaokao') loadGaokaoList();
+    else if (typeof renderQuestionBankMode === 'function') renderQuestionBankMode();
   }
   if (tab === 'feedback') { switchFeedbackTab('current'); }
 }

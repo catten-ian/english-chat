@@ -1,5 +1,5 @@
 import { Npc, NpcId, StageId, WORLD } from '../content/world';
-import { moveSafely } from '../../../shared/world-game-navigation.cjs';
+import { moveSafely } from './navigation';
 
 export type GameMode = '3d' | '2d';
 export type GameState = {

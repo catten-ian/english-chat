@@ -109,15 +109,23 @@ function pickKey(envName, fileValue) {
 }
 let _MINIMAX_KEY = pickKey('MINIMAX_API_KEY', env.MINIMAX_API_KEY);
 let _ELEVEN_KEY = pickKey('ELEVEN_API_KEY', env.ELEVEN_API_KEY);
+const CHIVOX_KEY = pickKey('CHIVOX_API_KEY', env.CHIVOX_API_KEY);
+const SPEAKING_XFYUN = {
+  appId: pickKey('XFYUN_ISE_APP_ID', env.XFYUN_ISE_APP_ID),
+  key: pickKey('XFYUN_ISE_API_KEY', env.XFYUN_ISE_API_KEY),
+  secret: pickKey('XFYUN_ISE_API_SECRET', env.XFYUN_ISE_API_SECRET)
+};
 let _MINIMAX_BASE = pickKey('MINIMAX_BASE', env.MINIMAX_BASE) || 'https://api.minimaxi.com';
 // Global upstream fallback; credentials are injected through the service environment.
 const AIHUB8_BASE = () => pickKey('AIHUB8_BASE', env.AIHUB8_BASE) || 'https://api.aihub8.top';
 const AIHUB8_KEY = () => pickKey('AIHUB8_API_KEY', env.AIHUB8_API_KEY);
-const AIHUB8_MODEL = () => pickKey('AIHUB8_MODEL', env.AIHUB8_MODEL) || 'gpt-6.1-terra';
+const AIHUB8_MODEL = () => pickKey('AIHUB8_MODEL', env.AIHUB8_MODEL).trim() || 'gpt-6.1-terra';
+const RESPONSES_FALLBACK_KEY = () => pickKey('RESPONSES_FALLBACK_KEY', env.RESPONSES_FALLBACK_KEY);
+const RESPONSES_FALLBACK_BASE = () => pickKey('RESPONSES_FALLBACK_BASE', env.RESPONSES_FALLBACK_BASE) || 'https://api.gpt.ge';
 // OpenAI-compatible provider registry.  Secrets stay server-side; the browser
 // only selects an allow-listed provider id and model name.
 const PROVIDER_DEFS = Object.freeze({
-  aihub8: { label: 'AIHub8', base: AIHUB8_BASE(), key: () => AIHUB8_KEY(), defaultModel: AIHUB8_MODEL(), models: ['gpt-6.1-terra'] },
+  aihub8: { label: 'AIHub8', base: AIHUB8_BASE(), key: () => AIHUB8_KEY(), defaultModel: AIHUB8_MODEL() },
   minimax: { label: 'MiniMax', base: _MINIMAX_BASE, key: () => _MINIMAX_KEY, defaultModel: 'MiniMax-M3.1', models: ['MiniMax-M3', 'MiniMax-M3.1'] },
   openai: { label: 'OpenAI-compatible', base: pickKey('OPENAI_BASE', env.OPENAI_BASE) || 'https://api.openai.com', key: () => pickKey('OPENAI_API_KEY', env.OPENAI_API_KEY), defaultModel: pickKey('OPENAI_MODEL', env.OPENAI_MODEL) || 'gpt-4o-mini' },
   deepseek: { label: 'DeepSeek', base: pickKey('DEEPSEEK_BASE', env.DEEPSEEK_BASE) || 'https://api.deepseek.com', key: () => pickKey('DEEPSEEK_API_KEY', env.DEEPSEEK_API_KEY), defaultModel: pickKey('DEEPSEEK_MODEL', env.DEEPSEEK_MODEL) || 'deepseek-chat' },
@@ -188,7 +196,7 @@ const ANKI_GUARDED_ACTIONS = new Set([
    - 任何 '..' / 反斜杠 / NUL / 绝对路径一律拒绝
    - 扩展名必须在白名单内（不再用 octet-stream 兜底，避免 .env/.db 被下载）
 */
-const STATIC_MIME = { '.hdr': 'image/vnd.radiance', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.wav': 'audio/wav', '.webm': 'audio/webm', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.aac': 'audio/aac' };
+const STATIC_MIME = { '.hdr': 'image/vnd.radiance', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.wav': 'audio/wav', '.webm': 'audio/webm', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.aac': 'audio/aac' };
 // URL 前缀 → 物理根目录（只有这些目录对外可见）
 const STATIC_DIRS = {
   '/css/': path.join(BASE, 'css'),
@@ -201,6 +209,7 @@ const STATIC_DIRS = {
 const INDEX_FILE = path.join(BASE, 'index.html');
 
 module.exports = {
+  CHIVOX_KEY, SPEAKING_XFYUN,
   BASE, DATA_DIR, MUSIC_DIR, BACKUP_DIR, DB_PATH,
   BACKUP_RETENTION_MS, BACKUP_INTERVAL_MIN, BACKUP_EXTRA_DIR,
   MAX_BODY, MAX_USER_DATA, MAX_ANKI_BODY,
@@ -208,7 +217,7 @@ module.exports = {
   DISABLE_DEMO_USERS,
   USER_DATA_KEYS,
   CONVERSATION_SYNC_SECRET, CONVERSATION_SYNC_PEER,
-  MINIMAX_KEY, ELEVEN_KEY, MINIMAX_BASE, AIHUB8_BASE, AIHUB8_KEY, AIHUB8_MODEL, ALLOWED_ORIGINS,
+  MINIMAX_KEY, ELEVEN_KEY, MINIMAX_BASE, AIHUB8_BASE, AIHUB8_KEY, AIHUB8_MODEL, RESPONSES_FALLBACK_KEY, RESPONSES_FALLBACK_BASE, ALLOWED_ORIGINS,
   PROVIDER_DEFS,
   KEY_SOURCES, setRuntimeKey, setMinimaxBase,
   ENV_FILE: process.env.AI_EN_ENV_FILE ? path.resolve(process.env.AI_EN_ENV_FILE) : path.join(BASE, '.env'),

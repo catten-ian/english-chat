@@ -1,7 +1,7 @@
 'use strict';
 const manifest = require('../game/src/content/navigation.json');
 const RADIUS = manifest.playerRadiusRecommendation;
-const BOUNDS = Object.freeze({ minX: -28, maxX: 28, minZ: -25, maxZ: 16 });
+const BOUNDS = Object.freeze({ minX: -28, maxX: 28, minZ: -25, maxZ: 28 });
 const EPSILON = 1e-7;
 const STEP = .1;
 const inRect = (point, rect) => point.x >= rect[0] - EPSILON && point.x <= rect[2] + EPSILON && point.z >= rect[1] - EPSILON && point.z <= rect[3] + EPSILON;

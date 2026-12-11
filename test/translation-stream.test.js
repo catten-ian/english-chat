@@ -74,6 +74,29 @@ test('server keeps a separate first-data timeout and does not cap stream duratio
   assert.doesNotMatch(proxySource, /STREAM_TOTAL_TIMEOUT/);
 });
 
+test('grading stream ignores fragmented keepalives before a non-SSE completion or a status frame', async () => {
+  const grading = '{"score":"82/100"}';
+  let responseEnd = '{\n  "output_text": ' + JSON.stringify(grading) + '\n}';
+  const isolated = {
+    module: { exports: {} }, TextDecoder, setTimeout, clearTimeout, BACKEND_URL: '',
+    authHeaders: () => ({}), llmLog() {},
+    fetch: async (_url, request) => {
+      assert.equal(JSON.parse(request.body).stream_keepalive, true);
+      return new Response(new ReadableStream({
+        start(controller) {
+          for (const part of [': gra', 'ding\r', '\n\r\n: grading\n\n' + responseEnd]) controller.enqueue(Buffer.from(part));
+          controller.close();
+        }
+      }));
+    }
+  };
+  vm.runInNewContext(agentsSource + '\nmodule.exports = streamDict;', isolated);
+  const stream = () => isolated.module.exports([], { grading: true, keepalive: true }, () => {});
+  assert.equal(await stream(), grading);
+  responseEnd = 'data: {"error":"upstream_error","status":429}\n\n';
+  await assert.rejects(stream, { status: 429 });
+});
+
 test('the same translation answer can only start one grading request', () => {
   const isolated = { module: { exports: {} } };
   vm.runInNewContext(source + '\nmodule.exports = claimTranslationSubmission;', isolated);
@@ -148,7 +171,7 @@ test('a complete schema-valid response is accepted even when the provider labels
 test('AI translation prompts use streaming parsing without an output token cap', () => {
   const practiceSource = fs.readFileSync('js/app/17-practice.js', 'utf8');
   assert.match(practiceSource, /streamAndParseJSON\(\[\s*\{ role: 'system', content: aiPrompt \}/);
-  assert.match(practiceSource, /\{ temperature: 0\.7, maxTokens: null, thinking: \{ type: 'disabled' \} \}/);
+  assert.match(practiceSource, /\{ temperature: 0\.7, maxTokens: null, thinking: \{ type: 'disabled' \}[^}]*\}/);
 });
 
 test('collapsed translation history updates the count without rebuilding records', () => {

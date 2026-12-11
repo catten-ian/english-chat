@@ -82,6 +82,13 @@ describe('Bellweather world game boundaries', () => {
       assert.doesNotMatch(system, /Saltwater from the storm surge entered the lower switch box/);
       assert.doesNotMatch(system, /Eli keeps a dry ceramic fuse/);
       assert.doesNotMatch(system, /judge_only|feedback|runtime/i);
+      assert.doesNotMatch(system, /English study|English lesson|grammar correction|language coaching/i);
+      assert.match(system, /Roleplay as Mara Quinn/);
+      const world = require('../server/services/world-game');
+      for (const npcId of ['eli', 'mara']) {
+        const prompt = route.npcRoleplayPrompt(world.npcs[npcId], {});
+        assert.doesNotMatch(prompt, /English study|English lesson|grammar correction|language coaching/i, `${npcId} roleplay prompt stays separate from the feedback coach`);
+      }
       assert.equal(route.providerPayload({ provider: 'aihub8' }, [], false, 'medium').reasoning_effort, 'medium');
       assert.deepEqual(route.providerPayload({ provider: 'minimax' }, [], true, 'low').thinking, { type: 'disabled' });
       assert.deepEqual(route.providerPayload({ provider: 'minimax' }, [], false, 'medium').thinking, { type: 'enabled' });

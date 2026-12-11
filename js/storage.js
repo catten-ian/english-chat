@@ -417,6 +417,10 @@ const SYNCED_SETTING_KEYS = [
   'trSource',         // 翻译题目来源
   'trCategory',       // 翻译题库分类
   'trOnlyNew',         // 翻译只做未答题
+  'trQuestionMode',   // 翻译练习范围：新题/旧题/全部
+  'trUnderScoreEnabled', // 启用历史最高分阈值筛选
+  'trUnderScore',     // 历史最高分上限
+  'trQuestionRegex',  // 翻译题目正则筛选
   'progressTrendRange', // 翻译得分趋势时间范围
   'dictHistory',      // 查词历史（上限 12 条）
   'ankiVocabPhase',   // 生词卡两阶段进度
@@ -424,7 +428,18 @@ const SYNCED_SETTING_KEYS = [
   'ankiLastStudy',     // 最近学习日期
   // Chat persona/mode preferences (account-scoped)
   'chatMode', 'chatScenario', 'chatDebateSide',
-  'chatLlmProvider', 'chatLlmTextModel', 'chatWorldbook'
+  'autoRead', 'chatVoiceShowText', 'chatVoiceAutoEnableTts',
+  'chatLlmProvider', 'chatLlmTextModel', 'chatWorldbook',
+  'gameSummaryHistory', 'gameSummaryDraft', 'gamePracticeHistory',
+  'gameSummaryCategory', 'gameSummaryQuestionMode',
+  'questionGameWritingSelection', 'questionGameReadingSelection', 'questionGameFocused:grammar',
+  'questionGameFocused:cloze', 'questionGameElevenTenSelection', 'questionGameListeningSelection',
+  'questionGameSixFour', 'questionGameSpeakingSelection',
+  'questionGameSpeakingTask', 'speakingPracticeMode', 'speakingScorer', 'speakingExamRuns',
+  'fullSpeakingExamRuns', 'speakingSyncRecordings',
+  'listeningVolumePercent',
+  'betaPracticeDrafts', 'betaWritingVersions', 'betaSpeakingVersions', 'betaPaperSession',
+  'readingPracticeSource', 'readingPracticeTypes', 'readingPracticeCount', 'readingPracticePreparedArticle'
 ];
 let _suppressSettingSync = false;
 const _settingSyncDirty = new Set();

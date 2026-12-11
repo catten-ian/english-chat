@@ -4,9 +4,10 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { GameState } from '../simulation/state';
 import { Npc, WORLD } from '../content/world';
-import { floorHeightAt } from '../../../shared/world-game-navigation.cjs';
+import { floorHeightAt } from '../simulation/navigation';
 
 import type { Renderer } from './renderer';
+
 
 // Dispose late-arriving assets as well as the visible scene when 3D is unloaded.
 function releaseObject(root: THREE.Object3D) {
@@ -159,7 +160,7 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
   const environmentGenerator = new THREE.PMREMGenerator(renderer);
   let environment: THREE.WebGLRenderTarget | undefined;
   let skyTexture: THREE.DataTexture | undefined;
-  void new RGBELoader().loadAsync(`${import.meta.env.BASE_URL}assets/environment/bellweather-dusk.hdr`).then(texture => {
+  const environmentReady = new RGBELoader().loadAsync(`${import.meta.env.BASE_URL}assets/environment/bellweather-dusk.hdr`).then(texture => {
     if (disposed) { texture.dispose(); return; }
     texture.mapping = THREE.EquirectangularReflectionMapping;
     environment = environmentGenerator.fromEquirectangular(texture);
@@ -173,6 +174,9 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
     environmentGenerator.dispose();
   }).catch(error => { environmentGenerator.dispose();if (!disposed) console.warn('Harbor environment unavailable.', error); });
   const waterMaterials: THREE.MeshStandardMaterial[] = [];
+  const cameraBlockers: THREE.Object3D[] = [];
+  const cameraRay = new THREE.Raycaster();
+  const cameraDirection = new THREE.Vector3();
   // A single half-resolution planar pass gives the wet quay real window and
   // character reflections. Phones keep the PBR clearcoat without the extra pass.
   const wetDeck = new Reflector(new THREE.PlaneGeometry(30.1,5.68), {
@@ -183,7 +187,7 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
   wetDeckMaterial.transparent=true;wetDeckMaterial.depthWrite=false;
   wetDeckMaterial.fragmentShader=wetDeckMaterial.fragmentShader.replace('color ), 1.0','color ), 0.24');
   scene.add(wetDeck);
-  void new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/environment/bellweather-harbor-v6.glb`).then((gltf) => {
+  const harborReady = new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/environment/bellweather-harbor-v6.glb`).then((gltf) => {
     if (disposed) { releaseObject(gltf.scene); return; }
     gltf.scene.position.y = 0.025;
     gltf.scene.traverse((object) => {
@@ -192,6 +196,11 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
         object.castShadow = !isWater;
         object.receiveShadow = !isWater;
         if (object.name === 'Cube') object.visible = false;
+        if (!isWater && object.name !== 'Cube') {
+          const bounds = new THREE.Box3().setFromObject(object);
+          const size = bounds.getSize(new THREE.Vector3());
+          if (size.y > 1.8 && Math.max(size.x, size.z) > 2.2) cameraBlockers.push(object);
+        }
       if (isWater) {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const surface of materials) {
@@ -229,7 +238,7 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
   const characters = new Map<string, CharacterRig>();
   const playerRig = { root: player, fallback: addFallbackCharacter(player, '#39464d', true), actions: new Map<string, THREE.AnimationAction>() } satisfies CharacterRig;
   characters.set('player', playerRig);
-  void loadCharacter(playerRig, CHARACTER_FILES.player, () => disposed);
+  const characterLoads: Promise<void>[] = [loadCharacter(playerRig, CHARACTER_FILES.player, () => disposed)];
   const npcMeshes = new Map<string, THREE.Group>();
   const npcRings = new Map<string, THREE.Mesh>();
   const npcNameplates = new Map<string, THREE.Sprite>();
@@ -238,7 +247,7 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
     scene.add(group);
     const rig = { root: group, fallback: addFallbackCharacter(group, npc.accent), actions: new Map<string, THREE.AnimationAction>() } satisfies CharacterRig;
     characters.set(npc.id, rig);
-    void loadCharacter(rig, CHARACTER_FILES[npc.id], () => disposed);
+    characterLoads.push(loadCharacter(rig, CHARACTER_FILES[npc.id], () => disposed));
     const ring = makeInteractionRing(npc.interactionRadius);
     group.add(ring); npcRings.set(npc.id, ring);
     const nameplate = makeNameplateSprite(npc.name, npc.role);
@@ -251,10 +260,17 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
   let facing = Math.PI;
   let elapsed = 0;
   let cameraInitialized = false;
+  let cameraYaw = 0;
+  let cameraPitch = 0;
   const cameraPosition = new THREE.Vector3();
   const cameraLook = new THREE.Vector3();
   const smoothedLook = new THREE.Vector3();
   const resize = () => { const rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) return; camera.aspect = rect.width / rect.height; camera.updateProjectionMatrix(); renderer.setSize(rect.width, rect.height, false);wetDeck.visible=rect.width>900&&window.matchMedia('(pointer: fine)').matches; };
+  const ready = Promise.all([environmentReady, harborReady, ...characterLoads]).then(async () => {
+    if (disposed) return;
+    resize();
+    try { await renderer.compileAsync(scene, camera); } catch { /* First rendered frame remains the final readiness check. */ }
+  });
   const render = (state: GameState, dt: number) => {
     // The harbor asset reflects logical X once. Keep simulation/save coordinates
     // unchanged and apply the same presentation transform to every runtime actor.
@@ -307,8 +323,15 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
     const focusX = close ? (player.position.x+partner.position.x)/2 : player.position.x;
     const focusZ = close ? (state.player.z+partner.position.z)/2 : state.player.z;
     const narrow = camera.aspect < .85;
-    cameraPosition.set(focusX - .6, close ? 1.8 : 3.0, focusZ - (close ? (narrow ? 5.2 : 3.8) : 6.7));
-    cameraLook.set(focusX + (narrow ? .15 : .5), close ? 1.8 : 1.8, focusZ + 1.5);
+    const distance = close ? (narrow ? 5.2 : 3.8) : 6.7;
+    const elevation = Math.max(-.15, Math.min(.75, (close ? .12 : .34) + cameraPitch));
+    const horizontal = distance * Math.cos(elevation);
+    cameraPosition.set(focusX + Math.sin(cameraYaw) * horizontal, 1.8 + distance * Math.sin(elevation), focusZ - Math.cos(cameraYaw) * horizontal);
+    cameraLook.set(focusX, 1.8, focusZ);
+    cameraDirection.subVectors(cameraPosition, cameraLook).normalize();
+    cameraRay.set(cameraLook, cameraDirection);
+    const obstruction = cameraRay.intersectObjects(cameraBlockers, true).find(hit => hit.distance < distance - .2);
+    if (obstruction) cameraPosition.copy(obstruction.point).addScaledVector(cameraDirection, -.42);
     const smoothing = 1 - Math.exp(-dt * 4);
     if (!cameraInitialized) { camera.position.copy(cameraPosition); smoothedLook.copy(cameraLook); cameraInitialized=true; }
     else { camera.position.lerp(cameraPosition,smoothing);smoothedLook.lerp(cameraLook,smoothing); }
@@ -327,7 +350,12 @@ export function createThreeRenderer(canvas: HTMLCanvasElement): Renderer {
   };
   resize(); window.addEventListener('resize', resize);
   return {
-    setMode() {}, resize, render,
+    ready, setMode() {}, resize, render,
+    rotateCamera(deltaX, deltaY) {
+      cameraYaw += deltaX;
+      cameraPitch = Math.max(-.42, Math.min(.42, cameraPitch + deltaY));
+    },
+    cameraYaw() { return cameraYaw; },
     dispose() {
       disposed = true;
       window.removeEventListener('resize', resize);

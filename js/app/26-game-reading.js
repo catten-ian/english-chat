@@ -54,14 +54,24 @@ const READING_PREPARED_QUESTION_BANK = (() => {
   const grammar = [
     ['The success of an emergency plan depends on its (accessible) to residents with disabilities.', 'accessibility'],
     ['Officials should not make a decision before (consult) the people affected by it.', 'consulting'],
-    ['Several older neighborhoods (experience) higher temperatures than the city average last summer.', 'experienced'],
-    ['A warning that reaches only smartphone users may leave some residents (inform).', 'uninformed'],
+    ['Several older neighborhoods ____ higher temperatures than the city average last summer.', 'experienced'],
+    ['The report, ____ conclusions changed after a second survey, was released on Friday.', 'whose'],
     ['The maintenance costs must be (include) in the original budget.', 'included'],
     ['The city is considering (open) public buildings as cooling centers during heatwaves.', 'opening'],
-    ['The data (show) that shade is unevenly distributed across the district.', 'show'],
+    ['The shelter must not be listed as available ____ it is staffed and reachable.', 'unless'],
     ['If residents had been asked earlier, the unsafe crossing (redesign) before construction began.', 'would have been redesigned'],
-    ['The report recommends that each department (take) clear responsibility for repairs.', 'take'],
-    ['A project should be reviewed regularly so that ineffective measures (replace) in time.', 'can be replaced']
+    ['The report recommends that each department ____ clear responsibility for repairs.', 'take'],
+    ['Only after the trial ended ____ officials publish the full results.', 'did'],
+    ['Residents contributed ____ a map of routes that remained passable after the storm.', 'to'],
+    ['____ the warning arrived early, several families could not reach the shelter without transport.', 'Although'],
+    ['The district, ____ streets flood first, asked for a separate drainage review.', 'whose'],
+    ['Only after the trial ended ____ officials publish the full results.', 'did'],
+    ['The more carefully a city records near misses, the ____ (easy) it is to identify a recurring risk.', 'easier'],
+    ['By the time the mobile clinic arrived, volunteers ____ (already / distribute) the available medicine.', 'had already distributed'],
+    ['Neither the sensor readings nor the residents\' reports ____ (be) sufficient on their own.', 'were'],
+    ['The team postponed the meeting ____ several neighborhoods had lost power.', 'because'],
+    ['____ (compare) with last year, the revised warning system reached more residents without smartphones.', 'Compared'],
+    ['Had the route been tested at night, the missing signs ____ (notice) before the storm.', 'would have been noticed']
   ].map(([q, answer]) => ({ type: 'grammar', q, answer }));
   const sevenCorrect = [
     'A citywide average can hide the sharply different risks faced by individual neighborhoods.',
@@ -83,11 +93,11 @@ const READING_PREPARED_QUESTION_BANK = (() => {
     explanation: 'The passage moves from unequal exposure, to access, to gathering evidence, interpreting it, and revising services.'
   }];
   const reading = [
-    ['A city reports that it planted 2,000 trees, but residents in the hottest blocks still lack shade. What is the strongest conclusion?', ['The planting target proves the project succeeded.','The city measured an activity, but has not shown that the intended benefit reached exposed residents.','Residents should be asked to plant the remaining trees themselves.','Temperature data should be replaced by construction totals.'], 1],
-    ['Why does the author contrast a model\'s ideal wetland site with families\' concerns about a walking route?', ['To argue that technical models are always inaccurate.','To show that local experience can reveal costs a technical analysis leaves out.','To suggest that families should make engineering decisions alone.','To prove that wetlands cannot reduce flood risk.'], 1],
-    ['A city opens a cooling center but provides no evening transport. Which principle from the article is most directly at issue?', ['Infrastructure matters more than relationships.','The existence of a service does not guarantee practical access to it.','Every public building should remain open all night.','A city should avoid measuring service use.'], 1],
-    ['What does the article suggest officials should do when a pilot project fails?', ['End public discussion to prevent confusion.','Treat the result as evidence and revise the plan where needed.','Describe the project as successful if construction is complete.','Repeat the same test without changing its assumptions.'], 1],
-    ['Which statement best captures the author\'s view of resilience?', ['It is a finished condition achieved by building enough infrastructure.','It is a continuing capacity to learn, share responsibility, and adjust decisions.','It depends mainly on predicting exactly when a disruption will occur.','It is useful only during major emergencies.'], 1]
+    ['A city reports that it planted 2,000 trees, but residents in the hottest blocks still lack shade. What is the strongest conclusion?', ['The planting target is evidence of implementation, while the unequal shade suggests the intended benefit has not yet reached those most exposed.','The city should judge the project only by whether the planting target was met, since outcomes depend on weather.','The report proves that residents in the hottest blocks received no trees at all.','The city should replace neighborhood temperature checks with a larger planting target.'], 0],
+    ['Why does the author describe the competing concerns involved in planting trees beside a road?', ['To show that local preferences should override technical requirements whenever the two disagree.','To show that a seemingly straightforward project involves tradeoffs that a bare yes-or-no consultation would miss.','To argue that technical requirements are best settled after residents vote on a proposal.','To imply that maintenance concerns usually outweigh any benefit of planting trees.'], 1],
+    ['A city opens a cooling center but provides no evening transport. Which principle from the article is most directly at issue?', ['A service may exist on paper without being practically reachable by the people who need it.','Access should be measured by the number of centers rather than by how residents travel.','Public buildings should stay open overnight even when no residents use them.','Transport planning is separate from decisions about emergency services.'], 0],
+    ['What does the article suggest officials should do when a pilot project fails?', ['Keep the original plan in place until a larger project can be funded.','Treat the result as evidence, identify the failed assumption, and revise the plan.','Report the completed construction as success while leaving outcome evaluation for later.','Repeat the test under the same conditions to determine whether the first result was unusual.'], 1],
+    ['Which statement best captures the author\'s view of resilience?', ['It is a continuing ability to learn from evidence, include residents, and revise decisions as conditions change.','It is a stable level of protection achieved once essential infrastructure has been built.','It depends chiefly on making forecasts precise enough to prevent disruption.','It is an emergency response capacity that matters less during ordinary planning.'], 0]
   ].map(([q, options, answer], index) => {
     const shift = index % options.length;
     return { type: 'reading', q, options: options.slice(shift).concat(options.slice(0, shift)), answer: (answer - shift + options.length) % options.length };
@@ -128,11 +138,41 @@ function readingPreparedQuestionBank(settings) {
   return selected;
 }
 
-function readingPracticeSettings() {
-  const types = [...(document.getElementById('grTypes')?.selectedOptions || [])].map(x => x.value);
-  return { source: document.getElementById('grSource')?.value || getSetting('readingPracticeSource', 'current'), types: types.length ? types : ['cloze','grammar','seven','reading'], count: Math.max(1, Math.min(60, Number(document.getElementById('grReadingCount')?.value || getSetting('readingPracticeCount', 40)))) };
+const READING_PRACTICE_TYPES = ['cloze', 'grammar', 'seven', 'reading'];
+function readingPracticeRestoreSettings() {
+  const source = document.getElementById('grSource');
+  const savedSource = getSetting('readingPracticeSource', 'current');
+  if (source && ['current', 'rss', 'ai'].includes(savedSource)) source.value = savedSource;
+  if (typeof betaReadingPreparedSelect === 'function') betaReadingPreparedSelect();
+  const prepared = document.getElementById('grPrepared');
+  const savedArticle = getSetting('readingPracticePreparedArticle', '');
+  if (prepared && [...prepared.options].some(option => option.value === savedArticle)) prepared.value = savedArticle;
+  const count = document.getElementById('grReadingCount');
+  if (count) count.value = Math.max(1, Math.min(60, Math.trunc(Number(getSetting('readingPracticeCount', 40))) || 40));
+  const savedTypes = getSetting('readingPracticeTypes', READING_PRACTICE_TYPES);
+  if (Array.isArray(savedTypes) && savedTypes.some(type => READING_PRACTICE_TYPES.includes(type))) {
+    document.getElementById('grTypes')?.querySelectorAll('input[type="checkbox"]').forEach(input => {
+      input.checked = savedTypes.includes(input.value);
+    });
+  }
 }
-function readingPracticeSaveSettings(s) { setSetting('readingPracticeSource', s.source); setSetting('readingPracticeTypes', s.types); setSetting('readingPracticeCount', s.count); }
+
+function readingPracticeSettings() {
+  const fieldset = document.getElementById('grTypes');
+  const types = fieldset ? [...fieldset.querySelectorAll('input:checked')].map(input => input.value) : [...READING_PRACTICE_TYPES];
+  const rawCount = document.getElementById('grReadingCount')?.value || getSetting('readingPracticeCount', 40);
+  return {
+    source: document.getElementById('grSource')?.value || getSetting('readingPracticeSource', 'current'),
+    types,
+    count: Math.max(1, Math.min(60, Math.trunc(Number(rawCount)) || 40))
+  };
+}
+function readingPracticeSaveSettings(s) {
+  setSetting('readingPracticeSource', s.source);
+  setSetting('readingPracticeTypes', s.types);
+  setSetting('readingPracticeCount', s.count);
+  if (s.source === 'current') setSetting('readingPracticePreparedArticle', document.getElementById('grPrepared')?.value || '');
+}
 function readingPracticeQuotas(settings) {
   const types = settings.types.length ? settings.types : ['cloze', 'grammar', 'seven', 'reading'];
   const count = Math.max(1, Math.min(60, Number(settings.count) || 40));
@@ -164,7 +204,7 @@ function readingPracticeCallAPI(messages, options) {
   return callAPI(messages, opts);
 }
 async function readingPracticeGenerateAI(settings) {
-  const articleRaw = await readingPracticeCallAPI([{role:'system',content:'You write difficult Shanghai Gaokao English reading material. Return JSON only: {"title":"...","paragraphs":["..."]}. Write 8-10 substantial paragraphs, at least 900 English words, coherent and factually cautious.'},{role:'user',content:'Generate a current-affairs style article for an advanced high-school learner. Avoid invented statistics and explain essential C1 words briefly in context.'}], {maxTokens:5000});
+  const articleRaw = await readingPracticeCallAPI([{role:'system',content:'You write difficult Shanghai Gaokao English reading material. Return JSON only: {"title":"...","paragraphs":["..."]}. Write 8-10 substantial paragraphs, at least 900 English words, coherent and factually cautious.'},{role:'user',content:'Generate a current-affairs style article for an advanced high-school learner. Avoid invented statistics and explain essential C1 words briefly in context.'}], { maxTokens: 5000, temperature: 1 });
   const article = readingPracticeParseJSON(articleRaw);
   if (!article || !Array.isArray(article.paragraphs) || article.paragraphs.join(' ').split(/\s+/).length < 900) throw new Error('AI 文章长度不足 900 词或格式不合格，请重试');
   const questions = await readingPracticeGenerateQuestions(article, settings);
@@ -180,16 +220,16 @@ async function readingPracticeGenerateQuestions(article, settings) {
     for (let offset = 0; offset < quotas[type]; offset += 5) {
       const batchCount = Math.min(5, quotas[type] - offset);
       const raw = await readingPracticeCallAPI([
-        { role: 'system', content: 'Create distinct, challenging Shanghai Gaokao English questions supported by the article. Return JSON only: {"questions":[{"type":"' + type + '","q":"...","options":["..."],"answer":"...","explanation":"...","hint":"..."}]}. Return exactly ' + batchCount + ' questions, all of type ' + type + '. Do not repeat a tested fact or paraphrase another stem. Cloze questions must use original, self-contained contexts not copied or lightly paraphrased from the article; their answer must not appear verbatim in the article. Grammar questions must test a form in a new sentence, not quote the article. Reading questions must require inference and must not be answered by copying one sentence. ' + (type === 'grammar' ? 'Every blank must show its supplied root word in parentheses; answer is the correctly inflected form.' : type === 'seven' ? 'This is a genuine Shanghai Gaokao seven-choose-five task: provide exactly seven distinct sentence options and answer as an array of five distinct option indexes from 0 to 6, in order, mapping gaps (1) through (5). The stem must contain a passage with all five numbered gaps (1), (2), (3), (4), and (5); each option fills exactly one gap.' : 'Every multiple choice question has four plausible options and one defensible answer.') },
+        { role: 'system', content: 'Create distinct, challenging Shanghai Gaokao English questions supported by the article. Return JSON only: {"questions":[{"type":"' + type + '","q":"...","options":["..."],"answer":"...","explanation":"...","hint":"..."}]}. Return exactly ' + batchCount + ' questions, all of type ' + type + '. Do not repeat a tested fact or paraphrase another stem. Cloze questions must use original, self-contained contexts not copied or lightly paraphrased from the article; their answer must not appear verbatim in the article. Grammar must be tested in connected context and mix supplied-root items (the root in parentheses, testing its grammatical form) with no-prompt items (one ____ for a function word or structure). Cover varied, error-prone points: non-finite forms, tense/aspect, voice, subject-verb agreement, subjunctive mood, inversion, clauses/connectors, relative words, prepositions, articles, pronouns, comparison, and collocations. Avoid making nearly every item a verb or adjective transformation; do not test isolated word derivation as the main skill. Use one clear target per blank, allow a short verb phrase only when the tested construction requires it, and explain why the form fits its context. Reading questions must require inference and must not be answered by copying one sentence. ' + (type === 'grammar' ? 'Every grammar stem must contain exactly one answer gap (one supplied root in parentheses OR one ____), and the answer must fit the sentence grammatically and semantically.' : type === 'seven' ? 'This is a genuine Shanghai Gaokao seven-choose-five task: provide exactly seven distinct full-sentence options and answer as an array of five distinct option indexes from 0 to 6, in order, mapping gaps (1) through (5). The stem must contain a passage with all five numbered gaps (1), (2), (3), (4), and (5); each option fills exactly one gap.' : 'Every multiple choice question has four plausible, grammatically parallel options of similar specificity. Distractors must reflect realistic misreadings or near-miss inferences, not obviously absurd alternatives; only one answer may be supported by the text.') },
         { role: 'user', content: 'Article:\n' + text + '\n\nCreate questions ' + (offset + 1) + '-' + (offset + batchCount) + ' of type ' + type + '. Avoid these existing stems:\n' + output.map(q => q.q).join('\n') }
-      ], {});
+      ], { temperature: 0.9 });
       const parsed = readingPracticeParseJSON(raw);
       const batch = parsed && Array.isArray(parsed.questions) ? parsed.questions.map(readingNormalizeQuestion).filter(q => readingQuestionIsValid(q, type)) : [];
       if (batch.length !== batchCount) throw new Error('题目生成数量不足（' + type + '），请重试');
       const verifyRaw = await readingPracticeCallAPI([
-        { role: 'system', content: 'Check every question for correctness, a single defensible answer, plausible distractors, and no duplicates. Cloze and grammar must use new contexts; reject them if the answer is stated verbatim in the article. Reading questions must require inference rather than quote a sentence. Return JSON only: {"ok":true,"questions":[...]} or {"ok":false,"questions":[]}. Preserve question type and grammar root hints.' },
+        { role: 'system', content: 'Check each item against the article and English grammar. Reject ambiguous answers, answer clues in the stem, repeated tested points, implausible/easily eliminated distractors, or reading answers copied directly from one sentence. Grammar set must demonstrate varied exam-relevant points, not mostly verbs/adjectives; each blank must have exactly one intended gap, with a supplied root only when the stem shows one. Return JSON only: {"ok":true,"questions":[...]} or {"ok":false,"questions":[]}. Preserve type, options, answer, explanation, and root hints.' },
         { role: 'user', content: 'Article:\n' + text + '\nQuestions:\n' + JSON.stringify(batch) }
-      ], {});
+      ], { temperature: 0.25 });
       const verified = readingPracticeParseJSON(verifyRaw);
       const checked = verified && verified.ok !== false && Array.isArray(verified.questions) ? verified.questions.map(readingNormalizeQuestion).filter(q => readingQuestionIsValid(q, type)) : [];
       if (checked.length !== batchCount) throw new Error('题目校验未通过（' + type + '），请重试');
@@ -208,7 +248,7 @@ function readingQuestionDuplicate(a, b) {
 }
 function readingQuestionIsValid(question, type) {
   if (!question || question.type !== type || !question.q) return false;
-  if (type === 'grammar') return /\([^)]{2,}\)/.test(question.q) && typeof question.answer === 'string' && !!question.answer.trim();
+  if (type === 'grammar') return (/(?:\([A-Za-z][A-Za-z -]*\)|____)/.test(question.q) && (question.q.match(/\([A-Za-z][A-Za-z -]*\)|____/g) || []).length === 1 && typeof question.answer === 'string' && !!question.answer.trim());
   const options = question.options;
   if (!Array.isArray(options) || options.some(option => !String(option).trim())) return false;
   if (type === 'seven') {
@@ -226,19 +266,26 @@ function readingNormalizeQuestion(q) {
   out.q = String(out.q || out.question || '').trim();
   if (!out.q) return null;
   if (Array.isArray(out.options)) out.options = out.options.map(x => String(x));
-  if (out.type === 'grammar' && out.hint && !/\([^)]{2,}\)/.test(out.q)) out.q += ' (' + String(out.hint).replace(/[()]/g, '') + ')';
+  if (out.type === 'grammar' && out.hint && !/\([A-Za-z][A-Za-z -]*\)/.test(out.q)) out.q = out.q.replace('____', '(' + String(out.hint).replace(/[()]/g, '') + ')');
   return out;
 }
 
 
 async function readingPracticeNew() {
-  const settings = readingPracticeSettings();
-  readingPracticeSaveSettings(settings);
+  if (typeof betaPracticeEnabled === 'function' && betaPracticeEnabled()) return betaReadingStart();
   const button = document.querySelector('[data-action="reading-practice-new"]');
+  if (button?.disabled) return;
+  const settings = readingPracticeSettings();
+  const status = document.getElementById('gameReadingStatus');
+  const setStatus = (message, error = false) => {
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle('qg-error', error);
+  };
+  if (!settings.types.length) { setStatus('请至少选择一种题型。', true); return; }
+  readingPracticeSaveSettings(settings);
   const result = document.getElementById('gameReadingResult');
-  // Keep the module visibly alive while article/question generation is in flight.
-  // Without this, the toolbar renders over an empty area and looks like a broken page.
-  if (result) result.innerHTML = '<span class="muted">正在准备文章与题组…</span>';
+  setStatus('正在准备文章与题组…');
   if (button) { button.disabled = true; button.textContent = settings.source === 'ai' ? '生成中…' : '准备中…'; }
   let pack;
   try {
@@ -250,16 +297,13 @@ async function readingPracticeNew() {
     } else if (typeof readingPreparedArticle === 'function') pack = { ...readingPreparedArticle(), questions: null };
     else pack = {title:GAME_READING_ARTICLE.title,paragraphs:GAME_READING_ARTICLE.paragraphs,questions:null};
   } catch (e) {
-    gameReadingCurrent = null;
-    const result = document.getElementById('gameReadingResult');
-    if (result) result.innerHTML = '<span style="color:var(--red)">生成失败：' + esc(e.message || '请稍后重试') + '</span>';
-    if (button) { button.disabled = false; button.textContent = '生成题组'; }
+    setStatus('生成失败：' + (e.message || '请稍后重试'), true);
+    if (button) { button.disabled = false; button.textContent = gameReadingCurrent ? '重新生成' : '生成题组'; }
     return;
   }
   const articleWordCount = pack && Array.isArray(pack.paragraphs) ? pack.paragraphs.join(' ').split(/\s+/).filter(Boolean).length : 0;
   if (articleWordCount < 600) {
-    const result = document.getElementById('gameReadingResult');
-    if (result) result.innerHTML = '<span style="color:var(--red)">文章长度不足高考阅读练习要求，请更换来源或重试。</span>';
+    setStatus('文章长度不足高考阅读练习要求，请更换来源或重试。', true);
     if (button) { button.disabled = false; button.textContent = '生成题组'; }
     return;
   }
@@ -267,14 +311,13 @@ async function readingPracticeNew() {
   if (!generated) {
     try { generated = await readingPracticeGenerateQuestions(pack, settings); }
     catch (e) {
-      const result = document.getElementById('gameReadingResult');
-      if (result) result.innerHTML = '<span style="color:var(--red)">题组未能通过完整性校验：' + esc(e.message || '请重试') + '</span>';
+      setStatus('题组未能通过完整性校验：' + (e.message || '请重试'), true);
       if (button) { button.disabled = false; button.textContent = '重新生成'; }
       return;
     }
   }
   gameReadingCurrent = { article: pack, questions: generated };
-  const articleHeader = '<article class="reading-reference reading-main-article"><header><span class="reading-eyebrow">READING TEXT</span><h2>' + esc(pack.title) + '</h2></header>' + (pack.sourceNotice ? '<p class="reading-source-notice" role="status">时文来源暂不可用，已使用离线精选文章。</p>' : '');
+  const articleHeader = '<article class="reading-reference reading-main-article"><header><h2>' + esc(pack.title) + '</h2></header>' + (pack.sourceNotice ? '<p class="reading-source-notice" role="status">时文来源暂不可用，已使用离线精选文章。</p>' : '');
   let pointNumber = 0;
   const exerciseItems = [];
   const sevenItems = [];
@@ -309,36 +352,30 @@ async function readingPracticeNew() {
       pointNumber++;
       const opts = q.options || q.o;
       const input = '<label class="reading-inline-control"><span class="reading-gap-number">(' + start + ')</span><select data-gr-cloze="' + i + '" aria-label="完形第' + start + '空"><option value="">选择词语</option>' + opts.map((option,j) => '<option value="' + j + '">' + String.fromCharCode(65+j) + '. ' + esc(option) + '</option>').join('') + '</select></label>';
-      return '<p data-gr-q="' + i + '" class="reading-exercise-line reading-cloze-item">' + esc(q.q).replace(/_{2,}|\(\s*\)/, input) + '</p>';
+      return '<span data-gr-q="' + i + '" class="reading-inline-exercise"> ' + esc(q.q).replace(/_{2,}|\(\s*\)/, input) + '</span>';
     }
     if (q.type === 'grammar') {
       pointNumber++;
       const suppliedRoot = q.hint ? q.hint.replace(/^提示[:：]?\s*/, '') : '';
       const input = '<label class="reading-inline-control"><span class="reading-gap-number">(' + start + ')</span><input data-gr-answer="' + i + '" aria-label="语法填空第' + start + '题" autocomplete="off" placeholder="填写答案">';
       const original = String(q.q || '');
-      const rootMatch = original.match(/\(([^()]+)\)/);
+      const rootMatch = original.match(/\(([A-Za-z][A-Za-z -]*)\)/);
       const root = suppliedRoot || (rootMatch && rootMatch[1]);
       const sentence = rootMatch
         ? esc(original).replace(rootMatch[0], input + '<span class="reading-root-word">(' + esc(root) + ')</span></label>')
         : /_{2,}|\(\s*\)/.test(original)
           ? esc(original).replace(/_{2,}|\(\s*\)/, input + (root ? '<span class="reading-root-word">(' + esc(root) + ')</span>' : '') + '</label>')
           : esc(original) + ' ' + input + (root ? '<span class="reading-root-word">(' + esc(root) + ')</span>' : '') + '</label>';
-      return '<p data-gr-q="' + i + '" class="reading-exercise-line reading-grammar-item">' + sentence + '</p>';
+      return '<span data-gr-q="' + i + '" class="reading-inline-exercise"> ' + sentence + '</span>';
     }
     const opts = q.options || q.o;
     const number = ++pointNumber;
     const gap = item.gap;
-    const input = '<label class="reading-inline-control reading-seven-control"><span class="reading-gap-number">(' + number + ')</span><select data-gr-gap="' + gap + '" aria-label="七选五第' + number + '空"><option value="">选择句子</option>' + opts.map((_,j) => '<option value="' + j + '">' + String.fromCharCode(65+j) + '</option>').join('') + '</select></label>';
-    const lead = gap === 1 ? '<span class="reading-task-tag">七选五</span> ' : '';
-    const before = esc(item.before || '').replace(/\s+/g, ' ').trim();
-    const part = esc(item.text).replace(/\s+/g, ' ').trim();
-    return '<p data-gr-q="' + i + '" class="reading-exercise-line reading-seven-passage">' + lead + (before ? before + ' ' : '') + input + (part ? ' ' + part : '') + '</p>';
+    const input = '<label class="reading-inline-control"><span class="reading-gap-number">(' + number + ')</span><select data-gr-gap="' + gap + '" aria-label="第' + number + '空"><option value="">选择句子</option>' + opts.map((option,j) => '<option value="' + j + '">' + esc(option) + '</option>').join('') + '</select></label>';
+    const before = esc(item.before || '');
+    const part = esc(item.text);
+    return '<span data-gr-q="' + i + '" class="reading-inline-exercise">' + (before ? ' ' + before : '') + input + (part ? part : '') + '</span>';
   };
-  const readingQuestions = gameReadingCurrent.questions.map((q, i) => {
-    if (q.type !== 'reading') return '';
-    const opts=q.options||q.o; const number=++pointNumber;
-    return '<article data-gr-q="' + i + '" class="reading-question-card"><h4>' + number + '. ' + esc(q.q) + '</h4><div class="reading-choice-list">' + opts.map((x,j) => '<label><input type="radio" name="gr' + i + '" value="' + j + '"><span class="reading-choice-letter">' + String.fromCharCode(65+j) + '</span><span>' + esc(x) + '</span></label>').join('') + '</div></article>';
-  }).join('');
   const sourceParagraphs = pack.paragraphs.map(p => String(p || '').trim()).filter(Boolean);
   const articleBody = [];
   const slots = Array.from({ length: sourceParagraphs.length }, () => []);
@@ -346,23 +383,31 @@ async function readingPracticeNew() {
     const slot = Math.min(sourceParagraphs.length - 1, Math.floor((index + 0.5) * sourceParagraphs.length / exerciseItems.length));
     slots[slot].push(renderInlineExercise(item));
   });
-  sourceParagraphs.forEach((paragraph, index) => articleBody.push('<p>' + esc(paragraph) + '</p>', ...slots[index]));
+  sourceParagraphs.forEach((paragraph, index) => articleBody.push('<p>' + esc(paragraph) + slots[index].join('') + '</p>'));
+  const readingQuestions = gameReadingCurrent.questions.map((q, i) => {
+    if (q.type !== 'reading') return '';
+    const opts=q.options||q.o; const number=++pointNumber;
+    return '<article data-gr-q="' + i + '" class="reading-question-card"><h4>' + number + '. ' + esc(q.q) + '</h4><div class="reading-choice-list">' + opts.map((x,j) => '<label><input type="radio" name="gr' + i + '" value="' + j + '"><span class="reading-choice-letter">' + String.fromCharCode(65+j) + '</span><span>' + esc(x) + '</span></label>').join('') + '</div></article>';
+  }).join('');
   const sevenOptions = gameReadingCurrent.questions.map((q, i) => {
     if (q.type !== 'seven') return '';
     const opts = q.options || q.o;
     const choices = opts.map(option => '<li>' + esc(option) + '</li>').join('');
-    return '<section data-gr-q="' + i + '" class="reading-seven-options-wrap"><h3>七选五备选句</h3><ol class="reading-seven-options" type="A">' + choices + '</ol></section>';
+    return '<section data-gr-q="' + i + '" class="reading-seven-options-wrap"><h3>备选句</h3><ol class="reading-seven-options">' + choices + '</ol></section>';
   }).join('');
   const articleHtml = articleHeader + '<div class="reading-source-copy">' + articleBody.join('') + sevenOptions + '</div></article>';
   const questionsRoot = document.getElementById('gameReadingQuestions');
   document.getElementById('gameReadingArticle').innerHTML = articleHtml;
-  questionsRoot.innerHTML = readingQuestions ? '<div class="reading-after-text"><section class="reading-comprehension"><header><span class="reading-type-mark">阅读理解</span><h3>读后回答</h3><p class="reading-inline-instructions">阅读文章后选择最合适的答案。</p></header>' + readingQuestions + '</section><button type="button" class="send-btn" data-reading-submit>提交答案</button></div>' : '<button type="button" class="send-btn" data-reading-submit>提交答案</button>';
-  questionsRoot.querySelector('[data-reading-submit]').addEventListener('click', readingPracticeSubmit);
+  const submit = '<button type="button" class="send-btn" data-action="reading-practice-submit">提交答案</button>';
+  questionsRoot.innerHTML = (readingQuestions ? '<section class="reading-comprehension"><header><h3>阅读理解</h3></header>' + readingQuestions + '</section>' : '') + submit;
   if (result) result.textContent = '';
+  setStatus('');
+  document.querySelectorAll('.super-reading-export button').forEach(control => { control.disabled = false; });
   if (typeof readingTranslateHardWords === 'function') readingTranslateHardWords();
   if (button) { button.disabled = false; button.textContent = '重新生成'; }
 }
 async function readingPracticeSubmit(){
+  if (gameReadingCurrent?.anchored) return betaReadingSubmit();
   if(!gameReadingCurrent)return;
   let s=0;
   let total=0;
@@ -381,13 +426,13 @@ async function readingPracticeSubmit(){
       if (earned < 5) wrong.push({type:q.type, question:q.q, answer:expected, explanation:q.explanation||q.e||''});
     } else if(ok) s++; else wrong.push({type:q.type, question:q.q, answer:expected, explanation:q.explanation||q.e||''});
     const e=document.querySelector('[data-gr-q="'+i+'"]');
-    if(e&&!e.querySelector('.gr-feedback')) {
-      const feedback = q.type === 'seven' ? '✅ 七选五：' + earned + '/5 空正确。' + (earned < 5 ? esc(q.explanation||q.e||'请核对句间逻辑与衔接。') + ' 参考答案：' + expected.map(index => String.fromCharCode(65 + index)).join(', ') : '') : ok ? '✅ 正确' : '❌ ' + esc(q.explanation||q.e||('参考答案：'+expected));
-      e.innerHTML+='<span class="gr-feedback" style="color:'+(ok?'var(--green)':'var(--red)')+'">'+feedback+(ok||q.type === 'seven'?'':' <button class="dict-btn" data-action="reading-add-word" data-arg1="'+esc(String(expected))+'">加入生词本</button>')+'</span>';
+    if(e) {
+      e.querySelector('.gr-feedback')?.remove();
+      const feedback = q.type === 'seven' ? '七选五：' + earned + '/5 空正确。' + (earned < 5 ? esc(q.explanation||q.e||'请核对句间逻辑与衔接。') + ' 参考答案：' + expected.map(index => String.fromCharCode(65 + index)).join(', ') : '') : ok ? '✅ 正确' : '❌ ' + esc(q.explanation||q.e||('参考答案：'+expected));
+      e.insertAdjacentHTML('beforeend', '<span class="gr-feedback '+(ok?'is-correct':'is-incorrect')+'">'+feedback+(ok||q.type === 'seven'?'':' <button class="dict-btn" data-action="reading-add-word" data-arg1="'+esc(String(expected))+'">加入生词本</button>')+'</span>');
     }
   });
   document.getElementById('gameReadingResult').textContent='得分：'+s+'/'+total;
   if (wrong.length && typeof addWeakPoint === 'function') wrong.forEach(w => addWeakPoint('阅读练习', w.type+'：'+w.question, w.explanation||'复习该题型并核对答案'));
 }
 function readingPracticeAddWord(word){ if(typeof quickAddVocab==='function') quickAddVocab(String(word||''),'阅读练习错题'); }
-function readingPracticeExport(){window.print();}

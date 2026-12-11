@@ -25,16 +25,20 @@ function renderSwitch(version) {
 test('settings version switch links all releases and marks the current release', () => {
   const cases = [
     ['dev', '/english/?version=dev'],
+    ['beta', '/english/?version=beta'],
+    ['beta/world-game', '/english/?version=beta'],
     ['stable', '/english/?version=stable'],
     ['old', '/english/?version=old']
   ];
-  for (const [current, href] of cases) {
-    const markup = renderSwitch(current);
+  for (const [version, href] of cases) {
+    const current = version.startsWith('beta') ? 'beta' : version;
+    const markup = renderSwitch(version);
     assert.match(markup, /🧭 版本切换/);
     assert.match(markup, new RegExp(`href="${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
     assert.equal((markup.match(/aria-current="page"/g) || []).length, 1);
     assert.match(markup, new RegExp(`href="${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" aria-current="page"`));
     assert.match(markup, /href="\/english\/\?version=dev"/);
+    assert.match(markup, /href="\/english\/\?version=beta"/);
     assert.match(markup, /href="\/english\/\?version=stable"/);
     assert.match(markup, /href="\/english\/\?version=old"/);
   }

@@ -19,6 +19,10 @@ let currentPracticeTab = 'review';
 
 // ---- 首页 / 模式切换 ----
 function showHome() {
+  if (typeof stopChatVoiceInput === 'function') stopChatVoiceInput();
+  if (typeof stopChatSpeech === 'function') stopChatSpeech();
+  if (typeof stopListeningPlayer === 'function') stopListeningPlayer();
+  if (typeof stopSpeakingPractice === 'function') stopSpeakingPractice();
   if (typeof AudioManager !== 'undefined') AudioManager.stopSpeech();
   localStorage.setItem('ai_en_mode', 'home');
   if (document.body) document.body.classList.add('home-open');
@@ -29,24 +33,117 @@ function showHome() {
   document.getElementById('newConvBtn').style.display = '';
   document.getElementById('difficultyCtl').style.display = '';
   document.getElementById('homeUser').textContent = currentUser() || '';
+  if (typeof renderBetaToday === 'function' && betaPracticeEnabled()) renderBetaToday();
 }
 
 let currentGameTab = 'charade';
+let gameTabsObserver = null;
+
+function ensureGameTabSelect() {
+  if (typeof document?.querySelector !== 'function') return null;
+  const tabs = document.querySelector('.game-tabs');
+  if (!tabs) return null;
+  const select = tabs.querySelector('#gameTabSelect');
+  if (!select) return null;
+  const buttons = [...tabs.querySelectorAll('.game-tab')].filter(button =>
+    !button.hidden && button.style.display !== 'none' && button.dataset.game);
+  const current = select.value;
+  select.replaceChildren(...buttons.map(button => {
+    const option = document.createElement('option');
+    option.value = button.dataset.game;
+    option.textContent = button.textContent.trim();
+    option.selected = button.dataset.game === currentGameTab;
+    return option;
+  }));
+  if (buttons.some(button => button.dataset.game === currentGameTab)) select.value = currentGameTab;
+  return select;
+}
+
+function updateGameTabOverflow() {
+  if (typeof document?.querySelector !== 'function') return;
+  const tabs = document.querySelector('.game-tabs');
+  const select = ensureGameTabSelect();
+  if (!tabs || !select) return;
+  // Measure the full button row before hiding it, so the fallback never
+  // oscillates by measuring its own select element.
+  tabs.classList.remove('game-tabs-overflow');
+  const overflow = tabs.scrollWidth > tabs.clientWidth + 1;
+  tabs.classList.toggle('game-tabs-overflow', overflow);
+  select.parentElement.hidden = !overflow;
+  if (overflow && [...select.options].some(option => option.value === currentGameTab)) {
+    select.value = currentGameTab;
+  }
+}
+
+function observeGameTabs() {
+  if (typeof document?.querySelector !== 'function') return;
+  const tabs = document.querySelector('.game-tabs');
+  if (!tabs || tabs.__gameTabsObserverAttached) return;
+  if (typeof window !== 'undefined') window.addEventListener('resize', updateGameTabOverflow, { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    gameTabsObserver = new ResizeObserver(updateGameTabOverflow);
+    gameTabsObserver.observe(tabs);
+  }
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(updateGameTabOverflow).observe(tabs, { childList: true });
+  }
+  tabs.__gameTabsObserverAttached = true;
+  updateGameTabOverflow();
+}
+
+function isBetaSummaryEnabled() {
+  try {
+    const url = new URL(location.href);
+    return ['beta', 'dev'].includes((url.searchParams.get('version') || '').replace(/\/$/, '')) ||
+      /^\/english-(beta|dev)\//.test(url.pathname);
+  } catch (_) { return false; }
+}
 // 在 Game 中心内切换子游戏（Charade / Cloze / Wordle）
 function switchGameTab(game) {
-  if (!['charade', 'cloze', 'wordle', 'reading'].includes(game)) game = 'charade';
+  observeGameTabs();
+  const gameTabs = ['charade', 'cloze', 'wordle', 'reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking', 'super-reading'];
+  if (isBetaSummaryEnabled()) gameTabs.push('summary');
+  if (typeof betaPracticeEnabled === 'function' && betaPracticeEnabled()) gameTabs.push('paper');
+  if (!gameTabs.includes(game)) game = 'charade';
+  if (game !== currentGameTab && currentMode === 'game') resetAnalysisForMode('game');
+  if (game !== 'listening' && typeof stopListeningPlayer === 'function') stopListeningPlayer();
+  if (game !== 'speaking' && typeof stopSpeakingPractice === 'function') stopSpeakingPractice();
   currentGameTab = game;
   localStorage.setItem('ai_en_game_tab', game);
   const tabs = document.querySelectorAll('.game-tab');
   tabs.forEach(t => t.classList.toggle('active', t.dataset.game === game));
-  ['charade', 'cloze', 'wordle', 'reading'].forEach(g => {
-    const el = document.getElementById(g === 'reading' ? 'gameReadingArea' : g + 'Area');
-    if (el) el.style.display = g === game ? 'flex' : 'none';
-  });
+  const tabSelect = document.getElementById('gameTabSelect');
+  if (tabSelect) tabSelect.value = game;
+  const panelId = game === 'super-reading' ? 'gameReadingArea'
+    : game === 'paper' ? 'betaPaperArea'
+    : ['reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking'].includes(game) ? 'questionGameArea'
+      : game === 'summary' ? 'gameSummaryArea' : game === 'world' ? 'worldGameArea' : game + 'Area';
+  document.querySelectorAll('.game-module').forEach(el => { el.style.display = 'none'; });
+  const activePanel = document.getElementById(panelId);
+  if (activePanel) activePanel.style.display = 'flex';
   if (game === 'charade' && !chState) charadeNext();
-  if (game === 'cloze' && !clState) clozeNext();
+  if (game === 'cloze') {
+    const selected = getSetting('questionGameElevenTenSelection', '');
+    if (!clState || (selected && clState.id !== selected)) clozeNext();
+    if (typeof renderElevenTenBankControls === 'function') renderElevenTenBankControls();
+  }
   if (game === 'wordle' && !wlState) wlGenerate();
-  if (game === 'reading' && typeof readingPracticeNew === 'function' && !gameReadingCurrent) readingPracticeNew();
+  if (['reading', 'cloze-practice', 'grammar-practice'].includes(game) && typeof startFocusedReadingGame === 'function') startFocusedReadingGame(game);
+  if (['six-four', 'listening', 'speaking'].includes(game) && typeof renderQuestionGame === 'function') renderQuestionGame(game);
+  if (game === 'super-reading' && typeof readingPracticeNew === 'function' && !gameReadingCurrent) {
+    if (typeof readingPracticeRestoreSettings === 'function') readingPracticeRestoreSettings();
+    if (typeof betaPracticeEnabled === 'function' && betaPracticeEnabled()) {
+      betaReadingPreparedSelect();
+      if (!betaReadingArticle && document.getElementById('grSource')?.value === 'current') readingPracticeNew();
+    } else readingPracticeNew();
+  }
+  if (game === 'summary' && typeof summaryPracticeInit === 'function') summaryPracticeInit();
+  if (game === 'paper') renderBetaPaper();
+  updateGameTabOverflow();
+  if (typeof restoreGamePracticeFeedback === 'function') restoreGamePracticeFeedback(game);
+  if (game === 'charade' && chState?.guessResult) {
+    showCharadeDetailedFeedback(chState.guessResult.obj, chState.guessResult.correct, false);
+  }
 }
 
 /* 在「学习中心」内切换子页。
@@ -92,6 +189,10 @@ function switchMode(mode, force) {
   const home = document.getElementById('homePage');
   const onHome = home && home.style.display !== 'none';
   if (currentMode === mode && !force && !onHome) return;
+  if (mode !== 'chat' && typeof stopChatVoiceInput === 'function') stopChatVoiceInput();
+  if (mode !== 'chat' && typeof stopChatSpeech === 'function') stopChatSpeech();
+  if (mode !== 'game' && typeof stopListeningPlayer === 'function') stopListeningPlayer();
+  if (mode !== 'game' && typeof stopSpeakingPractice === 'function') stopSpeakingPractice();
   // 自动保存当前模式的作答草稿（不弹窗）
   if (currentMode === 'writing') saveAnswerDraft('writing');
   else if (currentMode === 'translation') saveAnswerDraft('translation');
@@ -117,21 +218,27 @@ function switchMode(mode, force) {
   document.getElementById('difficultyCtl').style.display = mode === 'chat' ? '' : 'none';
 
   // 模块初始化
+  // A Game subpage may restore its own feedback during initialization.
+  if (mode === 'game') resetAnalysisForMode(mode);
   // practice 现在是「学习中心」：进入时只渲染当前子页（懒加载）
   if (mode === 'practice') { switchPracticeTab(currentPracticeTab || 'review', true); }
   if (mode === 'writing') { renderTopicSuggest(); }
-  if (mode === 'translation' && !currentTranslation) { nextTranslate(); }
-  if (mode === 'translation') { renderTranslateHistory(); trPopulateCategories(); }
+  if (mode === 'translation') { initTranslationPractice(); renderTranslateHistory(); }
   if (mode === 'game') { switchGameTab(currentGameTab || 'charade'); }
   if (mode === 'reading') { ensureReadingLoaded(); }
 
   // 恢复该模式的作答草稿（含已评分的标注状态）
-  if (mode === 'writing') restoreAnswerDraft('writing');
-  else if (mode === 'translation') restoreAnswerDraft('translation');
+  if (mode === 'writing') {
+    restoreAnswerDraft('writing');
+    if (typeof restoreWritingBankSelection === 'function') restoreWritingBankSelection();
+    if (typeof renderBetaWritingVersions === 'function') renderBetaWritingVersions();
+  }
   else if (mode === 'charade' || (mode === 'game' && currentGameTab === 'charade')) restoreAnswerDraft('charade');
 
   // 右侧反馈面板按模式重置，避免残留上一个模式的内容
-  resetAnalysisForMode(mode);
+  if (mode !== 'game') resetAnalysisForMode(mode);
+  if (mode === 'writing' && typeof renderWritingGradeAttempt === 'function') renderWritingGradeAttempt();
+  if (mode === 'translation' && typeof renderTranslationFeedbackPager === 'function') renderTranslationFeedbackPager(false);
 }
 
 function hasUnsavedDraft() {
@@ -165,15 +272,19 @@ function saveAnswerDraft(mode) {
   let data = null;
   if (mode === 'writing') {
     const text = document.getElementById('wText')?.value || '';
-    const topic = document.getElementById('wTopicInput')?.value || '';
     const overlay = document.getElementById('wAnnOverlay');
     const segments = (overlay && overlay.classList.contains('visible') && overlay.dataset.segments) ? overlay.dataset.segments : null;
-    if (text && text.trim()) data = { text, topic, segments };
+    if (text.trim() && !writingAnswerTopic) writingAnswerTopic = selectedWritingTopic();
+    if (writingAnswerTopic) {
+      const { topic, examType } = writingAnswerTopic;
+      const bankId = typeof findImportedWritingPrompt === 'function' ? findImportedWritingPrompt(topic)?.id : undefined;
+      data = { text, topic, segments, bankId, examType };
+    }
   } else if (mode === 'translation') {
     const text = document.getElementById('trInput')?.value || '';
     const overlay = document.getElementById('trAnnOverlay');
     const segments = (overlay && overlay.classList.contains('visible') && overlay.dataset.segments) ? overlay.dataset.segments : null;
-    if (text && text.trim()) data = { text, segments };
+    if (currentTranslation) data = { text, segments, question: currentTranslation };
   } else if (mode === 'charade') {
     const text = document.getElementById('chDesc')?.value || '';
     if (text && text.trim()) data = { text };
@@ -191,17 +302,25 @@ function restoreAnswerDraft(mode) {
   let d = null;
   try { d = JSON.parse(raw); } catch (e) { return; }
   if (mode === 'writing') {
+    if (writingAnswerTopic) return;
     const ta = document.getElementById('wText');
     const tp = document.getElementById('wTopicInput');
-    if (d.topic && tp) tp.value = d.topic;
+    const exam = document.getElementById('wExamType');
+    const topic = typeof restoreImportedWritingPrompt === 'function'
+      ? restoreImportedWritingPrompt(d.topic, d.bankId) : d.topic;
+    if (d.examType && exam) exam.value = d.examType;
+    if (tp) tp.value = topic || '';
+    writingAnswerTopic = selectedWritingTopic();
     if (ta) {
-      if (d.text) ta.value = d.text;
+      ta.value = d.text || '';
       updateAnswerPadding(ta);
       updateWordCount();
     }
-    updateTopicDisplay(d.topic || '');
+    updateTopicDisplay(topic || '');
     if (d.segments) { try { renderSegments(JSON.parse(d.segments), 'w'); } catch (e) {} }
   } else if (mode === 'translation') {
+    if (!d.question || d.question.zh !== currentTranslation?.zh ||
+        d.question._catKey !== currentTranslation._catKey || d.question._catIdx !== currentTranslation._catIdx) return;
     const ta = document.getElementById('trInput');
     if (ta) {
       if (d.text) ta.value = d.text;

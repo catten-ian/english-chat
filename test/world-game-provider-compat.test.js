@@ -51,22 +51,15 @@ test('AIHub8 and MiniMax registry compatibility preserves explicit empty configu
   assert.equal(missing.configured, false);
 });
 
-test('ordinary account defaults, explicit MiniMax versions and sponsored restrictions use their own providers', () => {
+test('sponsored requests always use the platform model, including legacy provider and model hints', () => {
   const run = prepare(config({ AIHUB8_API_KEY: 'mock-aihub8-key', MINIMAX_API_KEY: 'mock-minimax-key' }));
-  for (const input of [{}, { provider: 'aihub8' }, { provider: 'aihub8', model: 'gpt-6.1-terra' }]) {
+  for (const input of [{}, { provider: 'aihub8' }, { provider: 'aihub8', model: 'gpt-6.1-terra' },
+    { model: 'MiniMax-M3' }, { provider: 'minimax', model: 'MiniMax-M3.1' }, { provider: 'openai', model: 'gpt-4o-mini' }]) {
     const result = run({ ...message, ...input }, 1, true);
     assert.equal(result.error, undefined);
     assert.equal(result.upstream.id, 'aihub8');
     assert.equal(result.payload.model, 'gpt-6.1-terra');
     assert.equal(result.payload.stream, true);
-  }
-  for (const model of ['MiniMax-M3', 'MiniMax-M3.1']) {
-    const result = run({ ...message, model }, 1, false);
-    assert.equal(result.upstream.id, 'minimax');
-    assert.equal(result.payload.model, model);
-  }
-  for (const input of [{ provider: 'aihub8', model: 'unfunded-model' }, { provider: 'openai', model: 'gpt-4o-mini' }]) {
-    assert.equal(run({ ...message, ...input }, 1, false).status, 403);
   }
 });
 
@@ -98,5 +91,5 @@ test('AIHub8 sponsored dialogue and feedback pass the same quota classifier as M
     assert.equal(usage.isGiftLearningRequest({ provider: 'openai', model: 'gpt-4o-mini', kind }), false);
   }
   assert.equal(usage.isGiftLearningRequest({ provider: 'aihub8', model: 'gpt-6.1-terra', kind: 'tts' }), false);
-  assert.equal(usage.isGiftLearningRequest({ provider: 'aihub8', model: 'other', kind: 'chat' }), false);
+  assert.equal(usage.isGiftLearningRequest({ provider: 'aihub8', model: 'future-platform-model', kind: 'chat' }), true);
 });

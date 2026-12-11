@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="./">
+  <title>上海高考英语听说全真模拟 · AI 英语教练</title>
+  <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=20260829a">
+  <link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=20260829a">
+  <link rel="stylesheet" href="css/speaking-exam.css?v=2027-exam-4">
+  <script defer src="js/speaking-exam-support.js?v=4d13a3fe00517d2b"></script>
+  <script defer src="js/storage.js?v=speaking-full-exam"></script>
+  <script defer src="js/app/07-chat-actions.js?v=20261207sampling"></script>
+  <script defer src="js/shanghai-practice-bank.js?v=20261211-speaking-pdf"></script>
+  <script defer src="js/shanghai-2027-exam.js?v=1"></script>
+  <script defer src="js/app/40-game-practice-history.js?v=listening-review-3"></script>
+  <script defer src="js/app/43-beta-revisions.js?v=speaking-dual"></script>
+  <script defer src="js/app/48-async-tasks.js?v=20261211-speaking-flow-3"></script>
+  <script defer src="js/speaking-paper-bank.js?v=1"></script>
+  <script defer src="js/app/46-speaking.js?v=2027-exam-1"></script>
+  <script defer src="js/speaking-full-exam.js?v=2027-exam-5"></script>
+</head>
+<body>
+  <header class="exam-top">
+    <div class="exam-top-inner">
+      <span>AI 英语教练 · 高考口语全真模拟</span>
+      <a id="exam-return" href="./?version=beta#speaking">退出</a>
+      <button id="exam-exit" type="button" class="exam-exit" hidden>退出</button>
+    </div>
+  </header>
+  <main class="exam-layout" aria-labelledby="exam-title">
+    <section class="exam-paper">
+      <div id="exam-content">
+        <h1 id="exam-title">听力与口语全真模拟</h1>
+        <p id="exam-status" role="status">正在检查登录状态…</p>
+      </div>
+    </section>
+    <aside class="exam-controls" aria-label="考场状态">
+      <div id="exam-screen" class="exam-screen">试音</div>
+      <div class="exam-student-info">
+      <section class="exam-candidate" aria-label="考生信息">
+        <h2>考生信息</h2>
+        <img class="exam-avatar" src="img/exam-assets/exam-candidate.webp" width="96" height="130" alt="">
+        <dl>
+          <dt>姓名：</dt><dd id="exam-user">—</dd>
+          <dt>报名号：</dt><dd>—</dd>
+        </dl>
+      </section>
+      <nav id="exam-navigation" aria-label="听力题号" hidden>
+        <div class="exam-nav-caption"><span>听力测试</span><span id="exam-answered">已答 0/20</span></div>
+        <div class="exam-nav-card">
+          <strong>I-Section A</strong><div class="exam-question-numbers" id="exam-section-a"></div>
+          <strong>I-Section B</strong><div class="exam-question-numbers" id="exam-section-b"></div>
+        </div>
+      </nav>
+      <label class="exam-volume-label" hidden>放音音量调节 <input id="exam-volume" type="range" min="0" max="100" value="75"></label>
+      </div>
+    </aside>
+    <footer class="exam-progress" id="exam-progress">
+      <span id="exam-phase"></span>
+      <div id="exam-trial-controls" class="exam-trial-controls" hidden aria-label="试音音量调节">
+        <label class="exam-range-label" title="麦克风音量" aria-label="麦克风音量"><span class="exam-range-icon exam-range-mic" aria-hidden="true"><svg viewBox="0 0 24 32"><rect x="8" y="1" width="8" height="19" rx="4" fill="currentColor"/><path d="M5 13v4a7 7 0 0 0 14 0v-4M12 24v5m-5 0h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><input id="exam-mic-volume" class="exam-range exam-range-trial" type="range" min="0" max="100" value="75"></label>
+        <label class="exam-range-label" title="放音音量" aria-label="放音音量"><span class="exam-range-icon exam-range-speaker" aria-hidden="true"><svg viewBox="0 0 30 28"><path fill="currentColor" d="M1 8h6l8-6v24l-8-6H1z"/><path d="M19 7a10 10 0 0 1 0 14m4-18a15 15 0 0 1 0 22" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><input id="exam-output-volume" class="exam-range exam-range-trial" type="range" min="0" max="100" value="75"></label>
+      </div>
+      <div id="exam-clock" class="exam-clock" hidden>
+        <svg class="exam-clock-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="17" r="10"/><path d="M16 11v7l4 2M4 9l5-5m14 0 5 5M8 26l-3 3m19-3 3 3"/></svg>
+        <div><span id="exam-position"></span><progress id="exam-timer" value="0" max="1" aria-label="本阶段剩余时间"></progress></div>
+      </div>
+      <canvas id="exam-wave" class="exam-wave" width="400" height="40" hidden aria-label="试音音量波形"></canvas>
+      <span id="exam-wave-remaining" class="exam-wave-remaining" hidden aria-live="polite"></span>
+      <div class="exam-indicators" aria-hidden="true">
+        <span class="exam-mic"><svg viewBox="0 0 24 32"><rect x="8" y="1" width="8" height="19" rx="4" fill="currentColor"/><path d="M5 13v4a7 7 0 0 0 14 0v-4M12 24v5m-5 0h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+        <span class="exam-speaker"><svg viewBox="0 0 30 28"><path fill="currentColor" d="M1 8h6l8-6v24l-8-6H1z"/><path d="M19 7a10 10 0 0 1 0 14m4-18a15 15 0 0 1 0 22" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+        <span id="exam-level" class="exam-level"><span></span></span>
+      </div>
+    </footer>
+  </main>
+  <dialog id="exam-ready-dialog" class="exam-confirm" aria-label="确认试音">
+    <div class="exam-dialog-body">
+      <p>请确认您的录音、放音音量大小是否调整至合适位置？</p>
+      <p>点击「确定」完成试音，等待考试正式开始。<br>点击「取消」可重新试音。</p>
+    </div>
+    <form method="dialog" class="exam-actions"><button value="start">确定</button><button value="stay" class="exam-secondary" autofocus>取消</button></form>
+  </dialog>
+  <dialog id="exam-submit-dialog" aria-labelledby="exam-submit-title">
+    <h2 id="exam-submit-title">正在交卷</h2>
+    <p role="status">正在保存本场作答与录音。</p>
+  </dialog>
+  <dialog id="exam-exit-dialog" aria-labelledby="exam-exit-title">
+    <div class="exam-dialog-body">
+      <p id="exam-exit-title">退出本场模拟？</p>
+      <p>退出后将交卷，已作答及已录制的内容可以回看。</p>
+    </div>
+    <form method="dialog" class="exam-actions"><button value="exit" class="exam-danger">退出并交卷</button><button value="stay" class="exam-secondary" autofocus>继续考试</button></form>
+  </dialog>
+</body>
+</html>

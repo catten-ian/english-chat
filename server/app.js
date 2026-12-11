@@ -26,11 +26,13 @@ const backupRoutes = require('./routes/backup');
 const usageRoutes = require('./routes/usage');
 const keysRoutes = require('./routes/keys');
 const proxyRoutes = require('./routes/proxy');
+const transcriptionRoutes = require('./routes/transcription');
 const adminRoutes = require('./routes/admin');
 const feedbackRoutes = require('./routes/feedback');
 const weakPointRoutes = require('./routes/weak-points');
 const providerRoutes = require('./routes/providers');
 const readingSourceRoutes = require('./routes/reading-sources');
+const speakingRoutes = require('./routes/speaking');
 const nativeAnkiRoutes = require('./routes/native-anki');
 const worldGameRoutes = require('./routes/world-game');
 // Static prefix kept here for the route contract checker; the handler validates
@@ -93,7 +95,7 @@ const server = http.createServer(async (req, res) => {
       // The public reverse-proxy entry is /english?version=dev.  Relative
       // assets must stay under the dev mount instead of resolving to /js/.
       const baseHref = process.env.AI_EN_PUBLIC_BASE || null;
-      serveStatic(res, pathname, baseHref ? { baseHref } : null);
+      serveStatic(res, pathname, { baseHref, request: req });
       return;
     }
 
@@ -114,6 +116,7 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && pathname === '/api/auth/delete') return await authRoutes.deleteAccount(req, res);
     // Match admin paths before authorization so authenticated users receive a
     // truthful 403 instead of an indistinguishable 404.
+    if (method === 'GET' && pathname === '/api/admin/dashboard') return adminRoutes.adminDashboard(req, res);
     if (method === 'GET' && pathname === '/api/admin/users') return adminRoutes.listUsers(req, res);
     if (method === 'POST' && pathname === '/api/admin/users/update') return await adminRoutes.updateUser(req, res);
     if (method === 'GET' && pathname === '/api/admin/feedback') return feedbackRoutes.adminList(req, res);
@@ -122,6 +125,10 @@ const server = http.createServer(async (req, res) => {
     if (method === 'POST' && pathname === '/api/feedback') return await feedbackRoutes.create(req, res);
     if (method === 'POST' && pathname === '/api/weak-points/cluster') return await weakPointRoutes.weakPointsCluster(req, res);
     if (method === 'GET' && pathname === '/api/reading/sources') return await readingSourceRoutes.sources(req, res);
+    if (method === 'POST' && pathname === '/api/speaking/score') return await speakingRoutes.score(req, res);
+    if (method === 'POST' && pathname === '/api/speaking/recording') return await speakingRoutes.uploadRecording(req, res);
+    const speakingRecordingMatch = pathname.match(/^\/api\/speaking\/recording\/([A-Za-z0-9_-]{8,80})$/);
+    if (method === 'GET' && speakingRecordingMatch) return await speakingRoutes.downloadRecording(req, res, speakingRecordingMatch[1]);
 
     // 用户数据读写
     if (method === 'GET' && pathname === '/api/providers') return providerRoutes.status(req, res);
@@ -183,6 +190,7 @@ const server = http.createServer(async (req, res) => {
     // ElevenLabs TTS
     const ttsMatch = pathname.match(/^\/api\/proxy\/tts\/([\w-]+)$/);
     if (method === 'POST' && ttsMatch) return await proxyRoutes.tts(req, res, ttsMatch[1]);
+    if (method === 'POST' && pathname === '/api/proxy/transcribe') return await transcriptionRoutes.transcribe(req, res);
 
     // AnkiConnect 代理
     if (method === 'POST' && pathname === '/api/proxy/anki') return await proxyRoutes.ankiProxy(req, res);

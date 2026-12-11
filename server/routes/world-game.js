@@ -220,6 +220,10 @@ function completionText(result) {
   return String(json?.choices?.[0]?.message?.content || '').trim();
 }
 
+function npcRoleplayPrompt(character, scope) {
+  return `Roleplay as ${character.name}, the ${character.role}. Voice: ${character.voice}. Give a concise natural reply and use only this scoped worldbook. Do not claim knowledge outside it.\nWORLD BOOK (scoped): ${JSON.stringify(scope)}`;
+}
+
 async function npc(req, res) {
   const input = await readInput(req, res);
   if (!input) return;
@@ -237,7 +241,7 @@ async function npc(req, res) {
   if (!npcPosition || distance(playerPosition, npcPosition) > NPC_RADIUS) return sendJson(res, 409, { error: 'npc is out of interaction range' }, req);
   const scope = scopedNpc(stage, input.npcId);
   const messages = [
-    { role: 'system', content: `Roleplay as ${character.name}, the ${character.role}. Voice: ${character.voice}. Give a concise natural reply in English and use only this scoped worldbook. Do not claim knowledge outside it.\nWORLD BOOK (scoped): ${JSON.stringify(scope)}` },
+    { role: 'system', content: npcRoleplayPrompt(character, scope) },
     ...store().history(req.uid, stage.id, input.npcId),
     { role: 'user', content: text }
   ];
@@ -394,4 +398,4 @@ async function retryFeedback(req, res) {
 }
 
 module.exports = { npc, move, questions, answer, settle, feedback, state, retryFeedback,
-  providerPayload, scopedNpc, distance, startWorker: startDefaultWorker, stopWorker: stopDefaultWorker };
+  providerPayload, scopedNpc, distance, npcRoleplayPrompt, startWorker: startDefaultWorker, stopWorker: stopDefaultWorker };

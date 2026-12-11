@@ -1,11 +1,17 @@
 'use strict';
 
-const { PROVIDER_DEFS, MINIMAX_KEY, MINIMAX_BASE } = require('../config');
+const { PROVIDER_DEFS, MINIMAX_KEY, MINIMAX_BASE, AIHUB8_BASE, AIHUB8_KEY, AIHUB8_MODEL } = require('../config');
 
 const ALLOWED = new Set(Object.keys(PROVIDER_DEFS));
 
 function normalizeProviderBase(base) {
   return String(base || '').trim().replace(/\/+$/, '').replace(/\/v1$/i, '');
+}
+
+function platformProvider() {
+  const key = AIHUB8_KEY();
+  return { id: 'aihub8', configured: !!key, base: normalizeProviderBase(AIHUB8_BASE()),
+    key, defaultModel: AIHUB8_MODEL(), personal: false };
 }
 
 function resolveProvider(input, uid) {
@@ -14,7 +20,7 @@ function resolveProvider(input, uid) {
   const custom = uid ? require('./provider-credentials').readProviderConfig(uid, id) : null;
   const base = normalizeProviderBase(custom?.base || (id === 'minimax' ? MINIMAX_BASE() : def.base));
   const key = String(custom?.key || (id === 'minimax' ? MINIMAX_KEY() : def.key()) || '');
-  const defaultModel = custom?.model || def.defaultModel;
+  const defaultModel = custom?.model || (id === 'aihub8' ? AIHUB8_MODEL() : def.defaultModel);
   const configured = !!base && (!!key || def.requiresKey === false);
   return { id, configured, base, key, defaultModel, models: Array.isArray(def.models) ? def.models.slice() : null, requiresKey: def.requiresKey !== false, personal: !!custom?.key };
 }
@@ -38,4 +44,4 @@ function resolveSearchProvider(input, uid) {
   return { id, configured: !!env.BRAVE_SEARCH_KEY, base: env.BRAVE_SEARCH_BASE || 'https://api.search.brave.com/res/v1/web/search', key: env.BRAVE_SEARCH_KEY || '' };
 }
 
-module.exports = { ALLOWED, resolveProvider, sanitizeModel, resolveSearchProvider, normalizeProviderBase };
+module.exports = { ALLOWED, resolveProvider, platformProvider, sanitizeModel, resolveSearchProvider, normalizeProviderBase };

@@ -41,6 +41,7 @@ function saveAnkiTasks(list) {
   }
   try { localStorage.setItem(ANKI_TASK_KEY, JSON.stringify(arr)); } catch (e) {}
   if (typeof apiSave === 'function') apiSave('anki_tasks', arr);
+  if (typeof asyncTaskNotify === 'function') asyncTaskNotify();
   return arr;
 }
 
@@ -95,16 +96,18 @@ function ankiTaskCounts() {
 async function runAnkiTask(task) {
   if (!task) return false;
   updateAnkiTask(task.id, { status: 'running', error: null });
+  const setProgress = progress => updateAnkiTask(task.id, { progress, stage: progress < 30 ? '准备推送' : progress < 90 ? '正在推送' : '整理结果' });
   try {
     if (task.kind === 'notes') {
       const notes = (task.payload && task.payload.notes) || [];
       if (!notes.length) { updateAnkiTask(task.id, { status: 'done', result: { added: 0, skipped: 0 } }); return true; }
+      setProgress(12);
       const r = await ankiAddNotesBatch(notes);
       // ankiAddNotesBatch 内部吞了异常，added=0 且 skipped=全部 视为失败（Anki 不可用）
       if (r.added === 0 && r.skipped === notes.length && !r.noteIds.length) {
         throw new Error('Anki 未响应或全部被拒绝');
       }
-      updateAnkiTask(task.id, { status: 'done', result: { added: r.added, skipped: r.skipped } });
+      updateAnkiTask(task.id, { status: 'done', progress: 100, stage: '已完成', result: { added: r.added, skipped: r.skipped } });
       return true;
     }
     if (task.kind === 'quiz') {
@@ -112,9 +115,10 @@ async function runAnkiTask(task) {
       const w = getWeak();
       const wpList = ids.map(id => w[id]).filter(Boolean);
       if (!wpList.length) { updateAnkiTask(task.id, { status: 'done', result: { added: 0, note: '薄弱点已不存在' } }); return true; }
+      setProgress(18);
       const r = await autoGenerateQuizQuestions(wpList);
       if (!r) throw new Error('AI 出题失败或无需新增');
-      updateAnkiTask(task.id, { status: 'done', result: { added: r.added || 0, skipped: r.skipped || 0 } });
+      updateAnkiTask(task.id, { status: 'done', progress: 100, stage: '已完成', result: { added: r.added || 0, skipped: r.skipped || 0 } });
       return true;
     }
     throw new Error('未知任务类型: ' + task.kind);

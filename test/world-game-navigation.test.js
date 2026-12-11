@@ -22,6 +22,11 @@ test('spawn and residents stand on safe ground; water and conservative building 
   assert.equal(nav.floorHeightAt(5, 4), -.075);
   assert.equal(nav.floorHeightAt(22, -16), .07);
 });
+test('the lighthouse headland is inside world bounds and walkable', () => {
+  assert.equal(nav.isWalkable({ x: -23, z: 19 }), true);
+  assert.equal(nav.isWalkable({ x: -18, z: 25 }), true);
+  assert.equal(nav.isWalkable({ x: -23, z: 29 }), false);
+});
 test('segment stepping rejects tunnelling through a house and across the harbor water', () => {
   assert.equal(nav.isWalkable({ x: 3.5, z: -1 }), true);
   assert.equal(nav.isWalkable({ x: 10.5, z: -1 }), true);

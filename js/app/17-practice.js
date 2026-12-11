@@ -142,6 +142,7 @@ async function renderPracticeAnkiDeck() {
 
 // ---- Writing ----
 function renderTopicSuggest() {
+  if (typeof renderWritingBankControls === 'function') renderWritingBankControls();
   const el = document.getElementById('wTopicSuggest');
   if (!el) return;
   el.innerHTML = WRITING_TOPICS.slice(0, 6).map(t => '<button data-action="pick-writing-topic" data-arg1="' + esc(t) + '">' + esc(t) + '</button>').join('');
@@ -150,21 +151,48 @@ function renderTopicSuggest() {
 function pickWritingTopic(topic) {
   document.getElementById('wTopicInput').value = topic;
   updateTopicDisplay(topic);
+  if (typeof renderWritingBankControls === 'function') renderWritingBankControls();
   document.getElementById('wText').focus();
 }
 
 let currentTopicImageDataUrl = null;
+let writingTopicOpen = false;
+
+function setWritingTopicOpen(open) {
+  writingTopicOpen = open;
+  const display = document.getElementById('wTopicDisplay');
+  const toggle = document.getElementById('wToggleTopic');
+  if (display) display.hidden = !open;
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '收起题目' : '查看题目';
+  }
+}
 
 function updateTopicDisplay(topic) {
-  const display = document.getElementById('wTopicDisplay');
+  const toggle = document.getElementById('wToggleTopic');
+  const activeTopic = document.getElementById('wActiveTopic');
   const textWrap = document.getElementById('wTopicTextWrap');
   const imgWrap = document.getElementById('wTopicImageWrap');
   const imgEl = document.getElementById('wTopicImage');
   const hasTopic = !!(topic && String(topic).trim());
   const hasImage = !!currentTopicImageDataUrl;
-  if (display) display.style.display = (hasTopic || hasImage) ? 'flex' : 'none';
+  const selected = hasTopic && typeof findImportedWritingPrompt === 'function' && findImportedWritingPrompt(topic);
+  if (toggle) toggle.hidden = !(hasTopic || hasImage);
+  if (activeTopic) {
+    activeTopic.textContent = selected?.title || (hasTopic ? '自定义题目' : hasImage ? '图片题目' : '');
+  }
+  const choice = document.getElementById('wBankTopicChoice');
+  if (choice) {
+    choice.hidden = !selected;
+    document.getElementById('wBankTopicTitle').textContent = selected?.title || '';
+    document.getElementById('wTopicInput').hidden = Boolean(selected);
+    document.getElementById('wTopicLabel').hidden = Boolean(selected);
+  }
+  if (!hasTopic && !hasImage) setWritingTopicOpen(false);
   if (textWrap) {
-    if (hasTopic) textWrap.innerHTML = '✍️ ' + esc(topic);
+    if (hasTopic) textWrap.innerHTML = typeof renderImportedExamText === 'function'
+      ? renderImportedExamText(topic, true) : esc(topic);
     else textWrap.innerHTML = '';
   }
   if (imgWrap && imgEl) {
@@ -209,23 +237,58 @@ function handleTopicImageDrop(event) {
 
 function clearTopicImage() {
   currentTopicImageDataUrl = null;
-  updateTopicDisplay(document.getElementById('wTopicInput').value.trim());
+  const topic = document.getElementById('wTopicInput').value.trim();
+  updateTopicDisplay(topic);
+  if (!topic) editWritingTopic();
+}
+
+function setWritingTopicEditorOpen(open) {
+  document.getElementById('wTopicEditor').hidden = !open;
+  document.getElementById('wEditTopic').hidden = open;
+}
+
+function editWritingTopic() {
+  setWritingTopicEditorOpen(true);
+  const input = document.getElementById('wTopicInput');
+  if (input.hidden) document.querySelector('#wTopicEditor select[data-qg-bank-type="writing"]')?.focus();
+  else input.focus();
+}
+
+function editCustomWritingTopic() {
+  document.getElementById('wTopicInput').value = '';
+  updateTopicDisplay('');
+  editWritingTopic();
+  updateWordCount();
 }
 
 function startWriting() {
-  const topic = document.getElementById('wTopicInput').value.trim();
-  if (!topic && !currentTopicImageDataUrl) { toastMsg('请先输入或选择一个作文题目（可附加图片）'); return; }
-  updateTopicDisplay(topic);
+  const next = selectedWritingTopic();
+  if (!next.topic && !next.image) { toastMsg('请先输入或选择一个作文题目（可附加图片）'); return; }
+  beginWritingTopic(next);
+  updateTopicDisplay(next.topic);
+  setWritingTopicOpen(false);
+  setWritingTopicEditorOpen(false);
   document.getElementById('wText').focus();
   // 反馈已迁到右侧统一面板，旧的 #wFeedback 节点不存在，访问它会抛异常中断本函数
   updateWordCount();
+  saveAnswerDraft('writing');
+}
+
+function writingLengthGuide(topic, examType) {
+  const range = topic.match(/(\d+)\s*[-–—－﹣~～]\s*(\d+)\s*(?:words\b|词)/i);
+  if (examType !== '高考英语' || range?.[1] !== '120' || range?.[2] !== '150') return { range, practice: '' };
+  return { range, practice: 'For this practice, use approximately 200 English words as a flexible target based on answer-sheet space. Retain the printed 120–150 word instruction as part of the original question, but do not penalize an essay around 200 words merely for exceeding that printed range.' };
 }
 
 function updateWordCount() {
   const text = document.getElementById('wText').value.trim();
   const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+  const topic = document.getElementById('wTopicInput')?.value || '';
+  const { range, practice } = writingLengthGuide(topic, document.getElementById('wExamType')?.value);
   const el = document.getElementById('wWordCount');
-  if (el) el.textContent = '📝 ' + words + ' words' + (words >= 80 ? ' ✅' : ' (建议至少 80 词)');
+  if (el) el.textContent = '📝 ' + words + ' words' + (practice ? ' · 练习参考约 200 词' : range
+    ? ' · 要求 ' + range[1] + '–' + range[2] + ' 词' + (words >= Number(range[1]) && words <= Number(range[2]) ? ' ✅' : '')
+    : (words >= 80 ? ' ✅' : ' (建议至少 80 词)'));
 }
 
 // ---- 练习反馈：规整卡片渲染辅助（与聊天反馈风格一致） ----
@@ -317,11 +380,12 @@ function applyAnswerFontSettings() {
 }
 
 // ---- 统一右侧边栏反馈 ----
-function showModuleFeedback(mode, title, html, silent) {
+function showModuleFeedback(mode, title, html, silent, reveal = true) {
   const section = document.getElementById('analysisSection');
   const content = document.getElementById('analysisContent');
   if (!content) return;
-  const titles = { writing: '✍️ 作文评分', translation: '🌐 翻译评分', charade: '🎭 Charade 评分', cloze: '🧩 选词填空' };
+  const titles = { writing: '✍️ 作文评分', translation: '🌐 翻译评分', charade: '🎭 Charade 评分', cloze: '🧩 完形填空', summary: 'Summary 评分' };
+  if (typeof GAME_PRACTICE_TITLES !== 'undefined') Object.assign(titles, GAME_PRACTICE_TITLES);
   const badge = titles[mode] || '📊 评分';
   const headerExtra = mode ? '<div style="font-size:10px;color:var(--text3);margin-top:2px">' + esc(badge) + (title ? ' · ' + esc(title) : '') + '</div>' : '';
   // 找到/创建标题元素（可能在 analysisSection 内或外）
@@ -334,6 +398,7 @@ function showModuleFeedback(mode, title, html, silent) {
   content.innerHTML = '<div class="empty" style="display:none"></div><div class="w-feedback">' + html + '</div>';
   content.style.fontSize = '13px';
   content.style.lineHeight = '1.7';
+  if (!reveal) return;
   // 切到反馈标签页
   switchRightTab('feedback');
   if (typeof sidePanel !== 'undefined' && sidePanel) {
@@ -342,50 +407,32 @@ function showModuleFeedback(mode, title, html, silent) {
   if (!silent) toastMsg('✅ ' + (titles[mode] || '反馈') + ' 已生成，查看右侧');
 }
 
-async function submitWriting() {
-  const text = document.getElementById('wText').value.trim();
-  if (!text || text.split(/\s+/).filter(Boolean).length < 20) { toastMsg('请至少写 20 个词再提交评分'); return; }
-  const examType = document.getElementById('wExamType').value;
-  const topic = document.getElementById('wTopicInput').value.trim();
-  showModuleFeedback('writing', examType, '<div class="loading">⏳ AI 评分中...</div>');
-
-  try {
-    const prompt = 'You are an experienced English writing examiner for ' + examType + '. Evaluate the following essay on the topic "' + (topic || '(see attached image)') + '". Provide feedback in Chinese.\n\nReturn ONLY valid JSON:\n{\n  "score": "overall score out of 100 and brief grade (e.g. 72/100 — Pass)",\n  "strengths": ["2-3 strengths in Chinese"],\n  "weaknesses": ["2-3 weaknesses in Chinese"],\n  "grammar_issues": [{"error": "original error sentence", "correction": "corrected sentence", "rule": "grammar rule in Chinese"}],\n  "vocabulary": ["2-3 suggested vocabulary improvements in Chinese"],\n  "structure": "feedback on essay structure in Chinese",\n  "sample_sentence": "a rewritten version of one key sentence showing improvement",\n  "segments": [{"text": "part of the user\'s essay", "type": "correct|error|improve", "note": "Chinese explanation, especially for error/improve types"}]\n}\n\nImportant: The "segments" field must cover the ENTIRE user\'s essay, breaking it into consecutive parts. Each segment has: text (exact substring from user\'s essay), type (correct=正确, error=语法/用词错误, improve=表达不地道或可改进), and note (Chinese explanation of the issue or why it\'s good). Join all segments\' text in order to reconstruct the original essay exactly.';
-    const userContent = currentTopicImageDataUrl
-      ? [
-          { type: 'text', text: (topic ? 'Topic: ' + topic + '\n\n' : '') + 'Essay:\n' + text },
-          { type: 'image_url', image_url: { url: currentTopicImageDataUrl } }
-        ]
-      : text;
-    const raw = await callAPI([
-      { role: 'system', content: prompt + '\n\nNo markdown, no thinking, only valid JSON.' },
-      { role: 'user', content: userContent }
-    ], { temperature: 0.4, maxTokens: 4000, vision: !!currentTopicImageDataUrl, reasoningEffort: 'max' });
-    const obj = smartParseJSON(raw);
-    if (obj) {
-      let html = pfHero(obj.score, '综合评分');
-      if (obj.strengths) html += pfSection('✅ 优点', pfList(obj.strengths, 'green'));
-      if (obj.weaknesses) html += pfSection('🔧 需要改进', pfList(obj.weaknesses, 'amber'));
-      if (obj.grammar_issues) html += pfSection('📝 语法问题', pfCorr(obj.grammar_issues));
-      if (obj.vocabulary) html += pfSection('📖 词汇建议', pfList(obj.vocabulary));
-      if (obj.structure) html += pfSection('📐 结构评价', pfText(obj.structure));
-      if (obj.sample_sentence) html += pfSection('💡 示范句', pfHighlight(obj.sample_sentence));
-      showModuleFeedback('writing', examType, html);
-      // 作答内联标注
-      if (obj.segments && obj.segments.length) renderSegments(obj.segments, 'w');
-    } else {
-      showModuleFeedback('writing', examType, '<div style="color:var(--red)">解析失败，请重试。原始响应：<pre>' + esc(raw.substring(0, 300)) + '</pre></div>');
+function showGamePracticeFeedback(mode, title, html, reveal = true) {
+  if (currentMode !== 'game' || document.body?.classList.contains('home-open')) return;
+  if (!reveal) {
+    const feedback = document.querySelector('#analysisContent .w-feedback');
+    if (feedback?.dataset.gameFeedback === mode) {
+      feedback.innerHTML = html;
+      return;
     }
-  } catch (e) {
-    showModuleFeedback('writing', examType, '<span style="color:var(--red)">评分失败: ' + esc(e.message || '') + '</span>');
+  }
+  showModuleFeedback(mode, title, html, true, reveal);
+  const feedback = document.querySelector('#analysisContent .w-feedback');
+  if (feedback) feedback.dataset.gameFeedback = mode;
+  if (!reveal) return;
+  switchFeedbackTab('current');
+  if (isMobile() && !document.getElementById('sidePanel')?.classList.contains('open')) {
+    setFeedbackPanelMode('expanded');
   }
 }
 
 function clearWriting() {
+  writingAnswerTopic = null;
   document.getElementById('wTopicInput').value = '';
   document.getElementById('wText').value = '';
   currentTopicImageDataUrl = null;
   updateTopicDisplay('');
+  setWritingTopicEditorOpen(true);
   updateWordCount();
   const ov = document.getElementById('wAnnOverlay');
   if (ov) ov.classList.remove('visible');
@@ -396,14 +443,48 @@ function clearWriting() {
 
 // ---- Translation ----
 function translateSource(src) {
-  trSource = src;
   setSetting('trSource', src);
+  trApplySource(src);
+  return nextTranslate();
+}
+
+function trApplySource(src) {
+  trSource = src;
   document.getElementById('trBankBtn').classList.toggle('active', src === 'bank');
   document.getElementById('trAiBtn').classList.toggle('active', src === 'ai');
   const sel = document.getElementById('trCategorySelect');
   if (sel) sel.style.display = src === 'bank' ? '' : 'none';
-  currentTranslation = null;
-  nextTranslate();
+}
+
+function initTranslationPractice() {
+  trApplySource(getSetting('trSource', 'bank') === 'ai' ? 'ai' : 'bank');
+  trPopulateCategories();
+  let draft;
+  try { draft = JSON.parse(localStorage.getItem(DRAFT_KEYS.translation)); } catch (_) {}
+  const question = currentTranslation || draft?.question;
+  if (!question?.zh) return nextTranslate();
+  if (trSource === 'ai' && !question._catKey) {
+    trDisplayQuestion(question);
+    restoreAnswerDraft('translation');
+    return;
+  }
+  if (trSource === 'bank' && question._catKey) {
+    const found = trBankCandidates().find(({ item, catKey, catIdx }) =>
+      catKey === question._catKey && catIdx === question._catIdx && item.zh === question.zh);
+    if (found) {
+      trDisplayQuestion({ ...found.item, _catKey: found.catKey, _catIdx: found.catIdx });
+      restoreAnswerDraft('translation');
+      return;
+    }
+  }
+  return nextTranslate();
+}
+
+function trDisplayQuestion(question) {
+  currentTranslation = question;
+  document.getElementById('trQuestion').innerHTML = (question._catKey ? '📝 ' : '🤖 ') + esc(question.zh);
+  renderTrQuestionWords(question.words || question.q_words || [], document.getElementById('trInput').value);
+  updateTrQuestionProgress();
 }
 
 function trPopulateCategories() {
@@ -422,14 +503,57 @@ function trPopulateCategories() {
     html += '<option value="' + esc(k) + '">' + esc(trTranslationCategoryLabel(k)) + ' (' + count + ')</option>';
   }
   sel.innerHTML = html;
-  const savedCategory = sel.dataset.value || getSetting('trCategory', 'all');
-  sel.dataset.value = savedCategory;
+  const savedCategory = getSetting('trCategory', 'all');
   sel.value = [...sel.options].some(o => o.value === savedCategory) ? savedCategory : 'all';
-  const onlyNewEl = document.getElementById('trOnlyNew');
-  if (onlyNewEl) onlyNewEl.checked = !!getSetting('trOnlyNew', false);
-  trOnlyNew = !!getSetting('trOnlyNew', false);
+  trSyncQuestionFilters();
   // 同步刷新右侧题库面板的分类下拉
   populateBankCategorySelect();
+}
+
+function trSyncQuestionFilters() {
+  const legacyOnlyNew = !!getSetting('trOnlyNew', false);
+  const savedMode = getSetting('trQuestionMode', legacyOnlyNew ? 'new' : 'all');
+  const mode = ['new', 'old', 'all'].includes(savedMode) ? savedMode : 'all';
+  const modeEl = document.getElementById('trQuestionMode');
+  if (modeEl) modeEl.value = mode;
+  trOnlyNew = mode === 'new'; // keep older integrations reading this legacy flag working
+
+  const scoreEnabled = !!getSetting('trUnderScoreEnabled', false);
+  const scoreEnabledEl = document.getElementById('trUnderScoreEnabled');
+  const scoreEl = document.getElementById('trUnderScore');
+  if (scoreEnabledEl) scoreEnabledEl.checked = scoreEnabled;
+  if (scoreEl) {
+    const value = Number(getSetting('trUnderScore', 8));
+    scoreEl.value = Number.isFinite(value) ? String(Math.max(0, Math.min(10, value))) : '8';
+    scoreEl.disabled = !scoreEnabled;
+  }
+  const regexEl = document.getElementById('trQuestionRegex');
+  if (regexEl) regexEl.value = String(getSetting('trQuestionRegex', '') || '');
+}
+
+function trSaveQuestionMode(mode) {
+  if (!['new', 'old', 'all'].includes(mode)) mode = 'all';
+  setSetting('trQuestionMode', mode);
+  setSetting('trOnlyNew', mode === 'new');
+  trOnlyNew = mode === 'new';
+  currentTranslation = null;
+  nextTranslate();
+}
+
+function trSaveQuestionFilters() {
+  const enabled = !!document.getElementById('trUnderScoreEnabled')?.checked;
+  const scoreInput = document.getElementById('trUnderScore');
+  const threshold = Number(scoreInput?.value);
+  if (enabled && (!String(scoreInput?.value || '').trim() || !Number.isFinite(threshold) || threshold < 0 || threshold > 10)) {
+    toastMsg('历史最高分阈值请输入 0 到 10 之间的分数');
+    return;
+  }
+  setSetting('trUnderScoreEnabled', enabled);
+  if (Number.isFinite(threshold)) setSetting('trUnderScore', threshold);
+  setSetting('trQuestionRegex', String(document.getElementById('trQuestionRegex')?.value || '').trim());
+  if (scoreInput) scoreInput.disabled = !enabled;
+  currentTranslation = null;
+  nextTranslate();
 }
 
 // 填充右侧题库面板的分类下拉（与翻译模块的题库同源）
@@ -438,11 +562,7 @@ function populateBankCategorySelect() {
   const sel = document.getElementById('bankCatSel');
   if (!sel) return;
   const mode = document.getElementById('bankModeSel');
-  if (mode && mode.value !== 'translate') {
-    sel.innerHTML = '<option value="">（切换到翻译题库）</option>';
-    sel.disabled = true;
-    return;
-  }
+  if (mode && mode.value !== 'translate') return;
   sel.disabled = false;
   let html = '';
   for (const k of Object.keys(TRANSLATION_BANK)) {
@@ -476,7 +596,7 @@ function renderTrBankPanel() {
   const catSel = document.getElementById('bankCatSel');
   const statusSel = document.getElementById('bankStatusSel');
   const scoreSort = document.getElementById('bankScoreSort')?.value || 'none';
-  const search = (document.getElementById('bankSearch')?.value || '').toLowerCase().trim();
+  const search = questionBankSearchTerms(document.getElementById('bankSearch')?.value);
   const listEl = document.getElementById('gaokaoList');
   const detailEl = document.getElementById('gaokaoDetail');
   if (!listEl) return;
@@ -501,11 +621,7 @@ function renderTrBankPanel() {
 
   // 过滤
   const filtered = uniqueItems.filter(({ catKey, catIdx, item }) => {
-    if (search) {
-      const inZh = (item.zh || '').toLowerCase().includes(search);
-      const inRef = (item.ref || '').toLowerCase().includes(search);
-      if (!inZh && !inRef) return false;
-    }
+    if (!questionBankMatches(search, item.zh, item.ref, item.paperTitle, item.source, item.label, trTranslationCategoryLabel(catKey))) return false;
     if (statusFilter !== 'all') {
       const s = trGetStat(catKey, catIdx);
       const answered = !!(s && s.answered);
@@ -534,7 +650,7 @@ function renderTrBankPanel() {
   const answeredCount = uniqueItems.filter(({ catKey, catIdx }) => (Number(trGetStat(catKey, catIdx)?.answered) || 0) > 0).length;
 
   let html = '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 2px;font-size:11px;color:var(--text2)">' +
-    '<span>共 ' + total + ' 题 · 已答 ' + answeredCount + '</span>' +
+    '<span>共 ' + total + ' 题 · 已答 ' + answeredCount + (search.length ? ' · 匹配 ' + filtered.length : '') + '</span>' +
     '<span style="color:var(--primary)">点击题目 → 加载到主区</span>' +
     '</div>';
 
@@ -585,16 +701,13 @@ function trSelectQuestion(catKey, catIdx) {
   // 切到翻译模式（如果在 Chat）
   if (currentMode !== 'translation') switchMode('translation');
   setTimeout(() => {
-    trSource = 'bank';
     setSetting('trSource', 'bank');
-    const btn = document.getElementById('trBankBtn');
-    const aiBtn = document.getElementById('trAiBtn');
-    if (btn) btn.classList.add('active');
-    if (aiBtn) aiBtn.classList.remove('active');
-    const sel = document.getElementById('trCategorySelect');
-    if (sel) { sel.value = catKey; sel.dataset.value = catKey; setSetting('trCategory', catKey); }
     const bank = TRANSLATION_BANK[catKey];
     if (!bank || !bank.items[catIdx]) { toastMsg('题目不存在'); return; }
+    ++translationQuestionRequest;
+    trApplySource('bank');
+    const sel = document.getElementById('trCategorySelect');
+    if (sel) { sel.value = catKey; setSetting('trCategory', catKey); }
     const item = bank.items[catIdx];
     currentTranslation = { ...item, _catKey: catKey, _catIdx: catIdx };
     const qEl = document.getElementById('trQuestion');
@@ -604,9 +717,11 @@ function trSelectQuestion(catKey, catIdx) {
     renderTrQuestionWords(item.words || [], (stat && stat.lastAnswer) || '');
     const inputEl = document.getElementById('trInput');
     if (inputEl) {
+      annBackToEdit('tr');
       inputEl.value = (stat && stat.lastAnswer) ? stat.lastAnswer : '';
       inputEl.focus();
     }
+    saveAnswerDraft('translation');
     // 显示进度
     updateTrQuestionProgress();
     // 切到反馈标签展示历史评分
@@ -640,18 +755,18 @@ function updateTrQuestionProgress() {
 
 function trCategoryChanged() {
   const sel = document.getElementById('trCategorySelect');
-  if (sel) { sel.dataset.value = sel.value; setSetting('trCategory', sel.value); }
+  if (sel) setSetting('trCategory', sel.value);
   currentTranslation = null;
   nextTranslate();
 }
 
-function trPickBankItem() {
+function trBankCandidates(reportEmpty = false) {
   const sel = document.getElementById('trCategorySelect');
   const cat = (sel && sel.value) || 'all';
   const candidates = [];
   if (cat === 'custom') {
     const pool = getSetting('trCustomBank', []);
-    if (!pool || !pool.length) { toastMsg('自定义题库为空，请先导入'); return null; }
+    if (!pool || !pool.length) return [];
     pool.forEach((item, idx) => candidates.push({ item, catKey: 'custom', catIdx: idx }));
   } else if (cat === 'all') {
     for (const k of Object.keys(TRANSLATION_BANK)) {
@@ -662,21 +777,66 @@ function trPickBankItem() {
     pool.forEach((item, idx) => candidates.push({ item, catKey: cat, catIdx: idx }));
   }
   let pool = trUniqueTranslationEntries(candidates);
-  if (trOnlyNew) pool = pool.filter(x => !trGetStat(x.catKey, x.catIdx)?.answered);
-  if (!pool.length) { toastMsg(trOnlyNew ? '当前题库没有未答题，请关闭「只做新题」' : '所选题库为空'); return null; }
+  const mode = getSetting('trQuestionMode', getSetting('trOnlyNew', false) ? 'new' : 'all');
+  const includeNew = mode !== 'old';
+  const includeOld = mode !== 'new';
+  const scoreEnabled = !!getSetting('trUnderScoreEnabled', false);
+  const threshold = Number(getSetting('trUnderScore', 8));
+  const regexText = String(getSetting('trQuestionRegex', '') || '').trim();
+  let matcher = null;
+  if (regexText.length > 200) {
+    const status = document.getElementById('trFilterStatus');
+    if (status) status.textContent = '正则表达式最多 200 个字符';
+    if (reportEmpty) toastMsg('正则表达式过长（最多 200 个字符）');
+    return [];
+  }
+  if (regexText) {
+    try { matcher = new RegExp(regexText, 'iu'); }
+    catch (e) {
+      const status = document.getElementById('trFilterStatus');
+      if (status) status.textContent = '正则表达式无效：' + e.message;
+      if (reportEmpty) toastMsg('正则表达式无效，请检查筛选条件');
+      return [];
+    }
+  }
+  const status = document.getElementById('trFilterStatus');
+  if (status) status.textContent = '';
+  pool = pool.filter(x => {
+    const stat = trGetStat(x.catKey, x.catIdx);
+    const answered = !!(stat && Number(stat.answered) > 0);
+    if (answered ? !includeOld : !includeNew) return false;
+    // 未答的新题不设历史分数，因此阈值只筛掉不符合条件的旧题。
+    if (scoreEnabled && answered && (Number(stat.bestScore) || 0) >= threshold) return false;
+    if (matcher) {
+      const haystack = [x.item.zh, x.item.ref, ...(Array.isArray(x.item.words) ? x.item.words : []), ...(Array.isArray(x.item.q_words) ? x.item.q_words : [])].filter(Boolean).join('\n');
+      matcher.lastIndex = 0;
+      if (!matcher.test(haystack)) return false;
+    }
+    return true;
+  });
+  if (!pool.length && reportEmpty) {
+    const modeText = mode === 'new' ? '新题' : mode === 'old' ? '旧题' : '题目';
+    toastMsg('当前筛选条件下没有可做的' + modeText);
+  }
+  return pool;
+}
+
+function trPickBankItem() {
+  const pool = trBankCandidates(true);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
 let translationBankRefreshScheduled = false;
 function scheduleTranslationBankRefresh() {
   const tab = document.getElementById('tab-gaokao');
-  if (!tab || tab.style.display === 'none' || translationBankRefreshScheduled) return;
+  const isTranslationBank = () => (document.getElementById('bankModeSel')?.value || 'translate') === 'translate';
+  if (!tab || tab.style.display === 'none' || !isTranslationBank() || translationBankRefreshScheduled) return;
   translationBankRefreshScheduled = true;
   const schedule = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : callback => setTimeout(callback, 0);
   schedule(() => {
     translationBankRefreshScheduled = false;
     const currentTab = document.getElementById('tab-gaokao');
-    if (currentTab && currentTab.style.display !== 'none') renderTrBankPanel();
+    if (currentTab && currentTab.style.display !== 'none' && isTranslationBank()) renderTrBankPanel();
   });
 }
 
@@ -709,24 +869,27 @@ function importTrBank(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   if (file.size > 5 * 1024 * 1024) { toastMsg('文件过大（>5MB）'); return; }
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'import', label: '翻译题库导入', stage: '读取文件' }) : null;
   const reader = new FileReader();
   reader.onload = function (e) {
     try {
       const data = JSON.parse(e.target.result);
       const items = parseTrBankFile(data);
-      if (!items || !items.length) { toastMsg('文件解析成功但无有效题目'); return; }
+      if (!items || !items.length) { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, new Error('文件中没有有效题目')); toastMsg('文件解析成功但无有效题目'); return; }
       setSetting('trCustomBank', items);
       trPopulateCategories();
       const sel = document.getElementById('trCategorySelect');
-      if (sel) { sel.value = 'custom'; sel.dataset.value = 'custom'; }
+      if (sel) { sel.value = 'custom'; setSetting('trCategory', 'custom'); }
       currentTranslation = null;
       nextTranslate();
+      if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '已校验 ' + items.length + ' 题');
       toastMsg('📥 已导入 ' + items.length + ' 题，可在「我的自定义题库」里选');
     } catch (err) {
+      if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, err);
       toastMsg('解析失败: ' + err.message);
     }
   };
-  reader.onerror = function () { toastMsg('读取失败'); };
+  reader.onerror = function () { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, new Error('读取失败')); toastMsg('读取失败'); };
   reader.readAsText(file, 'utf-8');
   event.target.value = '';
 }
@@ -798,7 +961,10 @@ function exportTrBank() {
   toastMsg('💾 已导出 ' + name);
 }
 
+let translationQuestionRequest = 0;
 async function nextTranslate() {
+  const request = ++translationQuestionRequest;
+  const owner = currentUser();
   document.getElementById('trInput').value = '';
   currentTranslation = null;
   const qEl = document.getElementById('trQuestion');
@@ -808,19 +974,18 @@ async function nextTranslate() {
   const ta = document.getElementById('trInput');
   if (ta) { ta.style.display = ''; updateAnswerPadding(ta); }
   clearAnswerDraft('translation');
+  updateTrQuestionProgress();
 
   if (trSource === 'bank') {
     const picked = trPickBankItem();
     if (!picked) {
-      qEl.innerHTML = '⚠️ 请选择题库分类或导入自定义题库';
+      qEl.textContent = '当前筛选条件下没有可做的题';
       renderTrQuestionWords(null);
       return;
     }
     const { item, catKey, catIdx } = picked;
-    currentTranslation = { ...item, _catKey: catKey, _catIdx: catIdx };
-    qEl.innerHTML = '📝 ' + esc(item.zh);
-    renderTrQuestionWords(item.words || item.q_words || []);
-    updateTrQuestionProgress();
+    trDisplayQuestion({ ...item, _catKey: catKey, _catIdx: catIdx });
+    saveAnswerDraft('translation');
   } else {
     qEl.innerHTML = '⏳ AI 生成题目中...';
     renderTrQuestionWords(null);
@@ -834,16 +999,17 @@ async function nextTranslate() {
       const result = await streamAndParseJSON([
         { role: 'system', content: aiPrompt },
         { role: 'user', content: 'Generate a Chinese sentence + required words.' }
-      ], { temperature: 0.7, maxTokens: null, thinking: { type: 'disabled' } }, obj =>
+      ], { temperature: 0.7, maxTokens: null, thinking: { type: 'disabled' }, taskType: 'translation', taskLabel: '生成翻译题' }, obj =>
         typeof obj.zh === 'string' && !!obj.zh.trim()
       );
+      if (request !== translationQuestionRequest || owner !== currentUser()) return;
       const obj = result.obj;
       const sentence = (obj.zh || '').trim() || '请输入中文翻译。';
       const words = Array.isArray(obj.words) ? obj.words.map(s => String(s).trim()).filter(Boolean) : [];
-      currentTranslation = { zh: sentence, ref: obj.ref || '', words: words };
-      qEl.innerHTML = '🤖 ' + esc(sentence);
-      renderTrQuestionWords(words);
+      trDisplayQuestion({ zh: sentence, ref: obj.ref || '', words });
+      saveAnswerDraft('translation');
     } catch (e) {
+      if (request !== translationQuestionRequest || owner !== currentUser()) return;
       qEl.innerHTML = '⚠️ 出题失败: ' + esc(e.message);
     }
   }
@@ -863,8 +1029,8 @@ function buildTranslationFeedbackHtml(submission, obj, errorText) {
   return html;
 }
 
-function renderTranslationFeedbackPager() {
-  if (!trFeedbackItems.length) return;
+function renderTranslationFeedbackPager(reveal = true) {
+  if (currentMode !== 'translation' || document.body?.classList.contains('home-open') || !trFeedbackItems.length) return;
   trFeedbackPage = Math.max(0, Math.min(trFeedbackPage, trFeedbackItems.length - 1));
   const item = trFeedbackItems[trFeedbackPage];
   const nav = '<div class="tr-feedback-nav" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border)">' +
@@ -872,7 +1038,7 @@ function renderTranslationFeedbackPager() {
     '<span style="font-size:11px;color:var(--text2)">第 ' + (trFeedbackPage + 1) + ' / ' + trFeedbackItems.length + ' 题 · ' + (item.status === 'pending' ? '评分中' : item.status === 'error' ? '失败' : '已完成') + '</span>' +
     '<button class="dict-btn" data-action="tr-feedback-next" ' + (trFeedbackPage === trFeedbackItems.length - 1 ? 'disabled' : '') + '>下一题 →</button></div>';
     const body = item.status === 'pending' ? '<div class="loading">' + esc(item.progress || '⏳ AI 正在评分，你可以继续做下一题…') + '</div>' + (item.html || '') : (item.html || '<div class="empty">暂无反馈</div>');
-  showModuleFeedback('translation', item.title, nav + '<div class="pf-section"><div class="pf-title">📝 题目</div><div class="pf-highlight md-content">' + renderMD(item.question) + '</div><div class="pf-title" style="margin-top:8px">✍️ 你的答案</div><div class="pf-highlight md-content">' + renderMD(item.userAnswer) + '</div></div>' + body, true);
+  showModuleFeedback('translation', item.title, nav + '<div class="pf-section"><div class="pf-title">📝 题目</div><div class="pf-highlight md-content">' + renderMD(item.question) + '</div><div class="pf-title" style="margin-top:8px">✍️ 你的答案</div><div class="pf-highlight md-content">' + renderMD(item.userAnswer) + '</div></div>' + body, true, reveal);
 }
 
 

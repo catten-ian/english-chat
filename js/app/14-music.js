@@ -103,7 +103,8 @@ function musicAssetUrl(item) {
   if (!item) return '';
   const file = encodeURIComponent(String(item.file || '')).replace(/%2F/gi, '');
   const version = item.version ? '?v=' + encodeURIComponent(String(item.version)) : '';
-  return (BACKEND_URL || '') + '/music/' + file + version;
+  const mount = BACKEND_URL || (typeof location !== 'undefined' && location.pathname.startsWith('/english/') ? '/english' : '');
+  return mount + '/music/' + file + version;
 }
 
 function musicNextIndex() {

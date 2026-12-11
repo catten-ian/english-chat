@@ -350,6 +350,7 @@ function openReadingTip(rect, text) {
     else { closeReadingTip(); }
   }));
   readingState.translateTip = { text };
+  document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text } }));
   fetchReadingTipTranslation(text, tip);
 }
 
@@ -360,6 +361,7 @@ function closeReadingTip() {
 
 async function fetchReadingTipTranslation(text, tip) {
   const body = tip.querySelector('.rtt-body');
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'dictionary', label: '阅读划词词典', stage: '查询词条' }) : null;
   try {
     const ctx = getActivePath().slice(-6).map(m => (m.role === 'user' ? 'User: ' : 'Alex: ') + (m.content || '')).join('\n');
     const contextBlock = ctx ? '\n\nRelevant conversation context:\n' + ctx : '';
@@ -390,6 +392,7 @@ async function fetchReadingTipTranslation(text, tip) {
       if (m) obj = smartParseJSON(m[0]);
     }
     if (!obj) throw new Error('无法解析');
+    if (typeof obj.meanings?.[0] === 'string') document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text, meaning: obj.meanings[0], update: true } }));
     let html = '';
     if (obj.word) html += '<div style="font-weight:700;font-size:16px;color:var(--primary);margin-bottom:2px">' + esc(obj.word) + '</div>';
     if (obj.phonetic) html += '<div style="font-family:monospace;color:var(--text2);font-size:12px;margin-bottom:4px">' + esc(obj.phonetic) + '</div>';
@@ -406,7 +409,9 @@ async function fetchReadingTipTranslation(text, tip) {
       html += obj.collocations.map(c => '<div style="font-size:12px">• ' + esc(c) + '</div>').join('');
     }
     body.innerHTML = html || '<span class="rtt-loading">未返回结果</span>';
+    if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '词条已显示');
   } catch (e) {
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, e);
     body.innerHTML = '<span class="rtt-loading">翻译失败：' + esc(e.message.substring(0, 80)) + '</span>';
   }
 }
@@ -653,6 +658,7 @@ async function readingTts() {
   const a = readingState.article;
   if (!a) { toastMsg('请先选择一篇文章', 'error'); return; }
   const text = a.paragraphs.join(' ');
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'audio', label: '阅读文章朗读', stage: '请求语音' }) : null;
   try {
     const btn = document.getElementById('rdTtsBtn');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ 生成中…'; }
@@ -667,8 +673,10 @@ async function readingTts() {
     AudioManager.speakBlob(blob, function (reason) {
       if (reason === 'error') toastMsg('播放失败，请重试', 'error');
     });
+    if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '音频已准备');
     toastMsg('开始朗读', 'success');
   } catch (e) {
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, e);
     toastMsg('朗读失败：' + e.message, 'error');
   } finally {
     const btn = document.getElementById('rdTtsBtn');

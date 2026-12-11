@@ -303,6 +303,7 @@ function parseStructuredResponse(raw, expectedCheck) {
 // At most two streaming requests: the retry repairs malformed/truncated output.
 async function streamAndParseJSON(messages, options, expectedCheck, onDelta, signal) {
   let lastError;
+  let lastRaw = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     let raw = '', finishReason = '';
     const requestMessages = attempt ? [
@@ -315,17 +316,22 @@ async function streamAndParseJSON(messages, options, expectedCheck, onDelta, sig
         onFinish: reason => { finishReason = reason; }
       }, delta => { raw += delta; if (onDelta) onDelta(delta); }, signal);
     } catch (error) {
-      if (error.name === 'AbortError' || signal?.aborted || error.status === 401 || error.status === 403 || error.status === 429) throw error;
-      if (error.status && error.status < 500) throw error;
+      if (error.name === 'AbortError' || signal?.aborted) throw error;
+      if (options.retryTransport === false || (error.status && error.status < 500)) {
+        if (raw || lastRaw) error.rawResponse = raw || lastRaw;
+        throw error;
+      }
       lastError = error;
     }
     // Some compatible gateways mislabel a complete payload as `length`; the
     // schema check is authoritative, while truncated JSON still fails it.
     const obj = parseStructuredResponse(raw, expectedCheck);
     if (obj) return { obj, raw };
+    if (raw) lastRaw = raw;
     if (attempt === 0 && typeof options.onRetry === 'function') options.onRetry();
     if (!lastError) lastError = new Error(finishReason === 'length' ? '提供商返回内容达到模型输出上限，评分未完成，请重试' : '模型未返回完整有效的评分或查询结果，已自动重试一次，请重试');
   }
+  if (lastRaw) lastError.rawResponse = lastRaw;
   throw lastError;
 }
 

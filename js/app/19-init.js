@@ -91,6 +91,10 @@ registerAction('toggle-auto-read', function () { toggleAutoRead(); });
 registerAction('toggle-music', function () { toggleMusic(); });
 registerAction('prompt-new-conv', function () { promptNewConversation(); });
 registerAction('open-settings', function () { openSettings(); });
+registerAction('open-feedback', function () { openFeedbackForm(); });
+registerAction('tr-question-mode-changed', function (e) { if (e.type === 'change') trSaveQuestionMode(this.value); });
+registerAction('tr-score-filter-toggled', function (e) { if (e.type === 'click') trSaveQuestionFilters(); });
+registerAction('tr-filter-changed', function (e) { if (e.type === 'change') trSaveQuestionFilters(); });
 registerAction('export-debug', function () { exportDebug(); });
 registerAction('logout-app', function () { logoutUser(); }); // 原首页 bug：调用了不存在的 logout()
 registerAction('sidebar-new-conv', function () { sidebarNewConversation(); });
@@ -131,14 +135,22 @@ registerAction('disable-native-scheduler', function () {
 
 registerAction('push-all-anki', function () { pushAllToAnki(); });
 registerAction('start-writing', function () { startWriting(); });
+registerAction('edit-writing-topic', function () { editWritingTopic(); });
+registerAction('custom-writing-topic', function () { editCustomWritingTopic(); });
+registerAction('toggle-writing-topic', function () { setWritingTopicOpen(!writingTopicOpen); });
+registerAction('resize-writing-topic', function (e) {
+  if (e.type !== 'input' && e.type !== 'change') return;
+  document.getElementById('wWorkspace').style.setProperty('--writing-topic-width', this.value + '%');
+});
 registerAction('clear-writing', function () { clearWriting(); });
 registerAction('clear-topic-image', function () { clearTopicImage(); });
 registerAction('submit-writing', function () { submitWriting(); });
 registerAction('translate-source', function () { translateSource(this.getAttribute('data-arg1')); });
-registerAction('tr-category-changed', function () { trCategoryChanged(); });
+registerAction('tr-category-changed', function (e) { if (e.type === 'change') trCategoryChanged(); });
 registerAction('toggle-tr-only-new', function () {
   trOnlyNew = !!this.checked;
   setSetting('trOnlyNew', trOnlyNew);
+  setSetting('trQuestionMode', trOnlyNew ? 'new' : 'all');
   currentTranslation = null;
   nextTranslate();
 });
@@ -148,6 +160,15 @@ registerAction('submit-translate', function () { submitTranslate(); });
 registerAction('show-translate-answer', function () { showTranslateAnswer(); });
 registerAction('toggle-tr-history', function () { toggleTranslateHistory(); });
 registerAction('switch-game-tab', function () { switchGameTab(this.getAttribute('data-game')); });
+registerAction('switch-game-select', function (event) {
+  if (event.type === 'change') switchGameTab(this.value);
+});
+registerAction('reading-practice-new', function () { readingPracticeNew(); });
+registerAction('reading-practice-submit', function () { readingPracticeSubmit(); });
+registerAction('reading-practice-export', function () { readingPracticePrint(); });
+registerAction('reading-practice-export-word', function () { readingPracticeExportWord(); });
+registerAction('reading-practice-export-image', function () { readingPracticeExportImage(); });
+registerAction('reading-add-word', function () { readingPracticeAddWord(this.getAttribute('data-arg1')); });
 // 学习中心子页切换（15-modes.js）
 registerAction('switch-practice-tab', function () { switchPracticeTab(this.getAttribute('data-ptab')); });
 registerAction('practice-refresh', function () { refreshPracticeTab(); });
@@ -157,7 +178,10 @@ registerAction('charade-reveal', function () { charadeReveal(); });
 registerAction('submit-charade', function () { submitCharade(); });
 registerAction('charade-hint', function () { charadeShowHint(); });
 registerAction('cloze-source', function () { clozeSource(this.getAttribute('data-arg1')); });
-registerAction('cloze-next', function () { clozeNext(); });
+registerAction('cloze-next', function () {
+  if (typeof nextElevenTenBankItem === 'function') nextElevenTenBankItem();
+  else clozeNext();
+});
 registerAction('submit-cloze', function () { submitCloze(); });
 registerAction('cloze-answers', function () { clozeShowAnswers(); });
 registerAction('wordle-source', function () { wordleSource(this.getAttribute('data-arg1')); });
@@ -166,16 +190,20 @@ registerAction('panel-mode', function () { setFeedbackPanelMode(this.getAttribut
 registerAction('switch-right-tab', function () { switchRightTab(this.getAttribute('data-tab')); });
 registerAction('switch-feedback-tab', function () { switchFeedbackTab(this.getAttribute('data-ftab')); });
 registerAction('query-dict', function () { queryDict(); });
-registerAction('bank-render', function () { renderTrBankPanel(); });
+registerAction('bank-render', function (event) { if (event.type === 'change') renderQuestionBankMode(); });
 /* 题库搜索框：input + change 都会触发委托，每个字符都重建 ~400 条 HTML。
    这里做 150ms 防抖，并在题库面板不可见时直接跳过（作答后 trUpdateQuestionStat 也会调用）。 */
 let _bankSearchTimer = null;
-registerAction('bank-search', function () {
+registerAction('bank-search', function (event) {
+  if (event.isComposing) return;
   clearTimeout(_bankSearchTimer);
   _bankSearchTimer = setTimeout(function () {
     const pane = document.getElementById('tab-gaokao');
     if (pane && pane.style.display === 'none') return;
-    renderTrBankPanel();
+    const type = document.getElementById('bankModeSel')?.value || 'translate';
+    if (type === 'translate') renderTrBankPanel();
+    else if (type === 'gaokao') renderGaokaoList();
+    else renderGenericQuestionBank(type);
   }, 150);
 });
 registerAction('toggle-mobile-panel', function () { toggleMobilePanel(); });
@@ -195,7 +223,6 @@ registerAction('edit-message', function () { editMessage(this.getAttribute('data
 registerAction('delete-message', function () { deleteMessage(this.getAttribute('data-arg1')); });
 registerAction('switch-variant', function () { switchVariant(this.getAttribute('data-arg1'), +this.getAttribute('data-arg2')); });
 registerAction('retry-analysis', function () { retryAnalysis(this.getAttribute('data-arg1')); });
-registerAction('show-vocab-detail', function () { showVocabDetail(+this.getAttribute('data-arg1')); });
 registerAction('remove-word', function () { removeWord(+this.getAttribute('data-arg1')); });
 registerAction('delete-weak-point', function () { deleteWeakPoint(this.getAttribute('data-arg1')); });
 // Anki（06-anki.js）
@@ -658,16 +685,18 @@ initResize('panelResize', 'sidePanel', 'panelW', 280, 720, true);
       const autoBtn = document.getElementById('autoReadToggle');
       if (ankiBtn) ankiBtn.classList.toggle('active', ankiAutoAdd);
       if (autoBtn) autoBtn.classList.toggle('active', autoReadAloud);
+      if (typeof renderChatVoiceControls === 'function') renderChatVoiceControls();
 
       const input = document.getElementById('userInput');
+       // Handle outside clicks before delegated actions can open a drawer or replace the clicked node.
        document.addEventListener('click', function(e) {
-         if (!e.target.closest('#sidePanel, .side-panel-toggle')) {
+         if (!e.target.closest('#sidePanel, .side-panel-toggle, .beta-desk-quill, .beta-desk-index')) {
            if (isMobile() && document.getElementById('sidePanel')?.classList.contains('open')) setFeedbackPanelMode('collapsed');
          }
-         if (!e.target.closest('#sidebar, #sidebarToggle, #mobileSidebarToggle')) {
+         if (!e.target.closest('#sidebar, #sidebarToggle, #mobileSidebarToggle, .beta-desk-ledger')) {
            if (isMobile() && sidebarOpen) { sidebarOpen = false; document.getElementById('sidebar')?.classList.remove('open'); }
          }
-       });
+       }, true);
       bindSlashMenuInput('userInput');
 input.addEventListener('keydown', function(e) {
         if (e.defaultPrevented || e.isComposing) return;
@@ -696,6 +725,7 @@ input.addEventListener('keydown', function(e) {
       // Translation input: Enter to submit, Shift+Enter for newline
       const trInput = document.getElementById('trInput');
       if (trInput) {
+        trInput.addEventListener('input', () => saveAnswerDraft('translation'));
         trInput.addEventListener('keydown', function(e) {
           if (e.defaultPrevented || e.isComposing || e.repeat) return;
           if (e.key === 'Enter' && !e.shiftKey) {
@@ -708,6 +738,8 @@ input.addEventListener('keydown', function(e) {
       // Writing textarea: word count update
       const wText = document.getElementById('wText');
       if (wText) wText.addEventListener('input', updateWordCount);
+      document.getElementById('wExamType')?.addEventListener('change', updateWordCount);
+      document.getElementById('wTopicInput')?.addEventListener('input', updateWordCount);
 
       // Click-to-translate on feedback panel and dict result
       document.getElementById('sidePanel').addEventListener('mouseup', function(e) {
@@ -776,12 +808,19 @@ input.addEventListener('keydown', function(e) {
         }
       });
       const savedGameTab = localStorage.getItem('ai_en_game_tab');
-      if (savedGameTab && ['charade', 'cloze', 'wordle'].includes(savedGameTab)) currentGameTab = savedGameTab;
+      if (savedGameTab && ['charade', 'cloze', 'wordle', 'reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking', 'super-reading'].includes(savedGameTab)) currentGameTab = savedGameTab;
+      if (savedGameTab === 'summary' && typeof isBetaSummaryEnabled === 'function' && isBetaSummaryEnabled()) currentGameTab = 'summary';
+      if (savedGameTab === 'paper' && typeof betaPracticeEnabled === 'function' && betaPracticeEnabled()) currentGameTab = 'paper';
       const savedPracticeTab = localStorage.getItem('ai_en_practice_tab');
       if (savedPracticeTab && ['overview', 'review', 'cost'].includes(savedPracticeTab)) currentPracticeTab = savedPracticeTab;
       const savedMode = localStorage.getItem('ai_en_mode');
       const validModes = ['chat', 'reading', 'practice', 'writing', 'translation', 'game'];
-      if (savedMode && validModes.includes(savedMode)) {
+      const reportId = typeof speakingReportRoute === 'function' ? speakingReportRoute() : '';
+      if (reportId || location.hash === '#speaking') {
+        currentGameTab = 'speaking';
+        switchMode('game', true);
+        if (reportId) void openSpeakingReport(reportId);
+      } else if (savedMode && validModes.includes(savedMode)) {
         switchMode(savedMode, true);
       } else {
         showHome();

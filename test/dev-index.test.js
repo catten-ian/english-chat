@@ -19,8 +19,13 @@ test('dev entry mounts every resource and fingerprints its actual content', () =
 });
 
 test('beta entry isolates every resource under the beta mount and fingerprints content', () => {
-  const html = buildBetaIndex(fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
+  const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = buildBetaIndex(source);
   assert.ok(html.includes('<base href="/english-beta/">'));
+  assert.equal(buildBetaIndex(html), html);
+  assert.match(html, /href="css\/beta-appearance\.css\?v=[a-f0-9]{16}"/);
+  assert.match(html, /<script defer src="js\/beta-appearance\.js\?v=[a-f0-9]{16}"/);
+  assert.doesNotMatch(buildDevIndex(source), /beta-appearance\./);
   for (const [, file, revision] of html.matchAll(/(?:src|href)="([^"?]+)\?v=([^"\s]+)/g)) {
     assert.equal(revision, crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex').slice(0, 16));
     assert.equal(new URL(file, 'https://www.catten.cyou/english-beta/').pathname, '/english-beta/' + file);

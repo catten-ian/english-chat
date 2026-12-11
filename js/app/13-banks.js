@@ -147,11 +147,12 @@ const TRANSLATION_RULES = {
 function getTranslationRuleVersion() {
   const v = getSetting('translationRuleVersion', null);
   if (v && TRANSLATION_RULES[v]) return v;
-  // 默认：当前题库来自「上海高考」（含必用词）→ 高考版；否则标准版
+  // 高考真题和上海各届模拟考翻译都使用高考式规则。
   const sel = document.getElementById('trCategorySelect');
   const catKey = (sel && sel.value) || (currentTranslation && currentTranslation._catKey) || '';
-  if (typeof catKey === 'string' && /上海高考/i.test(catKey)) return 'gaokao';
-  if (currentTranslation && currentTranslation._catKey && /上海高考/i.test(currentTranslation._catKey)) return 'gaokao';
+  const labels = [catKey, TRANSLATION_BANK[catKey] && TRANSLATION_BANK[catKey].label,
+    currentTranslation && currentTranslation._catKey].filter(Boolean);
+  if (labels.some(label => /上海.*(?:高考|一模|二模|三模|模考)/i.test(String(label)))) return 'gaokao';
   return 'standard';
 }
 
@@ -381,6 +382,17 @@ function mergeShGaokaoBank() {
   for (const k of Object.keys(window.SH_GAOKAO_BANK)) {
     if (TRANSLATION_BANK[k]) continue; // 不覆盖已有分类
     TRANSLATION_BANK[k] = window.SH_GAOKAO_BANK[k];
+  }
+  const normalize = prompt => String(prompt || '').replace(/[（(][^()（）]*[)）]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+  const seen = new Set(Object.values(TRANSLATION_BANK).flatMap(bank => bank.items.map(item => normalize(item.zh))));
+  for (const item of window.SHANGHAI_PRACTICE_BANK?.translate || []) {
+    const key = 'sh-paper:' + item.category;
+    const clean = normalize(item.prompt);
+    if (seen.has(clean)) continue;
+    seen.add(clean);
+    (TRANSLATION_BANK[key] ||= { label: item.category, items: [] }).items.push({
+      zh: item.prompt, ref: item.ref, paperTitle: item.paperTitle
+    });
   }
 }
 const CHARADE_BANK = [

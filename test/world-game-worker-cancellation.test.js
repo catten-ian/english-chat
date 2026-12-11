@@ -25,26 +25,25 @@ function evaluate(file, dependencies, globals = {}, append = '') {
 }
 const turn = () => new Promise(resolve => setImmediate(resolve));
 function gate() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
-function fixture(fetch, workerOptions = {}) {
+function fixture(fetch, workerOptions = {}, fallbackKey = '') {
   const events = [], calls = [], writes = [], errors = [];
   let closed = false, claimed = false;
   const ensureOpen = () => assert.equal(closed, false, 'write after database closed');
-  const transport = evaluate('server/services/proxy.js', { '../config': { PROXY_TIMEOUT: 10000 } }, {
-    fetch: (url, options) => { calls.push({ url, options }); return fetch(url, options); }
-  });
+  const trackedFetch = (url, options) => { calls.push({ url, options }); return fetch(url, options); };
+  const transport = evaluate('server/services/proxy.js', { '../config': { PROXY_TIMEOUT: 10000 } }, { fetch: trackedFetch });
   const upstream = { id: 'aihub8', base: 'https://primary.invalid', key: 'fixture-key', configured: true, personal: true, defaultModel: 'fixture-model' };
   const routes = evaluate('server/routes/proxy.js', {
     '../helpers': { readBody: async req => { const parts = []; for await (const part of req) parts.push(Buffer.from(part)); return Buffer.concat(parts); }, corsHeaders: () => ({}) },
-    '../config': { MINIMAX_KEY: () => 'fixture-fallback', MINIMAX_BASE: () => 'https://fallback.invalid', AIHUB8_KEY: () => 'fixture-primary', AIHUB8_BASE: () => upstream.base, AIHUB8_MODEL: () => 'fixture-model' },
+    '../config': { PROXY_TIMEOUT: 10000, RESPONSES_FALLBACK_BASE: () => 'https://fallback.invalid', RESPONSES_FALLBACK_KEY: () => fallbackKey },
     '../services/proxy': transport, '../services/anki': {}, '../validation': {}, '../services/logger': {},
-    '../services/providers': { resolveProvider: () => upstream, sanitizeModel: model => model || upstream.defaultModel },
+    '../services/providers': { platformProvider: () => ({ ...upstream, personal: false }), sanitizeModel: model => model || upstream.defaultModel },
     '../services/usage': {
       reserveGiftCall: () => { ensureOpen(); return { allowed: true, reservationId: 'fixture-reservation' }; },
       finishGiftCall: () => { ensureOpen(); events.push('quota-finished'); },
       recordUsage: () => { ensureOpen(); events.push('usage-recorded'); }, parseChatUsage: () => null
     },
     '../db': { db: { prepare: () => ({ get: () => ({ username: 'fixture-learner' }) }) } }
-  });
+  }, { fetch: trackedFetch });
   const job = { id: 'fixture-job', user_id: 1, kind: 'feedback', provider: 'aihub8', input: { text: 'I heard the harbor bell.' }, dependencies: [] };
   const store = {
     claimJob() { if (claimed) return null; claimed = true; return job; },
@@ -88,7 +87,7 @@ test('stop reaches a running fallback fetch without starting any additional requ
   let count = 0;
   const f = fixture((url, options) => ++count === 1
     ? Promise.resolve({ status: 503, headers: {}, arrayBuffer: async () => Buffer.from('{}') })
-    : pendingFetch()(url, options));
+    : pendingFetch()(url, options), {}, 'fixture-fallback');
   const tick = f.worker.tick(); await turn();
   // The HEAD release path intentionally has no unrelated fallback feature.
   const hasFallback = read('server/routes/proxy.js').includes('async function chatUpstreamWithFallback');

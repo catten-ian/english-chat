@@ -6,11 +6,7 @@
     if (!target) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const current = new URL(location.href);
-    const version = current.searchParams.get('version') || (current.pathname.startsWith('/english-beta/') ? 'beta' : 'dev');
-    if (/^(www\.)?catten\.cyou$/.test(current.hostname)) {
-      location.assign('/english?version=' + (version.startsWith('beta') ? 'beta' : 'dev') + '/world-game');
-    } else location.assign('/world-game/');
+    enterGame();
   }, true);
 
   // A separate resident channel deliberately bypasses normal chat personas,
@@ -28,7 +24,7 @@
   const panel = node('section'); panel.id = 'bellweather-chat-panel'; panel.hidden = true;
   panel.style.cssText = 'flex:1;min-height:0;overflow:auto;padding:clamp(14px,3vw,26px);background:#17211f;color:#f5ecdd;border-top:1px solid #d9c19766;font-family:Georgia,serif;';
   const title = node('h3', 'Bellweather'); const status = node('p'); status.setAttribute('role', 'status');
-  const transcript = node('div'); transcript.setAttribute('aria-live', 'polite'); transcript.style.cssText = 'display:grid;gap:12px;margin:16px 0;white-space:pre-wrap;overflow-wrap:anywhere';
+  const transcript = node('div'); transcript.className = 'beta-bellweather-transcript'; transcript.setAttribute('aria-live', 'polite'); transcript.style.cssText = 'display:grid;gap:12px;margin:16px 0;white-space:pre-wrap;overflow-wrap:anywhere';
   const form = node('form'); const input = node('textarea'); input.maxLength = 1200; input.rows = 3; input.placeholder = 'Ask the resident in English…'; input.setAttribute('aria-label', '给 Bellweather 居民的消息'); input.style.cssText = 'width:100%;box-sizing:border-box;resize:vertical';
   const send = node('button', '发送'); send.type = 'submit'; send.className = 'send-btn';
   const stop = button('停止', () => active?.abort()); stop.hidden = true;
@@ -40,7 +36,10 @@
   const normalVisibility = new Map(); let sessionOwner;
   function enterGame() {
     const current = new URL(location.href); const version = current.searchParams.get('version') || '';
-    location.assign(/^(www\.)?catten\.cyou$/.test(current.hostname) ? '/english?version=' + (version.startsWith('beta') || current.pathname.startsWith('/english-beta/') ? 'beta' : 'dev') + '/world-game' : '/world-game/');
+    const destination = /^(www\.)?catten\.cyou$/.test(current.hostname) ? '/english?version=' + (version.startsWith('beta') || current.pathname.startsWith('/english-beta/') ? 'beta' : 'dev') + '/world-game' : '/world-game/';
+    if (document.dispatchEvent(new CustomEvent('beta-open-world', { detail: destination, cancelable: true }))) {
+      location.assign(destination);
+    }
   }
   function base() {
     if (typeof BACKEND_URL !== 'undefined') return BACKEND_URL || '';

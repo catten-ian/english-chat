@@ -42,7 +42,7 @@ function agentLog(agent, msg) {
   if (agentRuntimeLog.length > 300) agentRuntimeLog.shift();
 }
 
-// 用户级模型偏好：默认使用 gpt-6.1-terra，MiniMax M3.1 作为回退；自定义 provider 通过服务端
+// 用户级模型偏好。平台默认模型和评分路由由服务端决定；自定义 provider 通过服务端
 // OpenAI-compatible 代理解析，密钥不会进入浏览器或 user_data。
 const LLM_PROVIDER_OPTIONS = Object.freeze({
   aihub8: { label: 'AIHub8', model: 'gpt-6.1-terra', models: ['gpt-6.1-terra'] },
@@ -314,8 +314,10 @@ async function callAPI(messages, options) {
   // text/vision preference. Credentials are still resolved server-side.
   const chatPref = options.chat && typeof chatLlmPreference === 'function' ? chatLlmPreference() : null;
   const body = {
-    provider: options.vision ? activeVisionProvider() : (chatPref ? chatPref.provider : activeProvider()),
-    model: (options && options.vision) ? activeVisionModel() : (chatPref ? chatPref.textModel : activeTextModel()),
+    ...(options.grading ? { purpose: 'grading' } : {
+      provider: options.vision ? activeVisionProvider() : (chatPref ? chatPref.provider : activeProvider()),
+      model: options.vision ? activeVisionModel() : (chatPref ? chatPref.textModel : activeTextModel())
+    }),
     messages: (options && options.vision) ? buildVisionMessages(messages) : messages,
     temperature: options.temperature ?? 0.8,
     max_tokens: options.maxTokens ?? 3200
@@ -327,26 +329,37 @@ async function callAPI(messages, options) {
   if (options.reasoningEffort !== undefined) body.reasoning_effort = options.reasoningEffort;
   // Use backend proxy (same-origin) to avoid CORS issues
   const proxyUrl = (BACKEND_URL || '') + '/api/proxy/chat';
-  const res = await fetch(proxyUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    signal: options.signal,
-    body: JSON.stringify(body)
-  });
-  if (!res.ok) {
-    let detail = '';
-    try { detail = await res.text(); } catch(e) {}
-    throw new Error('API error ' + res.status + ': ' + detail);
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({
+    type: options.taskType || (options.grading ? 'grading' : options.chat ? 'chat' : 'ai'),
+    label: options.taskLabel || (options.grading ? '评分请求' : options.chat ? '对话请求' : 'AI 请求'),
+    stage: '请求模型'
+  }) : null;
+  try {
+    const res = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      signal: options.signal,
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = await res.text(); } catch(e) {}
+      throw new Error('API error ' + res.status + ': ' + detail);
+    }
+    const data = await res.json();
+    const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
+    const content = normalizeLLMContent(msg.content);
+    const thinking = msg.reasoning_content || msg.thinking || '';
+    lastRawResponse = content;
+    lastThinking = thinking || '';
+    lastApiError = null;
+    llmLog('call', { ...body, model: res.headers?.get?.('X-AI-Model') || data.model || body.model }, content, thinking);
+    if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '模型已返回');
+    return content;
+  } catch (error) {
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, error);
+    throw error;
   }
-  const data = await res.json();
-  const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
-  const content = normalizeLLMContent(msg.content);
-  const thinking = msg.reasoning_content || msg.thinking || '';
-  lastRawResponse = content;
-  lastThinking = thinking || '';
-  lastApiError = null;
-  llmLog('call', body, content, thinking);
-  return content;
 }
 
 function buildApiMessages() {
@@ -421,7 +434,7 @@ const AudioManager = (function () {
   function destroySession(s, reason, restoreMusic) {
     if (!s) return;
     try { s.audio.onended = null; s.audio.onerror = null; s.audio.pause(); } catch (e) {}
-    try { URL.revokeObjectURL(s.url); } catch (e) {}
+    if (s.url) { try { URL.revokeObjectURL(s.url); } catch (e) {} }
     if (restoreMusic) resumeMusic();
     if (typeof s.onDone === 'function') {
       try { s.onDone(reason); } catch (e) {}
@@ -463,5 +476,20 @@ const AudioManager = (function () {
 
   function isSpeaking() { return !!(session && session.audio && !session.audio.paused); }
 
-  return { speakBlob, stopSpeech, isSpeaking };
+  // The listening player owns its source and position. This only coordinates audio.
+  function claimPlayer(audio) {
+    if (session?.audio === audio) return;
+    const old = session;
+    session = { audio };
+    destroySession(old, 'replaced', false);
+    duckMusic();
+  }
+
+  function releasePlayer(audio) {
+    if (session?.audio !== audio) return;
+    session = null;
+    resumeMusic();
+  }
+
+  return { speakBlob, stopSpeech, isSpeaking, claimPlayer, releasePlayer };
 })();

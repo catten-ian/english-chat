@@ -15,20 +15,26 @@ function modules(globals = {}) {
     const exports = {};
     const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     cache.set(file, exports);
-    vm.runInNewContext(source, { exports, ...globals, require(id) { return globals.__moduleMocks?.[id] || (id.endsWith('.cjs') ? require(path.resolve(path.dirname(file), id)) : id.endsWith('.css') ? {} : load(path.relative(path.resolve(__dirname, '../game/src'), path.resolve(path.dirname(file), id + '.ts')))); } }, { filename: file });
+    vm.runInNewContext(source, { exports, ...globals, require(id) { return globals.__moduleMocks?.[id] || (id.endsWith('.json') ? { default: require(path.resolve(path.dirname(file), id)) } : id.endsWith('.cjs') ? require(path.resolve(path.dirname(file), id)) : id.endsWith('.css') ? {} : load(path.relative(path.resolve(__dirname, '../game/src'), path.resolve(path.dirname(file), id + '.ts')))); } }, { filename: file });
     return exports;
   }
   return load;
 }
 
-test('screen movement follows the 3D camera and keeps the map north-up', () => {
+test('screen movement follows camera yaw while the map remains north-up', () => {
   const { movementFromScreen } = modules()('simulation/input.ts');
-  const up = movementFromScreen('3d', 0, -1), right = movementFromScreen('3d', 1, 0);
-  assert.ok(up.z > .95 && up.x < 0, '3D forward moves into the scene');
-  assert.ok(right.x > .95 && right.z > 0, '3D right follows the diagonal view');
+  const up = movementFromScreen('3d', 0, -1, 0), right = movementFromScreen('3d', 1, 0, 0);
+  assert.ok(up.z > .95 && Math.abs(up.x) < 1e-10, 'camera-forward movement follows the default view');
+  assert.ok(right.x > .95 && Math.abs(right.z) < 1e-10, 'screen-right follows the default view');
   assert.ok(Math.abs(up.x * right.x + up.z * right.z) < 1e-10, 'screen axes remain orthogonal');
+  const rotatedUp = movementFromScreen('3d', 0, -1, Math.PI / 2);
+  const rotatedRight = movementFromScreen('3d', 1, 0, Math.PI / 2);
+  assert.ok(rotatedUp.x > .95 && Math.abs(rotatedUp.z) < 1e-10, 'forward rotates with the camera and the mirrored world X');
+  assert.ok(rotatedRight.z < -.95 && Math.abs(rotatedRight.x) < 1e-10, 'right rotates with the camera');
   const map = movementFromScreen('2d', 0, -1);
+  const rotatedMap = movementFromScreen('2d', 0, -1, Math.PI / 2);
   assert.equal(map.x, 0); assert.equal(map.z, -1);
+  assert.deepEqual(JSON.parse(JSON.stringify(rotatedMap)), { x: 0, z: -1 });
 });
 function harness() {
   const { document, window } = parseHTML('<html><body><main id="game-root"><div class="wg-shell"><div class="wg-controls"></div></div></main></body></html>');
@@ -194,6 +200,70 @@ test('chapter change updates the objective and closes a resident form from the p
   assert.equal(document.querySelector('#wg-form').hidden, true);
   assert.match(document.querySelector('#wg-stage-title').textContent, /THE STORM LINE/);
   assert.match(document.querySelector('#wg-stage-objective').textContent, /guide the rescue boat/);
+});
+
+test('Talk sends on Enter and inserts a line break with Ctrl+Shift+Enter or the mobile button', async () => {
+  const { document, window } = parseHTML('<html><body><main id="game-root"></main></body></html>');
+  const hud = modules({ document, HTMLButtonElement: window.HTMLButtonElement, Event: window.Event })('ui/hud.ts').createHud(document.querySelector('#game-root'));
+  const form = document.querySelector('#wg-form'); const input = document.querySelector('#wg-input');
+  const sends = []; let prevented = false;
+  input.selectionStart = input.selectionEnd = 0;
+  input.setSelectionRange = (start, end) => { input.selectionStart = start; input.selectionEnd = end; };
+  input.setRangeText = (text, start, end) => {
+    input.value = input.value.slice(0, start) + text + input.value.slice(end);
+    input.setSelectionRange(start + text.length, start + text.length);
+  };
+  form.requestSubmit = () => form.onsubmit({ preventDefault() { prevented = true; } });
+  const key = (key, modifiers = {}) => {
+    const event = new window.Event('keydown', { bubbles: true, cancelable: true });
+    Object.defineProperties(event, { key: { value: key }, ctrlKey: { value: !!modifiers.ctrlKey }, shiftKey: { value: !!modifiers.shiftKey }, altKey: { value: !!modifiers.altKey }, metaKey: { value: !!modifiers.metaKey } });
+    input.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  hud.openDialogue({ id: 'eli', name: 'Eli' }, async text => sends.push(text));
+  input.value = 'First line'; input.setSelectionRange(input.value.length, input.value.length);
+  assert.equal(key('Enter', { ctrlKey: true, shiftKey: true }), true);
+  assert.equal(input.value, 'First line\n');
+  input.value += 'Second line'; input.setSelectionRange(input.value.length, input.value.length);
+  document.querySelector('#wg-newline').click();
+  assert.equal(input.value, 'First line\nSecond line\n');
+  input.value += 'Final line'; prevented = false;
+  assert.equal(key('Enter'), true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sends, ['First line\nSecond line\nFinal line']);
+  assert.equal(prevented, true);
+  assert.equal(input.value, '');
+});
+
+test('a failed resident reply restores the submitted text and shows the specific error', async () => {
+  const { document, window } = parseHTML('<html><body><main id="game-root"></main></body></html>');
+  const hud = modules({ document, HTMLButtonElement: window.HTMLButtonElement })('ui/hud.ts').createHud(document.querySelector('#game-root'));
+  const input = document.querySelector('#wg-input');
+  const form = document.querySelector('#wg-form');
+  hud.openDialogue({ id: 'eli', name: 'Eli' }, async () => { throw new Error('The harbor line was interrupted.'); });
+  input.value = 'My question about the storm';
+  await form.onsubmit({ preventDefault() {} });
+  assert.equal(input.value, 'My question about the storm');
+  assert.equal(document.querySelector('#wg-transcript').textContent, 'The harbor line was interrupted.');
+  assert.equal(document.querySelector('#wg-form button[type="submit"]').disabled, false);
+});
+
+test('control layout applies live settings and persists opacity, size and placement', () => {
+  const { document, window } = parseHTML('<html><body><main id="game-root"></main></body></html>');
+  let saved = '';
+  const load = modules({ document, localStorage: { getItem: () => null, setItem: (key, value) => { if (key === 'bellweather:control-layout') saved = value; } } });
+  const hud = load('ui/hud.ts').createHud(document.querySelector('#game-root'));
+  const shell = document.querySelector('.wg-shell');
+  const opacity = document.querySelector('#wg-opacity'), size = document.querySelector('#wg-size'), position = document.querySelector('#wg-position');
+  Object.defineProperty(opacity, 'value', { configurable: true, value: '64' }); opacity.dispatchEvent(new window.Event('input', { bubbles: true }));
+  Object.defineProperty(size, 'value', { configurable: true, value: '112' }); size.dispatchEvent(new window.Event('input', { bubbles: true }));
+  Object.defineProperty(position, 'value', { configurable: true, value: 'right-top' }); position.dispatchEvent(new window.Event('input', { bubbles: true }));
+  document.querySelector('#wg-layout-save').click();
+  assert.equal(shell.style.getPropertyValue('--wg-control-opacity'), '0.64');
+  assert.equal(shell.style.getPropertyValue('--wg-control-scale'), '1.12');
+  assert.equal(shell.dataset.controlsPosition, 'right-top');
+  assert.deepEqual(JSON.parse(saved), { opacity: 64, size: 112, position: 'right-top' });
+  assert.ok(hud.root.querySelector('#wg-layout-panel'));
 });
 
 test('previous device feedback remains readable without restarting paid requests or offering invalid retries', () => {
