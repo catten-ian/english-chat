@@ -294,13 +294,13 @@ button:disabled { cursor: not-allowed; }
   width: 17px;
   height: 17px;
   clip-path: polygon(0 0, 100% 0, 0 100%);
-  background: #d5d5d5;
+  background: #d9d9d9;
   color: white;
   text-align: left;
   font: bold 10px/10px Arial, sans-serif;
 }
 .exam-question-numbers .exam-answered::after { content: "✓"; position: absolute; bottom: 0; right: 0; background: var(--blue); color: #fff; font: 10px/11px Arial, sans-serif; padding: 0 2px; border-radius: 5px 0 0; }
-.exam-question-numbers .exam-flagged::before { content: "⚑"; clip-path: none; width: 13px; height: 13px; color: #be3131; background: #fff; font: 13px/13px Arial, sans-serif; }
+.exam-question-numbers .exam-flagged::before { background-color: #fab32a; }
 .exam-question-numbers button:disabled { color: #aaa; }
 .exam-question-numbers button:enabled:hover { border-color: #4485cf; color: #4183d0; }
 .exam-question-numbers [aria-current="true"] { border-color: #87add2; }
@@ -386,13 +386,19 @@ button:disabled { cursor: not-allowed; }
   -webkit-text-stroke: 2px white;
   white-space: nowrap;
 }
-.exam-clock { display: flex; gap: 16px; align-items: center; padding: 0 13px 4px 4px; max-width: 450px; width: 100%; }
-.exam-clock.exam-clock-short { max-width: 400px; }
-.exam-clock-icon { width: 32px; height: 32px; flex: none; color: #fff; }
-.exam-clock > div { flex: 1; min-width: 0; text-align: center; }
-#exam-position { font: 21px/24px Arial, sans-serif; font-variant-numeric: tabular-nums; }
-#exam-position b { color: #ffff6b; font-weight: normal; }
-.exam-clock progress { display: block; width: 100%; height: 17px; appearance: none; border: 0; border-radius: 14px; background: white; overflow: hidden; }
+.exam-clock {
+  /* The captured desktop footer places the 456px track 310px from its left edge. */
+  --exam-clock-width: min(456px, 54%, calc(100% - 230px));
+  position: absolute;
+  top: 50%;
+  left: calc(50% - min(1.8%, 20px) - var(--exam-clock-width) / 2);
+  width: var(--exam-clock-width);
+}
+.exam-clock.exam-clock-short { width: min(400px, 54%, calc(100% - 230px)); }
+.exam-clock-icon { position: absolute; right: calc(100% + 13px); top: -16px; width: 42px; height: 42px; color: #fff; }
+#exam-position { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 24px/26px Arial, sans-serif; font-variant-numeric: tabular-nums; }
+#exam-position b { color: #f1fe0b; font-weight: normal; }
+.exam-clock progress { display: block; width: 100%; height: 20px; appearance: none; border: 0; border-radius: 14px; background: white; overflow: hidden; }
 .exam-clock progress::-webkit-progress-bar { background: white; border-radius: 14px; }
 .exam-clock progress::-webkit-progress-value { background: #a2defb; border-radius: 14px; }
 .exam-clock progress::-moz-progress-bar { background: #a2defb; border-radius: 14px; }
@@ -527,8 +533,10 @@ dialog .exam-actions .exam-secondary { border-color: #ccc; }
   .exam-question legend { margin-left: -24px; }
   .exam-progress { grid-template-columns: 25% minmax(0, 1fr) 21%; }
   #exam-phase { font-size: 14px; }
-  .exam-clock { gap: 6px; }
-  .exam-clock-icon { width: 23px; height: 23px; }
+  .exam-clock { left: 50%; transform: translateX(-50%); }
+  .exam-clock-icon { right: calc(100% + 5px); top: -7px; width: 23px; height: 23px; }
+  #exam-position { font-size: 16px; line-height: 21px; }
+  .exam-clock progress { height: 13px; }
   .exam-indicators { padding-right: 6px; gap: 4px; }
   .exam-indicators svg { width: 19px; }
   .exam-level { display: none !important; }
@@ -570,7 +578,8 @@ dialog .exam-actions .exam-secondary { border-color: #ccc; }
 }
 #exam-progress.bottom .exam-progress-left { width: auto; min-width: 0; flex: 1; }
 #exam-progress.bottom #exam-phase { width: clamp(72px, 17vw, 180px); flex: none; }
-#examination.page #exam-progress.bottom { flex-shrink: 0; }
+#examination.page #exam-progress.bottom { position: relative; flex-shrink: 0; }
+body.exam-running #examination.page #exam-phase { margin-left: 78px; }
 #exam-progress.bottom .exam-progress-right { flex: none; width: auto; padding: 0; margin-left: auto; align-items: flex-end; }
 #exam-progress.bottom .adjust { height: 35px; }
 /* Trial track colors from the adjustment screen, independent of the exam sidebar slider. */
@@ -595,6 +604,7 @@ dialog .exam-actions .exam-secondary { border-color: #ccc; }
     flex-wrap: nowrap;
   }
   #exam-progress.bottom .exam-progress-left { min-height: 0; }
+  body.exam-running #examination.page #exam-phase { margin-left: 0; }
   #exam-progress.bottom .exam-progress-right { min-width: 0; }
   #exam-progress.bottom .adjust { padding-left: 26px; height: 30px; background-size: 26px; }
   #exam-progress .exam-official-slider { width: clamp(88px, 27vw, 165px); }

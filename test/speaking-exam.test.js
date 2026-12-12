@@ -230,7 +230,10 @@ test('2027 recorded listening allows early choices and uses the sidebar to revie
   assert.match(full, /view\.listeningMode = 'review'/);
   assert.match(full, /live\.listeningPages\.findIndex\(entry => index >= entry\.from && index < entry\.to\)/);
   assert.match(full, /setPageTurning\(view, false\)/);
-  assert.match(full, /pageCount > 1 && \(!recorded \|\| view.listeningMode === 'preview'\)/);
+  assert.match(full, /pageCount > 1 && view.listeningMode !== 'review'/);
+  assert.match(full, /view.listeningMode = 'mark';\s*updateListeningNavigation\(view\);\s*await playRecordedAudio\(view, \[latest.cue\('du'\)\]/);
+  const css = readFileSync(path.join(root, 'css/speaking-exam.css'), 'utf8');
+  assert.match(css, /\.exam-flagged::before \{ background-color: #fab32a; \}/);
   assert.match(full, /data-oral-question/);
   assert.doesNotMatch(full, /recordedListeningQuestionLocked/);
   assert.match(bank, /listeningDirectionsA:/);

@@ -278,8 +278,9 @@
 
   function updateTrial() {
     const playButton = content.querySelector('#output-test');
-    playButton?.classList.toggle('disabled', setup.busy);
-    playButton?.classList.toggle('playing', playButton.dataset.playing === 'true');
+    if (!playButton) return;
+    playButton.classList.toggle('disabled', setup.busy);
+    playButton.classList.toggle('playing', playButton.dataset.playing === 'true');
     if (setup.mode === 'listening') {
       content.querySelector('#output-test').disabled = setup.busy;
       content.querySelector('#exam-start').disabled = setup.busy;
@@ -600,7 +601,7 @@
         item.options.map((option, answer) => '<label class="exam-option"><input type="radio" name="listen-' + index + '" value="' + answer +
           '" data-listen="' + index + '"' + (view.choices[index] === answer ? ' checked' : '') + '> ' +
           '<span>' + String.fromCharCode(65 + answer) + '. ' + renderImportedExamText(option) + '</span></label>').join('') + '</fieldset>';
-    }).join('') + '</div>' + (pageCount > 1 && (!recorded || view.listeningMode === 'preview')
+    }).join('') + '</div>' + (pageCount > 1 && view.listeningMode !== 'review'
       ? '<div class="exam-page-controls"><button id="exam-prev-page" type="button"' + (pageIndex === 0 ? ' disabled' : '') + '>上一页</button>' +
         '<button id="exam-next-page" type="button"' + (pageIndex + 1 === pageCount ? ' disabled' : '') + '>下一页</button></div>' : ''));
     for (const [id, step] of [['exam-prev-page', -1], ['exam-next-page', 1]]) {
@@ -720,12 +721,13 @@
         await playDirections(block.intro, [block.direction]);
       }
       await countdown(view, '答题准备', block.preview);
+      view.listeningMode = 'mark';
+      updateListeningNavigation(view);
       await playRecordedAudio(view, [latest.cue('du')], '听指令');
       view.block = block;
       view.page = 0;
       view.listeningPages = null;
       view.listeningDirection = '';
-      view.listeningMode = 'mark';
       renderListening(view);
       setPageTurning(view, false);
       if (block.passage) await playRecordedAudio(view, [block.passage]);
@@ -758,7 +760,7 @@
 
   async function recordedRest(view, seconds) {
     const file = seconds === 30 ? 'break30' : 'break';
-    setScreen('break', '');
+    setScreen('break', seconds === 10 ? '听说' : '');
     content.replaceChildren();
     content.scrollTop = 0;
     const image = document.createElement('img');
@@ -1017,10 +1019,27 @@
         else renderReview(view, reason);
       }
       else {
-        if (document.body.dataset.examScreen === 'loading') renderSetup();
-        setup.busy = false;
-        updateTrial();
-        report(reason);
+        if (document.body.dataset.examScreen === 'loading' || document.body.dataset.examScreen === 'ready') {
+          setScreen('loading', '加载失败');
+          setPhase();
+          content.innerHTML = '<section class="exam-wait-screen"><h1 id="exam-title">加载失败</h1>' +
+            '<p role="status">' + esc(reason || '试卷资源加载失败，请重试。') + '</p>' +
+            '<button type="button" class="exam-button" id="exam-load-retry">重新加载</button>' +
+            '<button type="button" class="exam-button" id="exam-load-back">返回选卷</button></section>';
+          setup.busy = false;
+          content.querySelector('#exam-load-retry').addEventListener('click', () => {
+            const retry = content.querySelector('#exam-load-retry');
+            const back = content.querySelector('#exam-load-back');
+            retry.disabled = true;
+            back.disabled = true;
+            void start();
+          });
+          content.querySelector('#exam-load-back').addEventListener('click', renderSetup);
+        } else {
+          setup.busy = false;
+          updateTrial();
+          report(reason);
+        }
       }
     }
   }
@@ -1294,7 +1313,7 @@
     live.controller.abort();
   });
   window.addEventListener('pagehide', () => {
-    if (!live) return;
+    if (!live?.started) return;
     if (!live.complete) {
       beginInterruption(live);
       endInterruption(live);
