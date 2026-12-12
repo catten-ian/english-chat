@@ -532,7 +532,7 @@ function normalizeVocabEntry(raw) {
 function saveVocab(v) {
   const normalized = (Array.isArray(v) ? v : []).map(normalizeVocabEntry).filter(x => x.word);
   localStorage.setItem('ai_en_vocab', JSON.stringify(normalized));
-  apiSave('vocab', normalized);
+  return apiSave('vocab', normalized);
 }
 
 /* ---------- Weak Points ----------

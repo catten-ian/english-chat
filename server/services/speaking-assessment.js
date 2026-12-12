@@ -22,13 +22,15 @@ function scaledScore(value, max) {
 }
 
 function normalizeChivox(payload) {
-  const result = payload?.result ?? payload;
+  // The REST call can wrap the engine response in its own result object.
+  const engine = payload?.result ?? payload;
+  const result = engine?.result ?? engine;
   const dimensions = result?.details?.multi_dim;
   const isTrue = flag => [true, 1, '1', 'true'].includes(flag);
   const isFalse = flag => [false, 0, '0', 'false'].includes(flag);
-  if (isFalse(payload?.eof) || isFalse(result?.eof) ||
-      [result?.isRejected, result?.noSpeech, result?.no_speech].some(isTrue) ||
-      isFalse(result?.valid) || [10000, 10010].includes(Number(result?.info?.tipId)) ||
+  const rejected = value => [value?.isRejected, value?.noSpeech, value?.no_speech].some(isTrue) || isFalse(value?.valid);
+  if ([payload?.eof, engine?.eof, result?.eof].some(isFalse) ||
+      [engine, result].some(rejected) || [10000, 10010].includes(Number(result?.info?.tipId)) ||
       /no (?:valid )?(?:speech|voice)|silent|静音|无有效语音|build network failed|not related english|exception call/i
         .test(JSON.stringify(result?.details?.tips ?? ''))) return null;
   const overall = scaledScore(result?.overall, 100);
@@ -214,7 +216,7 @@ async function evaluateChivox(pcm, task, key) {
     signal: AbortSignal.timeout(50000)
   });
   const payload = await response.json().catch(() => null);
-  const error = payload?.error || payload?.result?.error;
+  const error = payload?.error || payload?.result?.error || payload?.result?.result?.error;
   if (!response.ok || error) {
     const code = String(error?.code || '').match(/^\d+$/)?.[0] || error?.message?.match(/\bid:(\d+)\b/)?.[1];
     if (/no (?:valid )?(?:speech|voice)|silent|静音|无有效语音/i.test(error?.message || '')) {

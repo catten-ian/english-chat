@@ -15,6 +15,15 @@ test('Chivox returns normalized reading scores from the nested REST result', () 
   assert.equal(grade.integrity, 10);
 });
 
+test('Chivox reads the engine result inside the live REST envelope', () => {
+  const result = { overall: 98, accuracy: 99, fluency: { overall: 97 }, integrity: 100 };
+  const payload = { name: 'en_sentence_eval', result: { ccode: 0, eof: 1, result } };
+  assert.equal(normalizeChivox(payload).overall, 9.8);
+  assert.equal(normalizeChivox({ ...payload, result: { ...payload.result, eof: 0 } }), null);
+  assert.equal(normalizeChivox({ ...payload, result: { ...payload.result, isRejected: true } }), null);
+  assert.equal(normalizeChivox({ ...payload, result: { ...payload.result, result: { ...result, isRejected: true } } }), null);
+});
+
 test('Chivox open response keeps native dimensions out of normalized averages', () => {
   const chivox = normalizeChivox({ eof: true, result: {
     overall: 97, details: { multi_dim: { cnt: 10, flu: 3, grammar: 3, pron: 4 }, rec: 'The train leaves at nine.' }
@@ -62,6 +71,10 @@ test('Chivox evaluation preserves completion flags in the service response', asy
   await assert.rejects(evaluate, /未返回有效成绩/);
   payload = { eof: true, result: { overall: 80 } };
   assert.equal((await evaluate()).overall, 8);
+  payload = { name: 'en_sentence_eval', result: { eof: 1, result: { overall: 96 } } };
+  assert.equal((await evaluate()).overall, 9.6);
+  payload = { name: 'en_sentence_eval', result: { eof: 1, result: { error: { code: '123' } } } };
+  await assert.rejects(evaluate, /（123）/);
 });
 
 test('ISE open questions exclude image markers and rejected recordings stay ungraded', () => {

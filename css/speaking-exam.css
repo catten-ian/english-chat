@@ -252,10 +252,13 @@ button:disabled { cursor: not-allowed; }
 .exam-list-recorded .exam-option input { margin: 0 8px 0 0; align-self: baseline; flex: none; }
 .exam-listening-directions { margin: 0 !important; padding: 0 20px; font: 20px/24px "Times New Roman", SimSun, serif; color: #000; }
 .exam-listening-directions:not([hidden]) { margin-top: 10px !important; }
-.exam-listening-directions.exam-listening-review-tip { margin: 0 0 6px !important; text-align: center; font-size: 14px; font-family: "Microsoft YaHei", sans-serif; }
+.exam-listening #exam-content[data-listening-mode="review"] { padding-top: 0; }
+.exam-listening-directions.exam-listening-review-tip { margin: 0 !important; padding: 13px 4px 8px; color: #1b1b1b; text-align: center; }
+.exam-listening #exam-content[data-listening-mode="review"] .exam-section-title { margin-top: 0; }
+.exam-listening #exam-content[data-listening-mode="review"] .exam-list-recorded { margin-top: 8px; }
 .exam-recorded-questions { margin: 100px 8% 0; font: 24px/40px "Times New Roman", SimSun, serif; }
-.exam-recorded-questions > strong { display: block; margin-bottom: 9px; }
-.exam-recorded-questions [data-oral-question] { display: flex; align-items: baseline; gap: .55em; }
+.exam-recorded-questions > strong { display: block; margin-bottom: 6px; font-size: 1.08333em; }
+.exam-recorded-questions [data-oral-question] { display: flex; align-items: baseline; gap: 10px; }
 .exam-recorded-questions [data-oral-question][hidden] { display: none; }
 .exam-recorded-questions [data-oral-question] > span { flex: none; }
 .exam-recorded-questions [data-oral-question] > p { margin: 0; }
@@ -270,18 +273,21 @@ button:disabled { cursor: not-allowed; }
 .exam-listening #exam-navigation { flex: 0 1 auto; min-height: 0; overflow: auto; }
 .exam-listening .exam-student-info { padding: 0 10px; border-block: 0; border-radius: 0; }
 .exam-listening .exam-screen, .exam-listening .exam-candidate h2 { display: none; }
-.exam-listening .exam-avatar { width: 65px; height: 90px; object-fit: cover; margin: 0; }
+#examination.page .exam-listening .exam-avatar { width: 65px; height: 90px; object-fit: cover; margin: 0; }
 .exam-listening .exam-candidate dl { margin: 0; }
+.exam-listening .exam-candidate dt, .exam-listening .exam-candidate dd { line-height: 12px; }
+.exam-listening .exam-candidate dd { margin: 8px 0 15px; }
+.exam-listening .exam-candidate dd:last-child { margin-bottom: 0; }
 .exam-nav-caption { display: flex; justify-content: space-between; gap: 4px; font-size: 14px; margin: 1px 0 6px; }
-.exam-nav-card { margin: 0; padding: 9px 8px 16px; border-radius: 3px; background: #fff; color: #555; font-size: 16px; }
-.exam-question-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 7px; margin: 4px 7px 0 0; }
+.exam-nav-card { margin: 0; padding: 9px 9px 12px; border-radius: 4px; background: #fff; color: #666; font-size: 16px; }
+.exam-question-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 44px)); gap: 5px 9px; margin-top: 4px; }
 .exam-question-numbers + strong { display: block; margin-top: 16px; }
 .exam-question-numbers button {
   position: relative;
   min-width: 0;
-  height: 25px;
-  border: 1px solid #ddd;
-  border-radius: 2px;
+  height: 28px;
+  border: 1px solid #d6d7d7;
+  border-radius: 3px;
   background: #fff;
   color: #555;
   font-size: 13px;
@@ -301,9 +307,7 @@ button:disabled { cursor: not-allowed; }
 }
 .exam-question-numbers .exam-answered::after { content: "✓"; position: absolute; bottom: 0; right: 0; background: var(--blue); color: #fff; font: 10px/11px Arial, sans-serif; padding: 0 2px; border-radius: 5px 0 0; }
 .exam-question-numbers .exam-flagged::before { background-color: #fab32a; }
-.exam-question-numbers button:disabled { color: #aaa; }
-.exam-question-numbers button:enabled:hover { border-color: #4485cf; color: #4183d0; }
-.exam-question-numbers [aria-current="true"] { border-color: #87add2; }
+.exam-question-numbers button:disabled { color: #666; }
 .exam-list {
   flex: 1;
   min-height: 0;
@@ -311,6 +315,10 @@ button:disabled { cursor: not-allowed; }
   padding: 0 9px;
   font: 20px/24px "Times New Roman", SimSun, serif;
 }
+.exam-listening :is(.exam-list, #exam-navigation)::-webkit-scrollbar { width: 4px; }
+.exam-listening :is(.exam-list, #exam-navigation)::-webkit-scrollbar-track { background: #f1f1f1; }
+.exam-listening :is(.exam-list, #exam-navigation)::-webkit-scrollbar-thumb { background: #bbb; }
+.exam-listening :is(.exam-list, #exam-navigation)::-webkit-scrollbar-thumb:hover { background: #aaa; }
 .exam-directions { margin: 0 0 6px; }
 .exam-directions b { font: bold 17px/19px Arial, sans-serif; }
 .exam-question { position: relative; border: 0; padding: 4px 0 4px 55px; min-inline-size: 0; margin: 0 0 9px; }
@@ -345,7 +353,25 @@ button:disabled { cursor: not-allowed; }
 .exam-oral .exam-prompt:not([data-kind="paragraph"]) { margin: clamp(30px, 15vh, 126px) 8.5% 0; }
 .exam-prompt[data-kind="paragraph"] { text-align: justify; text-indent: 1em; }
 .exam-oral .exam-prompt:has(img) { margin: clamp(12px, 9vh, 78px) 11% 0; }
+/* Official oral components #ssa, #ld and #fs_hdwt. */
+.exam-oral .exam-prompt:is([data-kind="sentence"], [data-kind="paragraph"], [data-kind="scenario"]) {
+  color: #000;
+  font: 24px/40px "Times New Roman", SimSun, serif;
+  text-align: justify;
+}
+.exam-oral .exam-prompt[data-kind="paragraph"] { margin-inline: 14px; text-indent: 2ch; }
+.exam-oral .exam-prompt:is([data-kind="sentence"], [data-kind="scenario"]) {
+  margin: clamp(30px, 18vh, 150px) min(86px, 9%) 0;
+}
+.exam-oral .exam-prompt[data-kind="sentence"]:has(.exam-item-number) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .5em;
+}
+.exam-oral .exam-prompt[data-kind="sentence"] .exam-item-number,
+.exam-oral .exam-prompt[data-kind="scenario"] .exam-prompt-heading { margin: 0; }
 .exam-figure { display: block; max-width: 100%; max-height: min(385px, 53vh); object-fit: contain; margin: auto; }
+.exam-oral #exam-content:has(.exam-directions-video) { container-type: size; }
 .exam-directions-video {
   display: block;
   width: min(654px, 90%);
@@ -354,6 +380,11 @@ button:disabled { cursor: not-allowed; }
   object-fit: contain;
   background: #000;
   margin: clamp(15px, 8vh, 64px) auto 0;
+}
+.exam-oral .exam-directions-video {
+  --exam-video-gap: clamp(15px, 8vh, 64px);
+  width: min(654px, 90%, calc((100cqh - 60px - var(--exam-video-gap)) * 4 / 3));
+  margin-top: var(--exam-video-gap);
 }
 .exam-item-number { margin-right: .5em; }
 .exam-active-prompt { color: #286093; }
@@ -555,8 +586,13 @@ dialog .exam-actions .exam-secondary { border-color: #ccc; }
   max-height: min(760px, calc(100dvh - 121px));
   margin: 30px auto;
 }
+body:is([data-exam-screen="trial"], [data-exam-screen="loading"], [data-exam-screen="ready"],
+  [data-exam-screen="opening"], [data-exam-screen="listen-intro"], [data-exam-screen="listening"],
+  [data-exam-screen="break"], [data-exam-screen="oral"], [data-exam-screen="result"]) #examination.page {
+  background: #f6f6f6;
+}
 #examination.page .panel .top { min-height: 0; }
-#examination.page .panel .top .left.exam-paper { min-height: 0; }
+#examination.page .panel .top .left.exam-paper { flex: 1; min-width: 0; min-height: 0; }
 #examination.page .exam-top-inner > p {
   padding-left: 50px;
   background: url(../img/icons/favicon.jpg) no-repeat left 4px center / 34px 34px;
@@ -751,6 +787,19 @@ body[data-exam-screen="trial"] .exam-wave-remaining { margin-left: 10px; }
   #exam-content .container .btns button { margin: 0; }
   #exam-trial-countdown { font-size: 22px; }
   .exam-story-frame { margin-top: clamp(16px, 6vw, 35px); }
+  .exam-oral .exam-prompt:is([data-kind="sentence"], [data-kind="paragraph"], [data-kind="scenario"]) {
+    font-size: clamp(16px, 4.4vw, 24px);
+    line-height: 1.65;
+  }
+  .exam-oral .exam-prompt:is([data-kind="sentence"], [data-kind="scenario"]) {
+    margin: clamp(24px, 10vw, 70px) 5% 0;
+  }
+  .exam-oral .exam-prompt[data-kind="paragraph"] {
+    margin-inline: 6px;
+    font-size: clamp(14px, 3.9vw, 18px);
+    line-height: 1.45;
+    text-align: left;
+  }
   .exam-recorded-questions { margin: clamp(24px, 9vw, 70px) 5% 0; font-size: clamp(16px, 4.4vw, 24px); line-height: 1.65; }
   .exam-list-recorded { font-size: 16px; line-height: 21px; }
   .exam-list-recorded .exam-question { padding-left: 38px; }

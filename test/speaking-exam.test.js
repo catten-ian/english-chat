@@ -297,9 +297,8 @@ test('Baoshan full listening plays all 20 questions and resumes at the next unfi
   });
   vm.runInContext(readFileSync(path.join(root, 'js/speaking-exam-support.js'), 'utf8'), context);
   const source = readFileSync(path.join(root, 'js/speaking-full-exam.js'), 'utf8');
-  const blocks = source.slice(source.indexOf('const legacyListeningOpeningEnd'), source.indexOf('const trialSeconds'));
   const runtime = source.slice(source.indexOf('async function runListening('), source.indexOf('async function runRecordedListening('));
-  vm.runInContext(blocks + runtime, context);
+  vm.runInContext(readFileSync(path.join(root, 'js/speaking-paper-bank.js'), 'utf8') + '\n' + runtime, context);
 
   await context.runListening({ paperId: 'legacy', nextListening: 0, listeningStage: 'preview' });
   assert.deepEqual(trace.filter(([type, label]) => type === 'timer' && label === '请选择'),

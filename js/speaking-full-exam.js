@@ -39,30 +39,6 @@
   let paper = speakingPaperTasks(window.SHANGHAI_PRACTICE_BANK.speaking, selectedPaperId);
   let listening = listeningForPaper(selectedPaperId);
   let previewOnly = false;
-  // Cue times in the Baoshan MP3 (4be7cadb24e36781), in decoded seconds.
-  // The 19 measured answer gaps are about seven seconds long. The cuts stay
-  // within those silences, retaining short guards on both sides of speech.
-  // Section B passage clips keep both readings and the repeat instructions.
-  const legacyListeningOpeningEnd = 3.65;
-  const legacyListeningBlocks = [
-    {
-      title: 'I-Section A', from: 0, to: 10, preview: 100, intro: [legacyListeningOpeningEnd, 38.8],
-      questions: [[38.8, 55.5], [62, 75.55], [81.95, 95.15], [101.8, 113.95], [120.4, 132.9],
-        [139.4, 152.4], [158.8, 174], [180.45, 194.6], [201.25, 218.8], [225.25, 240.7]]
-    },
-    {
-      title: 'I-Section B', from: 10, to: 13, preview: 30, intro: [247.2, 289.65], passage: [289.65, 474.5],
-      questions: [[474.5, 480.05], [486.55, 492.65], [499.2, 503.9]]
-    },
-    {
-      title: 'I-Section B', from: 13, to: 16, preview: 30, intro: [510.3, 519.1], passage: [519.1, 707.6],
-      questions: [[707.6, 713.4], [719.95, 724.8], [731.25, 736.6]]
-    },
-    {
-      title: 'I-Section B', from: 16, to: 20, preview: 40, intro: [743.15, 752.6], passage: [752.6, 900.6],
-      questions: [[900.6, 906.7], [913.2, 918.35], [924.85, 928.65], [935.15]]
-    }
-  ];
   const trialSeconds = 10;
   const oralVideos = ['a', 'b', 'c', 'd', 'e', 'f']
     .map(section => 'img/exam-assets/speaking-section-' + section + '.mp4');
@@ -759,6 +735,7 @@
   function renderListening(view) {
     const { block, page } = view;
     title(block.title);
+    content.dataset.listeningMode = view.listeningMode || '';
     const from = block.from + page * 5;
     const to = Math.min(from + 5, block.to);
     const items = listening.questions.slice(from, to);
@@ -767,7 +744,7 @@
       : 'In Section B, you will hear passages and a longer conversation.';
     const recorded = view.paperId === latest?.paperId;
     const reviewing = view.listeningMode === 'review';
-    const showDirections = !recorded && !reviewing && (block.from === 0 ? page === 0 : block.from === 10);
+    const showDirections = !recorded && view.listeningMode === 'preview';
     const recordedPages = view.listeningPages;
     const pageIndex = recordedPages ? view.listeningPageIndex : page;
     const pageCount = recordedPages ? recordedPages.length : recorded ? 0 : Math.ceil((block.to - block.from) / 5);
@@ -834,8 +811,8 @@
         button.removeAttribute('aria-pressed');
         button.setAttribute('aria-label', '第 ' + (index + 1) + ' 题');
       }
-      button.setAttribute('aria-current', String(index >= view.block.from && index < view.block.to &&
-        listeningQuestionPage(view.block, index) === view.page));
+      if (mode === 'review' && index === view.activeListeningQuestion) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
     });
   }
 
@@ -868,7 +845,7 @@
         saveRun(view);
       }
       view.listeningMode = 'mark';
-      view.activeListeningQuestion = firstQuestion;
+      view.activeListeningQuestion = null;
       renderListening(view);
       setPageTurning(view, false);
       if (block.passage) await playLegacyClip(block.passage);
@@ -898,6 +875,7 @@
     view.listeningComplete = true;
     updateListeningNavigation(view);
     saveRun(view);
+    if (view.mode === 'full' && latest) await recordedRest(view, 30);
   }
 
   function playRecordedAudio(view, files, label = '放音') {
@@ -1217,7 +1195,7 @@
       setScreen('loading', '加载资源');
       setPhase();
       content.innerHTML = '<div class="exam-wait-screen"><h1 id="exam-title">加载资源</h1>' +
-        '<p>正在加载试题资源，请稍后</p><div class="exam-load"><progress max="100" value="0"></progress><span>0%</span></div></div>';
+        '<p>正在加载试题资源，请稍后</p><div class="exam-load"><progress max="100" value="0" aria-label="试题资源加载进度"></progress><span>0%</span></div></div>';
       await Promise.all([loadSpeakingExamMedia(view, percent => {
         const load = content.querySelector('.exam-load');
         if (!load) return;
@@ -1319,7 +1297,8 @@
     const files = new Set([
       ...(view.mode !== 'speaking' ? (recorded ? recordedListening : [listening.audioFile, latest.cue('tlksjs')]) : []),
       ...(view.mode !== 'listening' ? paper.flatMap(task => [task.intro, ...task.audio.filter(() => !task.promptVideo)].filter(Boolean).map(clip => clip.file)) : []),
-      ...(recorded && view.mode !== 'listening' ? [latest.cue('beikong/LS_begin'), latest.cue('break'), latest.cue('break30')] : [])
+      ...(recorded && view.mode !== 'listening' ? [latest.cue('beikong/LS_begin'), latest.cue('break')] : []),
+      ...(view.mode === 'full' && latest ? [latest.cue('break30')] : [])
     ]);
     const videos = recorded && view.mode !== 'listening'
       ? new Set(paper.flatMap(task => [task.introVideo, task.promptVideo]).filter(Boolean)) : new Set();

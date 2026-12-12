@@ -26,6 +26,33 @@ function getReportContext(globals = {}) {
   return context;
 }
 
+test('Baoshan report uses question-specific source excerpts and the same clips as the simulation', () => {
+  const context = getReportContext({ window: {} });
+  vm.runInContext(read('js/shanghai-practice-bank.js'), context);
+  const exam = context.window.SHANGHAI_PRACTICE_BANK.listening.find(row => row.id.endsWith(':4be7cadb24e36781'));
+  const entries = exam.questions.map((_, index) => context.listeningReportMaterial(exam, index));
+  assert.equal(entries.length, 20);
+  assert.ok(entries.every(item => item.audio.startsWith(exam.audioFile + '#t=') && item.question && item.transcript));
+  assert.match(entries[0].audio, /#t=38\.8,55\.5$/);
+  assert.match(entries[0].transcript, /track animals in the forest/);
+  assert.doesNotMatch(entries[0].transcript, /study group/);
+  assert.equal(entries[10].passageAudio, entries[12].passageAudio);
+  assert.equal(entries[10].transcript, entries[12].transcript);
+  assert.notEqual(entries[10].passageAudio, entries[13].passageAudio);
+  assert.doesNotMatch(entries[10].transcript, /Now listen again|11\. What/);
+  assert.match(entries[19].audio, /#t=935\.15$/);
+  assert.equal(entries[19].question, 'What are the speakers mainly talking about?');
+  assert.equal(context.listeningReportMaterial(listening, 0).audio, undefined);
+});
+
+test('listening report only labels source-matched AI quotations as evidence', () => {
+  const { reportListeningEvidence } = getReportContext();
+  const transcript = 'W: The store’s hours have changed.\nIt closes at four.';
+  assert.equal(reportListeningEvidence("store's hours have changed. It closes", transcript), "store's hours have changed. It closes");
+  assert.equal(reportListeningEvidence('It closes at five.', transcript), '');
+  assert.equal(reportListeningEvidence('It closes at four.', undefined), '');
+});
+
 test('report selects the original mock, paper, combined, and single records by ID', () => {
   const { speakingReportRecords, speakingReportSelection } = getReportContext();
   const data = {
@@ -102,9 +129,11 @@ test('standalone report analyzes the saved answer, preserves vocabulary, and cle
   const cache = new Map();
   const localStorage = { getItem: key => cache.get(key) ?? null, setItem: (key, value) => cache.set(key, value) };
   const settings = { speakingExamRuns: [{ id: 'ordinary-run', paperId, recordings: [firstRecording] }],
-    betaSpeakingVersions: [{ id: firstRecording, exerciseId: 'section-a:1', audio: true, transcript: 'Student transcript',
+    betaSpeakingVersions: [{ id: firstRecording, exerciseId: 'section-a:1', audio: true, serverAudio: true, transcript: 'Student transcript',
       grade: { mode: 'chivox', overall: 8.2 } }] };
   const requests = [];
+  let vocabSyncWorks = false;
+  let recordingStatus = 503;
   let analyzedAnswer;
   const responses = { '/api/auth/me': { username: 'student' }, '/api/db/settings': settings,
     '/api/db/vocab': [{ word: 'previous word' }], '/api/proxy/chat': { choices: [{ message: { content: JSON.stringify({
@@ -113,20 +142,26 @@ test('standalone report analyzes the saved answer, preserves vocabulary, and cle
   const realRoot = document.querySelector('main');
   // Evaluate with a separate startup document so the test controls mount timing.
   const testDocument = { querySelector: () => null, querySelectorAll: document.querySelectorAll.bind(document),
-    addEventListener: document.addEventListener.bind(document), baseURI: 'http://localhost/' };
+    addEventListener: document.addEventListener.bind(document), createElement: document.createElement.bind(document), baseURI: 'http://localhost/' };
   const checkpoint = getReportContext({ window, document: testDocument,
     location: new URL('http://localhost/speaking-review.html?version=beta&run=ordinary-run'),
-    history: { replaceState: () => {} }, URL, URLSearchParams, AbortController, AbortSignal,
+    history: { replaceState: () => {} }, URL, URLSearchParams, AbortController, AbortSignal, CSS: { escape: String },
     currentUser: () => 'student', isAuthed: () => true, authHeaders: () => ({ Authorization: 'test' }),
     apiFetch: async (req, init) => {
       requests.push(req);
+      if (req === '/api/speaking/recording/' + firstRecording) {
+        return { ok: recordingStatus === 200, status: recordingStatus, blob: async () => new Blob(['test audio'], { type: 'audio/wav' }) };
+      }
       assert.ok(Object.hasOwn(responses, req));
       if (req === '/api/proxy/chat') analyzedAnswer = JSON.parse(JSON.parse(init.body).messages[1].content);
       return { ok: true, json: async () => responses[req] };
     },
     ensureCacheOwner: user => localStorage.setItem('ai_en_cache_owner', user), localStorage,
     getVocab: () => JSON.parse(localStorage.getItem('ai_en_vocab') || '[]'),
-    saveVocab: words => localStorage.setItem('ai_en_vocab', JSON.stringify(words)),
+    saveVocab: async words => {
+      localStorage.setItem('ai_en_vocab', JSON.stringify(words));
+      return vocabSyncWorks;
+    },
     renderImportedExamText: input => input
   });
   window.SHANGHAI_PRACTICE_BANK = bank;
@@ -143,9 +178,29 @@ test('standalone report analyzes the saved answer, preserves vocabulary, and cle
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(analyzedAnswer.studentTranscript, 'Student transcript');
   assert.match(realRoot.querySelector('[data-ai="speaking-0"]').textContent, /复习录音中的动词/);
-  realRoot.querySelector('[data-add-vocab]').dispatchEvent(new Event('click', { bubbles: true }));
-  assert.match(realRoot.querySelector('#report-panel').textContent, /已加入生词本/);
+  const addWord = realRoot.querySelector('[data-add-vocab]');
+  const click = element => element.dispatchEvent(new Event('click', { bubbles: true }));
+  click(addWord);
+  assert.equal(addWord.textContent, '正在同步…');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(addWord.textContent, '同步失败，重试');
+  assert.equal(addWord.disabled, false);
+  vocabSyncWorks = true;
+  click(addWord);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(addWord.textContent, '已加入生词本');
+  assert.equal(addWord.disabled, true);
   assert.deepEqual(JSON.parse(localStorage.getItem('ai_en_vocab')).map(word => word.word), ['Read the sentence.', 'previous word']);
+  const loadRecording = realRoot.querySelector('[data-load-recording="' + firstRecording + '"]');
+  const recordingHost = realRoot.querySelector('[data-recording="' + firstRecording + '"]');
+  click(loadRecording);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(recordingHost.textContent, /同步的录音暂时无法载入（HTTP 503），请重试/);
+  recordingStatus = 200;
+  click(loadRecording);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(recordingHost.querySelector('audio').src, /^blob:/);
+  recordingHost.querySelector('audio').pause = () => {};
   const accountChange = new Event('storage');
   accountChange.key = 'ai_en_cache_owner';
   accountChange.newValue = 'different-student';

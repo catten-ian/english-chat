@@ -6,6 +6,59 @@
 // tasks must still be constructible when the bank module is a versioned build.
 const SPEAKING_EXAM_IMAGE_MARKER = /\[\[exam-image:([a-f0-9]{16}\.(?:png|jpe?g|webp|gif))\]\]/g;
 
+// Boundaries in the original Baoshan MP3, shared by the exam and report.
+// Cuts are in silence. Section B material includes both readings.
+const legacyListeningOpeningEnd = 3.65;
+const legacyListeningBlocks = [
+  {
+    title: 'I-Section A', from: 0, to: 10, preview: 100, intro: [legacyListeningOpeningEnd, 38.8],
+    questions: [[38.8, 55.5], [62, 75.55], [81.95, 95.15], [101.8, 113.95], [120.4, 132.9],
+      [139.4, 152.4], [158.8, 174], [180.45, 194.6], [201.25, 218.8], [225.25, 240.7]]
+  },
+  {
+    title: 'I-Section B', from: 10, to: 13, preview: 30, intro: [247.2, 289.65], passage: [289.65, 474.5],
+    questions: [[474.5, 480.05], [486.55, 492.65], [499.2, 503.9]]
+  },
+  {
+    title: 'I-Section B', from: 13, to: 16, preview: 30, intro: [510.3, 519.1], passage: [519.1, 707.6],
+    questions: [[707.6, 713.4], [719.95, 724.8], [731.25, 736.6]]
+  },
+  {
+    title: 'I-Section B', from: 16, to: 20, preview: 40, intro: [743.15, 752.6], passage: [752.6, 900.6],
+    questions: [[900.6, 906.7], [913.2, 918.35], [924.85, 928.65], [935.15]]
+  }
+];
+
+function listeningReportMaterial(exam, index) {
+  const item = exam.questions[index];
+  const material = { question: item.question || '', transcript: item.transcript || '',
+    audio: item.audio, passageAudio: item.passageAudio };
+  if (exam.audioFile !== 'img/listening/exams/4be7cadb24e36781.mp3') return material;
+  const block = legacyListeningBlocks.find(group => index >= group.from && index < group.to);
+  if (!block) return material;
+
+  const fragment = ([start, end]) => exam.audioFile + '#t=' + start + (end == null ? '' : ',' + end);
+  material.audio = fragment(block.questions[index - block.from]);
+  if (block.passage) material.passageAudio = fragment(block.passage);
+
+  const number = index + 1;
+  const script = (exam.script || '').replace(/\r\n/g, '\n');
+  if (block.passage) {
+    const headings = [...script.matchAll(/^Questions (\d+) through \d+ [^\n]*\n/gm)];
+    const groupIndex = headings.findIndex(heading => Number(heading[1]) === block.from + 1);
+    const heading = headings[groupIndex];
+    const group = heading ? script.slice(heading.index + heading[0].length, headings[groupIndex + 1]?.index) : '';
+    const questionsHeading = group.search(/^Questions\s*$/m);
+    material.question = group.match(new RegExp('^' + number + '\\.\\s+(.+)$', 'm'))?.[1]?.trim() || material.question;
+    if (questionsHeading >= 0) material.transcript = group.slice(0, questionsHeading).replace(/\nNow listen again\.\s*$/i, '').trim();
+  } else {
+    const cue = new RegExp('^' + number + '\\. [\\s\\S]*?(?=^' + (number + 1) + '\\. |^Section B\\s*$)', 'm');
+    material.transcript = script.match(cue)?.[0]?.trim() || material.transcript;
+    material.question = material.transcript.match(/^Q:\s*(.+)$/m)?.[1]?.trim() || material.question;
+  }
+  return material;
+}
+
 // The Baoshan source combines A–D and F in one recording. Segment boundaries
 // follow the original narration. Section E has four separate source files.
 const BAOSHAN_SPEAKING = new Map([
