@@ -283,7 +283,7 @@ test('Baoshan full listening plays all 20 questions and resumes at the next unfi
   const context = vm.createContext({
     trace,
     latest: { paperId: '2027', cue: name => name },
-    listening: { audioFile },
+    listening: { id: 'sh-exam:listening:4be7cadb24e36781', audioFile },
     content: { querySelector: () => null },
     setScreen() {},
     setPhase(label) { trace.push(['phase', label]); },

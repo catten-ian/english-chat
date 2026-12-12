@@ -29,13 +29,65 @@ const legacyListeningBlocks = [
   }
 ];
 
+// The district sources are continuous recordings. Boundaries use the imported
+// MP3 clock, with short guards inside the measured answer gaps.
+const legacyListeningById = {
+  'sh-exam:listening:4be7cadb24e36781': { openingEnd: legacyListeningOpeningEnd, blocks: legacyListeningBlocks },
+  'sh-exam:listening:329006f9d06f2b8d': {
+    openingEnd: 3.55,
+    blocks: [
+      { title: 'I-Section A', from: 0, to: 10, preview: 100, intro: [3.55, 41.6],
+        questions: [[41.6, 55.35], [61.85, 78.7], [85.2, 98.7], [104.85, 118.95], [125.75, 144.55],
+          [151.15, 167.65], [174.05, 187.1], [193.65, 206.55], [213.1, 226.45], [233.05, 245.85]] },
+      { title: 'I-Section B', from: 10, to: 13, preview: 30, intro: [252.7, 297.15], passage: [297.15, 470],
+        questions: [[470, 474.7], [481.15, 488.55], [494.55, 500.55]] },
+      { title: 'I-Section B', from: 13, to: 16, preview: 30, intro: [507.05, 517.55], passage: [517.55, 709.4],
+        questions: [[709.4, 714.55], [721.35, 725], [731.9, 737.55]] },
+      { title: 'I-Section B', from: 16, to: 20, preview: 40, intro: [744.55, 755.7], passage: [755.7, 911.45],
+        questions: [[911.45, 917.1], [922.95, 928.25], [934.55, 940.9], [947.25]] }
+    ]
+  },
+  'sh-exam:listening:b4cafa1b3865a9f7': {
+    openingEnd: 21.3,
+    blocks: [
+      { title: 'I-Section A', from: 0, to: 10, preview: 100, intro: [21.3, 54.75],
+        questions: [[54.75, 75.15], [79.7, 101.6], [106.25, 127.2], [131.85, 153.65], [158.35, 178],
+          [182.55, 203.75], [208.4, 232.5], [237.15, 257.9], [262.55, 287.2], [291.8, 320.7]] },
+      { title: 'I-Section B', from: 10, to: 13, preview: 30, intro: [326.4, 367.45], passage: [367.45, 574.3],
+        questions: [[574.3, 582.85], [587.4, 592.75], [597.4, 602.6]] },
+      { title: 'I-Section B', from: 13, to: 16, preview: 30, intro: [607.65, 617.65], passage: [617.65, 845.15],
+        questions: [[845.15, 853.65], [858.25, 864.4], [868.95, 874.9]] },
+      { title: 'I-Section B', from: 16, to: 20, preview: 40, intro: [880.6, 890.4], passage: [890.4, 1115.5],
+        questions: [[1115.5, 1124.1], [1128.65, 1133.4], [1137.95, 1144.45], [1149, 1155.5]] }
+    ]
+  }
+};
+const PUDONG_SPEAKING_TITLE = '2026 一模 · 浦东新区';
+const PUDONG_SPEAKING_HISTORY_ID = 'speaking-paper:' + encodeURIComponent(PUDONG_SPEAKING_TITLE);
+
+function examListeningCues(exam) {
+  return exam ? legacyListeningById[exam.id] || null : null;
+}
+
+function examListeningForPaper(listeningPapers, paperId) {
+  const ids = new Map([
+    ['speaking-paper:' + encodeURIComponent('2026 一模 · 宝山'), 'sh-exam:listening:4be7cadb24e36781'],
+    ['speaking-paper:' + encodeURIComponent('2026 一模 · 奉贤'), 'sh-exam:listening:329006f9d06f2b8d'],
+    [PUDONG_SPEAKING_HISTORY_ID, 'sh-exam:listening:b4cafa1b3865a9f7'],
+    [PUDONG_SPEAKING_HISTORY_ID + encodeURIComponent(' · 卷1'), 'sh-exam:listening:b4cafa1b3865a9f7'],
+    [PUDONG_SPEAKING_HISTORY_ID + encodeURIComponent(' · 卷2'), 'sh-exam:listening:b4cafa1b3865a9f7'],
+    ['speaking-paper:' + encodeURIComponent('2027 年 1 月 · 上海听说在线模拟卷'), 'sh-exam:listening:shanghai-2027-1']
+  ]);
+  const id = ids.get(paperId);
+  return listeningPapers.find(exam => exam.id === id) || null;
+}
+
 function listeningReportMaterial(exam, index) {
   const item = exam.questions[index];
   const material = { question: item.question || '', transcript: item.transcript || '',
     audio: item.audio, passageAudio: item.passageAudio };
-  if (exam.audioFile !== 'img/listening/exams/4be7cadb24e36781.mp3') return material;
-  const block = legacyListeningBlocks.find(group => index >= group.from && index < group.to);
-  if (!block) return material;
+  const block = examListeningCues(exam)?.blocks.find(group => index >= group.from && index < group.to);
+  if (!block || !exam.audioFile) return material;
 
   const fragment = ([start, end]) => exam.audioFile + '#t=' + start + (end == null ? '' : ',' + end);
   material.audio = fragment(block.questions[index - block.from]);
@@ -48,13 +100,27 @@ function listeningReportMaterial(exam, index) {
     const groupIndex = headings.findIndex(heading => Number(heading[1]) === block.from + 1);
     const heading = headings[groupIndex];
     const group = heading ? script.slice(heading.index + heading[0].length, headings[groupIndex + 1]?.index) : '';
-    const questionsHeading = group.search(/^Questions\s*$/m);
-    material.question = group.match(new RegExp('^' + number + '\\.\\s+(.+)$', 'm'))?.[1]?.trim() || material.question;
-    if (questionsHeading >= 0) material.transcript = group.slice(0, questionsHeading).replace(/\nNow listen again\.\s*$/i, '').trim();
+    const questionsHeading = /^Questions:?[ \t]*$/m.exec(group);
+    if (questionsHeading) {
+      const questions = group.slice(questionsHeading.index + questionsHeading[0].length).trim().split(/\n+/);
+      const numbered = questions.find(line => line.startsWith(number + '.'));
+      const question = numbered || (questions.length === block.to - block.from ? questions[index - block.from] : '');
+      material.question = question?.replace(/^\d+\.\s*/, '').trim() || material.question;
+      material.transcript = group.slice(0, questionsHeading.index).replace(/\nNow listen again\.\s*$/i, '').trim();
+    }
   } else {
-    const cue = new RegExp('^' + number + '\\. [\\s\\S]*?(?=^' + (number + 1) + '\\. |^Section B\\s*$)', 'm');
-    material.transcript = script.match(cue)?.[0]?.trim() || material.transcript;
-    material.question = material.transcript.match(/^Q:\s*(.+)$/m)?.[1]?.trim() || material.question;
+    const section = script.split(/^Section B[ \t]*$/m)[0];
+    const questionLines = [...section.matchAll(/^Q:\s*(.+)$/gm)];
+    const line = questionLines[index];
+    if (line && questionLines.length === block.to - block.from) {
+      const previous = questionLines[index - 1];
+      const start = previous ? previous.index + previous[0].length : 0;
+      const dialog = section.slice(start, line.index).match(/^(?:\d+\.[ \t]*)?[MW]:[\s\S]+/m)?.[0];
+      if (dialog) {
+        material.transcript = dialog.trim() + '\n' + line[0];
+        material.question = line[1].trim();
+      }
+    }
   }
   return material;
 }
@@ -81,6 +147,35 @@ const BAOSHAN_SPEAKING = new Map([
   ] }]
 ]);
 const BAOSHAN_SPEAKING_AUDIO = 'img/listening/exams/5676fb77fbe9c3fc.mp3';
+const FENGXIAN_SPEAKING_AUDIO = 'img/listening/exams/c4bcf5221ae11d3d.mp3';
+const FENGXIAN_SPEAKING = new Map([
+  ['0a4162314ef546e5', { intro: [0, 15.4] }],
+  ['c51d23926b232b2a', { intro: [22.45, 32.95] }],
+  ['ddfdc5889f1db71b', { intro: [39.95, 52.7], media: [[54.15, 64.15], [71.0, 80.65]] }],
+  ['db06926506051d4a', { intro: [87.55, 100.85], media: [[103.85, 108.55]] }],
+  ['12cce61beb057db6', { intro: [115.25, 129.65] }],
+  ['c839a5b1df5a1c82', { intro: [137.0, 171.25], passage: [172.8, 377.5], media: [[379.05, 388.85], [395.55, 399.8]] }]
+]);
+// Reading script accompanying the 2026 Fengxian oral paper, part III B.
+const FENGXIAN_RETELL_TEXT = [
+  'Raising children is a big responsibility. One important part of being a good parent is setting a good example. Children learn not only from what parents say, but also from what they do. If parents want their children to be kind, honest, or polite, they should try to show these behaviors in daily life.',
+  'For example, if a parent tells a child not to lie, but then the child sees the parent lying to someone else, the child becomes confused. They may start to think lying is okay. This can make children feel unsure about what is right or wrong.',
+  'Children watch their parents closely. They notice how parents talk to others, how they solve problems, and how they treat people. These actions have a strong effect on a child’s values and behavior. Parents don’t have to be perfect, but they should try to act in a way that matches what they teach.',
+  'Being a good example helps children feel safe and understand the world better. It also helps them grow into honest and confident adults. So, instead of only giving rules or advice, parents should lead by example. In this way, children learn in a natural and positive way, by watching the people they trust the most.'
+].join('\n\n');
+const PUDONG_RETELL_TEXT = {
+  '4f2c46f92cb97102': [
+    'Does change frighten you? It’s a natural reaction. Our brains are wired to be curious about change, associating it with the uncertainty and danger our ancestors faced. While modern changes are rarely life-or-death, our bodies still react with a "fight or flight" response. The good news is that we can learn to manage this reaction. Here’re two key tips for dealing with change so you can face new challenges with confidence.',
+    'You should always learn to control what you can. Even in the toughest situations, there are elements within your control. Make a list of these things, no matter how small they seem, and start taking action on them. The simple act of clearing the minor tasks off your list will make even the most uncontrollable problem feel much more manageable.',
+    'Regarding change as an opportunity, not a disaster really matters too in face of an obstacle. Suppose a rejected university application or missing-out on a dream job—a natural response is to see it as a tragedy. However, this achieves nothing and only brings you down. Studies show that people who train themselves to see change as a potential opportunity, rather than a disaster, cope with it far more effectively.'
+  ].join('\n\n'),
+  '719393260a649552': [
+    'We watch our salt and fat levels to protect our heart. We exercise and take milk to protect our bones. But what about our eyes? We asked experts what lifestyle steps people should be taking to safeguard our vision. There seem to be quite a lot.',
+    'The easiest way is to invest in quality sunglasses. Protecting your eyes from UV light is one of the most critical steps for long-term eye health. UV exposure from sunlight can significantly harm your sight. For the best protection, choose glasses that are guaranteed to block 99-100% of UVA and UVB rays. Note that dark sunglasses are not necessarily the most effective.',
+    'As a 7/24 generation, it is also advisable to take regular screen breaks. Screen light has not been proven to cause permanent damage, but staring at a screen can leave eyes tired and vision cloudy. To avoid this, follow the recommended "20-20-20" rule: every 20 minutes, look at something 20 feet away for 20 seconds. Glasses that block blue light do not seem to do the trick according to multiple studies.',
+    'While diet and environment play a role, consistently applying these two practical tips is sure to benefit your precious eyesight.'
+  ].join('\n\n')
+};
 const BAOSHAN_MEMORY_RETELL_ISE = {
   topic: 'Why does memory practice matter?',
   references: [
@@ -101,6 +196,17 @@ const SPEAKING_REFERENCES = {
       'Are we having a specific theme for the party? What dishes are we serving for dinner?'],
     ['What was the cartoon movie about? Did you like the characters in the movie?',
       'What was your favorite part of the movie? Would you recommend it to others?']
+  ],
+  'db06926506051d4a': [
+    'This year, Ming Qi Middle School’s spring outing took a different turn. Before the trip, students gathered in the classroom to discuss their research topic, “Traditional Handicrafts in Ancient Towns,” with notebooks and papers spread out on their desks. During the outing, one student carefully interviewed a local craftsman in a Jiangnan town, writing down detailed notes. They observed handmade works and learned how each piece carried history and skill. After returning to school, several students worked together to organize their findings and create a report filled with photos and descriptions. Later, one student stood in front of the class to present their project, while the screen behind displayed the title “Traditional Handicrafts in Ancient Towns.” It was a meaningful experience that helped them see learning in a new way.'
+  ],
+  '12cce61beb057db6': [
+    'Yeah, I’m just a little tired. Thanks for asking.', 'Got it, thanks for the update!',
+    'That’s exciting—good luck with the application!', 'Sounds fun! Count me in.'
+  ],
+  'c839a5b1df5a1c82': [
+    'It helps children feel safe and understand the world better. It also helps them grow into honest and confident adults.',
+    'My role model in life is my mother. She is kind, patient, and always helps others, even when she is busy. I admire how she stays calm during difficult times and never gives up. Her strong values and caring heart inspire me to be a better person every day.'
   ],
   db06926506051d4a: [
     "This year, Ming Qi Middle School's spring outing took a different turn. Students discussed traditional handicrafts in ancient towns before the trip. A student interviewed a local craftsman and took notes. The students worked together to prepare a report with photos and descriptions. Later a student presented the project at school."
@@ -151,8 +257,8 @@ const SPEAKING_REFERENCES = {
     'I think eye exercises can help relieve tired eyes. They relax the eye muscles after long periods of reading. It is important to follow the instructions.']
 };
 
-function speakingClip(range) {
-  return range ? { file: BAOSHAN_SPEAKING_AUDIO, start: range[0], end: range[1] } : null;
+function speakingClip(range, file) {
+  return range ? { file, start: range[0], end: range[1] } : null;
 }
 
 function speakingTasks(group) {
@@ -169,18 +275,26 @@ function speakingTasks(group) {
       .map(text => text.replace(/^(?:\d+\.\s*|Questions?\s+\d+\s*[~–-]\s*\d+:?\s*)/i, ''))
     : [body.join('\n\n')];
   const sourceId = group.id.split(':').at(-1);
-  const original = BAOSHAN_SPEAKING.get(sourceId);
+  const fengxian = FENGXIAN_SPEAKING.get(sourceId);
+  const original = fengxian || BAOSHAN_SPEAKING.get(sourceId);
+  const originalFile = fengxian ? FENGXIAN_SPEAKING_AUDIO : BAOSHAN_SPEAKING_AUDIO;
   const tracks = group.recordings || [];
+  const pudong = group.paperTitle === PUDONG_SPEAKING_TITLE;
   return (pieces.length ? pieces : [body.join('\n\n')]).map((prompt, index, list) => {
-    const mapped = original?.media ? speakingClip(original.media[index]) : null;
+    const mapped = speakingClip(original?.media?.[index], originalFile);
+    const originalPassage = index === 0 ? speakingClip(original?.passage, originalFile) : null;
     const passageAudio = passage && !original ? tracks.find(track => !track.provider && / · M$/.test(track.label)) : null;
+    const repeatAudio = passageAudio ? tracks.find(track => !track.provider && / · W$/.test(track.label)) || passageAudio : null;
     const questionAudio = passage && !original ? tracks.find(track => new RegExp(' · ' + (index + 1) + '(?:-|$)').test(track.label)) : null;
+    const sceneAudio = pudong && asking ? tracks.find(track => track.label === '原卷录音 · ' + (index + 1))
+      : pudong && group.speakingSection === 'D' ? tracks.find(track => track.label === '原卷录音') : null;
     const importedPassageAudio = passage && group.sourceType === 'speaking-pdf'
       ? tracks.find(track => new RegExp(' · ' + (index + 1) + '$').test(track.label)) : null;
-    const audio = mapped ? [mapped] : quick && tracks.length === list.length ? [tracks[index]]
+    const audio = mapped ? [originalPassage, mapped].filter(Boolean) : quick && tracks.length === list.length ? [tracks[index]]
       : importedPassageAudio ? [importedPassageAudio]
-      : [index === 0 ? passageAudio : null, index === 0 ? passageAudio : null, questionAudio].filter(Boolean);
-    const [prepare, duration] = original?.timing[index] || (sentence ? [30, 15] : paragraph ? [60, 30]
+      : [index === 0 ? passageAudio : null, index === 0 ? repeatAudio : null, questionAudio, sceneAudio].filter(Boolean);
+    const transcript = originalPassage && fengxian ? FENGXIAN_RETELL_TEXT : index === 0 ? PUDONG_RETELL_TEXT[sourceId] : '';
+    const [prepare, duration] = original?.timing?.[index] || (sentence ? [30, 15] : paragraph ? [60, 30]
       : quick ? [0, 5] : asking ? [0, 20] : passage && index === 0 ? [30, 30] : [60, 60]);
     const kind = sentence ? 'sentence' : paragraph ? 'paragraph' : quick || asking ? 'scenario'
       : passage ? (index === 0 ? 'retell' : 'topic') : /picture/i.test(directions) ? 'picture' : 'topic';
@@ -194,7 +308,9 @@ function speakingTasks(group) {
       label: list.length > 1 ? '第 ' + (index + 1) + ' 小题' : '整题',
       title: group.title + (list.length > 1 ? ' · 第 ' + (index + 1) + ' 小题' : ''),
       scenario: prompt, directions, kind, prepare, duration, audio,
-      intro: index === 0 ? speakingClip(original?.intro) : null,
+      part: group.speakingPart, section: group.speakingSection,
+      intro: index === 0 ? speakingClip(original?.intro, originalFile) : null,
+      ...(transcript ? { transcript } : {}),
       references,
       iseReference: sourceId === 'acd0b2f2d3f32506' && kind === 'retell' ? BAOSHAN_MEMORY_RETELL_ISE : undefined,
       hidePrompt: quick,
@@ -209,8 +325,10 @@ function speakingPaperGroups(groups) {
     // Imported PDF sections carry the complete paper name in paperTitle while
     // title includes the individual Section. Group by the paper identity so a
     // full practice run never presents Section A as a standalone paper.
-    const title = String(group.paperTitle || group.title || group.category || '口语试卷')
+    const baseTitle = String(group.paperTitle || group.title || group.category || '口语试卷')
       .replace(/\s+·\s+(?:II|III)\s+Section\s+[A-F]\s*$/i, '');
+    const volumeTitle = /^(.+ · 卷\d+)\s+·\s+(?:II|III)\s+Section\s+[A-F]\s*$/i.exec(group.title || '')?.[1];
+    const title = volumeTitle || baseTitle;
     const key = title || group.id;
     if (!map.has(key)) map.set(key, { id: 'speaking-paper:' + encodeURIComponent(key), title, groups: [] });
     map.get(key).groups.push(group);
@@ -218,13 +336,24 @@ function speakingPaperGroups(groups) {
   return [...map.values()].filter(item => item.groups.some(group => group.speakingSection));
 }
 
+function speakingPaperRecordGroup(groups, paperId) {
+  const papers = speakingPaperGroups(groups);
+  const exact = papers.find(item => item.id === paperId);
+  if (exact || paperId !== PUDONG_SPEAKING_HISTORY_ID) return exact || null;
+  // Older versions stored both Pudong volumes under one ID. Reconstruct the
+  // original 24-question sequence when opening those existing records.
+  const combinedGroups = papers.filter(item => item.title.startsWith(PUDONG_SPEAKING_TITLE + ' · 卷'))
+    .flatMap(item => item.groups);
+  return combinedGroups.length ? { id: paperId, title: PUDONG_SPEAKING_TITLE, groups: combinedGroups } : null;
+}
+
 function speakingPaperTasks(groups, paperId = '') {
   const paperGroups = speakingPaperGroups(groups);
-  const selected = paperGroups.find(item => item.id === paperId) ||
+  const selected = speakingPaperRecordGroup(groups, paperId) ||
     paperGroups.find(item => /宝山/.test(item.title) && item.groups.some(group => group.speakingSection === 'F')) ||
     paperGroups[0];
   if (!selected) return [];
-  const tasks = selected.groups
+  const tasks = [...selected.groups]
     .sort((a, b) => String(a.title).localeCompare(String(b.title), 'zh-CN'))
     .flatMap(group => speakingTasks(group));
   return tasks.every(task => !task.needsAudio || task.audio.length) ? tasks : [];

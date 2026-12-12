@@ -53,6 +53,16 @@ test('listening report only labels source-matched AI quotations as evidence', ()
   assert.equal(reportListeningEvidence('It closes at four.', undefined), '');
 });
 
+test('report removes old reference alignments from both transcript and score evidence', () => {
+  const { reportRecognizedAnswer, reportScoreEvidence } = getReportContext();
+  const grade = { mode: 'dual', overall: 8, transcript: 'Unspoken reference', scores: {
+    xfyun: { overall: 8, transcript: 'Unspoken reference' }, chivox: { overall: 8, transcript: 'Actually spoken' }
+  } };
+  assert.equal(reportRecognizedAnswer(grade).text, 'Actually spoken');
+  assert.equal(reportRecognizedAnswer({ mode: 'xfyun', transcript: 'Unspoken reference' }), null);
+  assert.doesNotMatch(JSON.stringify(reportScoreEvidence(grade, {})), /Unspoken|Actually spoken/);
+});
+
 test('report selects the original mock, paper, combined, and single records by ID', () => {
   const { speakingReportRecords, speakingReportSelection } = getReportContext();
   const data = {
@@ -130,7 +140,7 @@ test('standalone report analyzes the saved answer, preserves vocabulary, and cle
   const localStorage = { getItem: key => cache.get(key) ?? null, setItem: (key, value) => cache.set(key, value) };
   const settings = { speakingExamRuns: [{ id: 'ordinary-run', paperId, recordings: [firstRecording] }],
     betaSpeakingVersions: [{ id: firstRecording, exerciseId: 'section-a:1', audio: true, serverAudio: true, transcript: 'Student transcript',
-      grade: { mode: 'chivox', overall: 8.2 } }] };
+      grade: { mode: 'chivox', overall: 8.2, transcript: 'Student transcript' } }] };
   const requests = [];
   let vocabSyncWorks = false;
   let recordingStatus = 503;
@@ -177,7 +187,12 @@ test('standalone report analyzes the saved answer, preserves vocabulary, and cle
   realRoot.querySelector('[data-explain="speaking"]').dispatchEvent(new Event('click', { bubbles: true }));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(analyzedAnswer.studentTranscript, 'Student transcript');
+  assert.equal(analyzedAnswer.studentTranscriptSource, 'chivox');
+  assert.equal(analyzedAnswer.score.transcript, undefined);
   assert.match(realRoot.querySelector('[data-ai="speaking-0"]').textContent, /复习录音中的动词/);
+  const saved = JSON.parse(cache.get('ai_en_speaking_report_analysis_student'));
+  assert.equal(saved[0].key, 'ordinary-run:speaking-0');
+  assert.equal(saved[0].result.title, '本题讲解');
   const addWord = realRoot.querySelector('[data-add-vocab]');
   const click = element => element.dispatchEvent(new Event('click', { bubbles: true }));
   click(addWord);
@@ -207,4 +222,18 @@ test('standalone report analyzes the saved answer, preserves vocabulary, and cle
   window.dispatchEvent(accountChange);
   assert.equal(realRoot.querySelector('#report-app').hidden, true);
   assert.equal(realRoot.querySelector('#report-panel').textContent, '');
+
+  const reopened = checkpoint.mountSpeakingReport(realRoot);
+  await reopened.ready;
+  click(realRoot.querySelector('[data-report-tab="speaking"]'));
+  assert.match(realRoot.querySelector('[data-ai="speaking-0"]').textContent, /复习录音中的动词/);
+  assert.equal(requests.filter(req => req === '/api/proxy/chat').length, 1);
+  reopened.dispose();
+
+  settings.betaSpeakingVersions[0].updatedAt = 42;
+  const rescored = checkpoint.mountSpeakingReport(realRoot);
+  await rescored.ready;
+  click(realRoot.querySelector('[data-report-tab="speaking"]'));
+  assert.equal(realRoot.querySelector('[data-ai="speaking-0"]').textContent, '');
+  rescored.dispose();
 });

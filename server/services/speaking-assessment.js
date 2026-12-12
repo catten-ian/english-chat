@@ -51,7 +51,8 @@ function normalizeChivox(payload) {
     content: scaledScore(result.content ?? result.relevance, 100),
     grammar: scaledScore(result.grammar, 100),
     vocabulary: scaledScore(result.vocabulary, 100),
-    transcript: typeof text === 'string' ? text.slice(0, 8000) : '',
+    transcript: typeof text === 'string' ? text.trim().slice(0, 8000) : '',
+    ...(typeof text === 'string' && text.trim() ? { transcriptSource: 'chivox' } : {}),
     ...(Object.keys(rawDimensions).length ? { rawDimensions } : {})
   };
 }
@@ -69,9 +70,8 @@ function normalizeIse(xml) {
   if (!report || /^(true|1)$/i.test(String(report.is_rejected)) || Number(report.except_info || 0) !== 0) return null;
   const overall = scaledScore(report.total_score, 5);
   if (overall === null) return null;
-  const sentences = Array.isArray(report.sentence) ? report.sentence : [report.sentence];
-  const transcript = report.recognition ?? report.rec_text ?? report.recognized_text ??
-    sentences.map(sentence => sentence?.content).filter(Boolean).join(' ');
+  // Sentence content is alignment against the reference, even for skipped words.
+  const transcript = report.recognition ?? report.rec_text ?? report.recognized_text;
   return {
     overall,
     pronunciation: scaledScore(report.accuracy_score ?? report.pronunciation_score ?? report.phone_score, 5),
@@ -80,7 +80,8 @@ function normalizeIse(xml) {
     content: scaledScore(report.content_score ?? report.topic_score, 5),
     grammar: scaledScore(report.grammar_score, 5),
     vocabulary: scaledScore(report.vocabulary_score, 5),
-    transcript: typeof transcript === 'string' ? transcript.slice(0, 8000) : ''
+    transcript: typeof transcript === 'string' ? transcript.trim().slice(0, 8000) : '',
+    ...(typeof transcript === 'string' && transcript.trim() ? { transcriptSource: 'xfyun' } : {})
   };
 }
 
@@ -93,7 +94,9 @@ function combineSpeaking(mode, scores, errors) {
     const numbers = values.map(value => value[key]);
     grade[key] = complete && numbers.every(Number.isFinite) ? average(numbers) : null;
   }
-  grade.transcript = values.find(value => value.transcript)?.transcript || '';
+  const recognized = values.find(value => value.transcript && value.transcriptSource);
+  grade.transcript = recognized?.transcript || '';
+  if (recognized) grade.transcriptSource = recognized.transcriptSource;
   if (mode === 'dual' && complete) grade.difference = Math.round(Math.abs(scores.xfyun.overall - scores.chivox.overall) * 10) / 10;
   return grade;
 }

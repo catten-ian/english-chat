@@ -405,12 +405,39 @@ function saveBetaWritingDraft() {
 
 function betaSpeakingRows() { return betaRevisionRows('betaSpeakingVersions'); }
 
+function retainBetaSpeakingVersions(rows, settings = {}) {
+  const owner = currentUser();
+  const snapshot = getSettingsBackup() || {};
+  const pinned = new Set();
+  const addIds = ids => {
+    if (!Array.isArray(ids)) return;
+    for (const id of ids) {
+      if (typeof id === 'string') pinned.add(id);
+    }
+  };
+  for (const key of ['fullSpeakingExamRuns', 'speakingExamRuns', 'speakingCombinedSession']) {
+    const value = Object.hasOwn(settings, key) ? settings[key] : getSetting(key, snapshot[key]);
+    for (const run of Array.isArray(value) ? value : [value]) {
+      if (run && (!run.owner || run.owner === owner)) addIds(run.recordings);
+    }
+  }
+  const view = typeof speakingView === 'undefined' ? null : speakingView;
+  if (view && view.owner === owner) {
+    addIds(view.recordingIds);
+    addIds(view.combined?.recordings);
+    addIds(view.answers?.map(answer => answer.row?.id));
+  }
+  // Keep recent single attempts and every answer still linked by a retained report.
+  return rows.filter((row, index) => index < 72 || pinned.has(row.id));
+}
+
 function saveBetaSpeakingVersion(row) {
   const previous = betaSpeakingRows();
-  const rows = [row, ...previous.filter(item => item.id !== row.id)].slice(0, 72);
+  const rows = retainBetaSpeakingVersions([row, ...previous.filter(item => item.id !== row.id)]);
+  const retainedIds = new Set(rows.map(item => item.id));
   setSetting('betaSpeakingVersions', rows);
-  for (const stale of previous.slice(71)) {
-    if (stale.audio && !rows.some(item => item.id === stale.id)) {
+  for (const stale of previous) {
+    if (stale.audio && !retainedIds.has(stale.id)) {
       betaRevisionBlob('readwrite', JSON.stringify([currentUser(), 'audio', stale.id]), null).catch(() => {});
     }
   }

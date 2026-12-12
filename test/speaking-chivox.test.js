@@ -85,3 +85,18 @@ test('ISE open questions exclude image markers and rejected recordings stay ungr
   assert.equal(normalizeIse(xml.replace('except_info="0"', 'except_info="28676"')), null);
   assert.equal(combineSpeaking('dual', { chivox: { overall: 8.7 } }, { xfyun: '录音不匹配' }).overall, null);
 });
+
+test('ISE reference alignment never becomes the student transcript', () => {
+  const xml = '<xml_result><read_sentence><rec_paper><read_sentence total_score="3.5">' +
+    '<sentence content="Read the whole reference."/><sentence content="This sentence is unspoken."/>' +
+    '</read_sentence></rec_paper></read_sentence></xml_result>';
+  const grade = normalizeIse(xml);
+  assert.equal(grade.overall, 7);
+  assert.equal(grade.transcript, '');
+  const recognized = normalizeIse(xml.replace('total_score="3.5"', 'total_score="3.5" recognized_text="Read the reference."'));
+  assert.equal(recognized.transcriptSource, 'xfyun');
+  const chivox = normalizeChivox({ overall: 74, recognizedText: 'Read the reference.' });
+  const combined = combineSpeaking('dual', { xfyun: grade, chivox }, {});
+  assert.equal(combined.transcript, 'Read the reference.');
+  assert.equal(combined.transcriptSource, 'chivox');
+});

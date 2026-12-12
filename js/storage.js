@@ -329,7 +329,7 @@ function clearUserCache() {
     const doomed = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith('ai_en_setting_')) doomed.push(k);
+      if (k && (k.startsWith('ai_en_setting_') || k.startsWith('ai_en_speaking_report_analysis_'))) doomed.push(k);
     }
     doomed.forEach(k => localStorage.removeItem(k));
   } catch (e) {}
@@ -448,7 +448,7 @@ let _settingSyncOwner = null;
 
 function flushSettingSync() {
   _settingSyncScheduled = false;
-  if (!_settingSyncDirty.size) return;
+  if (!_settingSyncDirty.size) return _saveInflight.settings;
   if (typeof currentUser === 'function' && currentUser() !== _settingSyncOwner) {
     _settingSyncDirty.clear();
     _settingSyncOwner = null;
@@ -456,6 +456,7 @@ function flushSettingSync() {
   }
   const keys = Array.from(_settingSyncDirty);
   _settingSyncDirty.clear();
+  let saved;
   try {
     const snap = getSettingsBackup();
     for (const key of keys) {
@@ -464,12 +465,13 @@ function flushSettingSync() {
       else snap[key] = JSON.parse(raw);
     }
     saveSettingsBackup(snap);
-    apiSave('settings', snap);
+    saved = apiSave('settings', snap);
   } catch (e) {
     if (typeof dbg === 'function') dbg('SETTING_SYNC', e.message || e);
   }
   if (_settingSyncDirty.size) scheduleSettingSync();
   else _settingSyncOwner = null;
+  return saved;
 }
 
 function scheduleSettingSync() {

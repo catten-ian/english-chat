@@ -102,9 +102,10 @@
     ['F', 'Listen to the passage and answer the questions.', '1746686457336171', [
       { kind: 'topic', prepare: 30, duration: 30, scenario: 'The speaker talks about ways to build a positive self-concept. List the two ways.',
         audio: [clip(media('1726726103654823')), clip(media('1726718479527613'))],
-        transcript: selfConceptTranscript, references: ['First, regularly remind yourself of your good qualities. Second, do things that make you feel good about yourself.'] },
+        reportPassage: media('1726726103654823'), transcript: selfConceptTranscript,
+        references: ['First, regularly remind yourself of your good qualities. Second, do things that make you feel good about yourself.'] },
       { kind: 'topic', prepare: 60, duration: 60, scenario: 'What is the quality in you that you are most proud of? Why?',
-        audio: [clip(media('1726718481591188'))], transcript: selfConceptTranscript,
+        audio: [clip(media('1726718481591188'))], reportPassage: media('1726726103654823'), transcript: selfConceptTranscript,
         references: ['I’m most proud of my perseverance. For example, I used to struggle with spoken English, but I practised a little every day and asked friends for feedback. My progress taught me that persistence helps me improve even when a task seems difficult.'] }
     ]]
   ];
