@@ -147,7 +147,7 @@ function mountSpeakingReport(root, options = {}) {
   const sourceNames = { mock: '全真模拟', paper: '整套口语练习', combined: '听力＋口语练习', single: '分项口语练习' };
   const runStatus = run => {
     if (run.source === 'single') return '单题作答';
-    if (run.source === 'mock') return run.complete ? '已交卷' : '中途交卷';
+    if (run.source === 'mock') return run.complete ? '已交卷' : run.checkpoint ? '已保存进度' : '中途结束';
     return run.complete ? '已完成' : '已保存';
   };
   const openSection = label => '<div class="report-section"><header class="head"><span><h2>' + escapeHtml(label) + '</h2></span></header><div class="content">';

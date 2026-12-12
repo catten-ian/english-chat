@@ -8,8 +8,8 @@
   <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=20260829a">
   <link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=20260829a">
   <link rel="stylesheet" href="css/shanghai-exam-source.css?v=20261212-source">
-  <link rel="stylesheet" href="css/speaking-exam.css?v=2027-exam-11">
-  <script defer src="js/speaking-exam-support.js?v=2027-exam-10"></script>
+  <link rel="stylesheet" href="css/speaking-exam.css?v=2027-exam-12">
+  <script defer src="js/speaking-exam-support.js?v=2027-exam-12"></script>
   <script defer src="js/storage.js?v=2027-report-4"></script>
   <script defer src="js/app/07-chat-actions.js?v=20261207sampling"></script>
   <script defer src="js/shanghai-practice-bank.js?v=20261211-speaking-pdf"></script>
@@ -19,7 +19,7 @@
   <script defer src="js/app/48-async-tasks.js?v=20261211-speaking-flow-3"></script>
   <script defer src="js/speaking-paper-bank.js?v=1"></script>
   <script defer src="js/app/46-speaking.js?v=2027-report-4"></script>
-  <script defer src="js/speaking-full-exam.js?v=2027-exam-11"></script>
+  <script defer src="js/speaking-full-exam.js?v=2027-exam-12"></script>
 </head>
 <body>
   <div id="examination" class="page" data-v-5141a35c>
@@ -66,11 +66,12 @@
       <footer class="exam-progress bottom" id="exam-progress" data-v-5141a35c>
         <div class="left exam-progress-left" data-v-5141a35c>
           <span id="exam-phase" class="tip" data-v-5141a35c></span>
+          <span id="exam-trial-countdown" aria-label="试音等待倒计时" hidden></span>
           <div id="exam-clock" class="exam-clock" hidden data-v-5141a35c>
             <svg class="exam-clock-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="17" r="10"/><path d="M16 11v7l4 2M4 9l5-5m14 0 5 5M8 26l-3 3m19-3 3 3"/></svg>
             <div><span id="exam-position" data-v-5141a35c></span><progress id="exam-timer" value="0" max="1" aria-label="本阶段剩余时间"></progress></div>
           </div>
-          <canvas id="exam-wave" class="exam-wave" width="400" height="40" hidden aria-label="试音音量波形" data-v-5141a35c></canvas>
+          <canvas id="exam-wave" class="exam-wave" width="482" height="50" hidden aria-label="试音音量波形" data-v-5141a35c></canvas>
           <span id="exam-wave-remaining" class="exam-wave-remaining" hidden aria-live="polite" data-v-5141a35c></span>
         </div>
         <div class="right exam-progress-right" data-v-5141a35c>

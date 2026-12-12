@@ -33,3 +33,28 @@ function recordedListeningNavigationDisabled(mode, index, block) {
   if (!mode) return index < block.from || index >= block.to;
   return mode === 'preview';
 }
+
+function fullExamCheckpoint(run, paper, listeningCount) {
+  const point = run?.checkpoint;
+  if (run?.complete || point?.version !== 1 ||
+      !Number.isInteger(point.nextListening) || point.nextListening < 0 || point.nextListening > listeningCount ||
+      !Number.isInteger(point.nextOral) || point.nextOral < 0 || point.nextOral > paper.length ||
+      (paper[point.nextOral]?.id || null) !== point.nextOralTaskId) return null;
+  return point;
+}
+
+function fullExamSavedChoices(view) {
+  const boundary = view.listeningComplete ? view.choices.length : view.nextListening;
+  return view.choices.map((choice, index) => index < boundary ? choice : null);
+}
+
+function mergeFullExamRuns(local, remote) {
+  const byId = new Map();
+  for (const run of [...remote, ...local]) {
+    const previous = byId.get(run.id);
+    if (!previous || (run.updatedAt || run.lastExitAt || run.timestamp) >=
+        (previous.updatedAt || previous.lastExitAt || previous.timestamp)) byId.set(run.id, run);
+  }
+  return [...byId.values()].sort((a, b) =>
+    (b.updatedAt || b.timestamp) - (a.updatedAt || a.timestamp));
+}

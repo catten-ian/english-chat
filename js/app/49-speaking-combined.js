@@ -84,7 +84,7 @@ function speakingFullExamHistoryMarkup() {
     runs.map(run => {
       const href = new URL(location.href);
       href.hash = 'speaking-report/' + encodeURIComponent(run.id);
-      const label = new Date(run.timestamp).toLocaleString() + (run.complete ? ' · 已交卷' : ' · 中途交卷') +
+      const label = new Date(run.timestamp).toLocaleString() + (run.complete ? ' · 已交卷' : run.checkpoint ? ' · 已保存进度' : ' · 中途结束') +
         (run.mode === 'listening' ? ' · 听力专项' : ' · 口语 ' + (run.recordings || []).length + ' 题');
       return '<a class="dict-btn" href="' + esc(href.href) + '">' + esc(label) + ' · 查看报告</a>';
     }).join('') + '</details>';

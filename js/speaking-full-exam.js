@@ -10,6 +10,7 @@
   const content = document.querySelector('#exam-content');
   const progress = document.querySelector('#exam-progress');
   const phase = document.querySelector('#exam-phase');
+  const trialCountdown = document.querySelector('#exam-trial-countdown');
   const clockPanel = document.querySelector('#exam-clock');
   const position = document.querySelector('#exam-position');
   const timer = document.querySelector('#exam-timer');
@@ -38,15 +39,29 @@
   let paper = speakingPaperTasks(window.SHANGHAI_PRACTICE_BANK.speaking, selectedPaperId);
   let listening = listeningForPaper(selectedPaperId);
   let previewOnly = false;
-  // Split at pauses after the read-ahead announcements in the Baoshan MP3.
-  // The recording contains the repeated passages and the gaps between questions.
-  // The player supplies the four reading windows. The recording already gives
-  // seven seconds to answer the last question before the closing announcement.
-  const listeningBlocks = [
-    { title: 'I-Section A', from: 0, to: 10, intro: 0, start: 38.8, end: 247.5, preview: 100 },
-    { title: 'I-Section B', from: 10, to: 13, intro: 247.5, start: 289.65, end: 510.55, preview: 30 },
-    { title: 'I-Section B', from: 13, to: 16, intro: 510.55, start: 519.1, end: 743.45, preview: 30 },
-    { title: 'I-Section B', from: 16, to: 20, intro: 743.45, start: 752.6, preview: 40 }
+  // Cue times in the Baoshan MP3 (4be7cadb24e36781), in decoded seconds.
+  // The 19 measured answer gaps are about seven seconds long. The cuts stay
+  // within those silences, retaining short guards on both sides of speech.
+  // Section B passage clips keep both readings and the repeat instructions.
+  const legacyListeningOpeningEnd = 3.65;
+  const legacyListeningBlocks = [
+    {
+      title: 'I-Section A', from: 0, to: 10, preview: 100, intro: [legacyListeningOpeningEnd, 38.8],
+      questions: [[38.8, 55.5], [62, 75.55], [81.95, 95.15], [101.8, 113.95], [120.4, 132.9],
+        [139.4, 152.4], [158.8, 174], [180.45, 194.6], [201.25, 218.8], [225.25, 240.7]]
+    },
+    {
+      title: 'I-Section B', from: 10, to: 13, preview: 30, intro: [247.2, 289.65], passage: [289.65, 474.5],
+      questions: [[474.5, 480.05], [486.55, 492.65], [499.2, 503.9]]
+    },
+    {
+      title: 'I-Section B', from: 13, to: 16, preview: 30, intro: [510.3, 519.1], passage: [519.1, 707.6],
+      questions: [[707.6, 713.4], [719.95, 724.8], [731.25, 736.6]]
+    },
+    {
+      title: 'I-Section B', from: 16, to: 20, preview: 40, intro: [743.15, 752.6], passage: [752.6, 900.6],
+      questions: [[900.6, 906.7], [913.2, 918.35], [924.85, 928.65], [935.15]]
+    }
   ];
   const trialSeconds = 10;
   const oralVideos = ['a', 'b', 'c', 'd', 'e', 'f']
@@ -63,6 +78,7 @@
   let trialOutput;
   let activeMicGain = null;
   let promptAudio = null;
+  let elementOutput = null;
   const numberButtons = [];
   const TRIAL_START_SOUND = 'img/exam-assets/official-trial-start.mp3';
   const SPEAKING_START_SOUND = 'img/exam-assets/official-speaking-start.mp3';
@@ -177,9 +193,10 @@
   function setPhase(label = '', signal = '') {
     phase.textContent = label;
     progress.dataset.signal = signal;
+    trialCountdown.hidden = true;
     clockPanel.hidden = true;
     clockPanel.classList.remove('exam-clock-short');
-    level.style.width = signal === 'sound' ? Number(outputVolume.value) * .66 + '%' : '0';
+    level.style.width = '0%';
     if (!label || signal !== 'record') {
       waveRemaining.hidden = true;
       waveRemaining.textContent = '';
@@ -204,12 +221,14 @@
     setPhase();
     setup = { checked: false, busy: false, mode: defaultMode, stage: 'paper' };
     const history = betaRevisionRows(historyKey);
+    const suspended = !previewOnly && history.find(run => run.paperId === selectedPaperId && run.listeningId === listening.id &&
+      (run.mode || 'full') === defaultMode && fullExamCheckpoint(run, paper, listening.questions.length));
     const modeLinks = '<nav class="exam-mode-switch" aria-label="模拟范围">' +
       [['full', '听力＋口语'], ['listening', '只模拟听力'], ['speaking', '只模拟口语']].map(([mode, label]) =>
         '<a class="' + (defaultMode === mode ? 'active' : '') + '" href="speaking-exam.html?version=' + appVersion + (mode === 'full' ? '' : '&part=' + mode) + '">' + label + '</a>').join('') + '</nav>';
     const historyMarkup = history.length ? '<details><summary>模拟记录 · ' + history.length + '</summary><div class="exam-actions">' + history.map(run =>
       '<button type="button" class="exam-secondary" data-exam-history="' + esc(run.id) + '">' +
-      esc(new Date(run.timestamp).toLocaleString()) + (run.complete ? ' · 已交卷' : ' · 中途交卷') +
+      esc(new Date(run.timestamp).toLocaleString()) + (run.complete ? ' · 已交卷' : run.checkpoint ? ' · 已保存进度' : ' · 未完成') +
       (run.interruptionCount ? ' · 中断 ' + run.interruptionCount + ' 次' : '') + '</button>').join('') + '</div></details>' : '';
     const paperPicker = '<div class="exam-paper-picker"><label>选择试卷 ' +
       '<select id="exam-paper-select" aria-label="选择试卷">' + paperGroups.filter(item => speakingPaperTasks(bank.speaking, item.id).length).map(item =>
@@ -222,10 +241,24 @@
         selectedPaperId === latest?.paperId ? '本卷包含 20 道听力题、六个口语部分，共录音 12 次。' :
         '此选项使用所选口语卷。完整模拟的听力使用配套的宝山练习卷。') + '</p>' +
       (previewOnly ? previewPaperMarkup() : '') +
-      '<div class="exam-trial-buttons"><button id="enter-trial" type="button">进入试音</button></div>' +
+      (suspended ? '<p class="exam-paper-note">上次作答未完成，已保存 ' +
+        (defaultMode !== 'speaking' ? '听力 ' + suspended.checkpoint.nextListening + '/20 题' : '') +
+        (defaultMode === 'full' ? '、' : '') +
+        (defaultMode !== 'listening' ? '口语 ' + suspended.checkpoint.nextOral + '/' + paper.length + ' 题' : '') + '。</p>' +
+        '<div class="exam-trial-buttons"><button id="exam-resume" type="button">继续上次作答</button>' +
+        '<button id="exam-restart" type="button">重新开始</button></div>' :
+        '<div class="exam-trial-buttons"><button id="enter-trial" type="button">进入试音</button></div>') +
       '<p id="exam-status" role="status"></p>' +
       historyMarkup + '</div>';
-    content.querySelector('#enter-trial').addEventListener('click', () => renderTrial());
+    content.querySelector('#enter-trial')?.addEventListener('click', renderTrial);
+    content.querySelector('#exam-resume')?.addEventListener('click', () => {
+      setup.resumeId = suspended.id;
+      renderTrial();
+    });
+    content.querySelector('#exam-restart')?.addEventListener('click', () => {
+      setup.replacesRunId = suspended.id;
+      renderTrial();
+    });
     content.querySelector('#exam-paper-select')?.addEventListener('change', event => {
       selectedPaperId = event.target.value;
       paper = speakingPaperTasks(window.SHANGHAI_PRACTICE_BANK.speaking, selectedPaperId);
@@ -243,6 +276,7 @@
     setup.stage = 'trial';
     setup.checked = setup.mode === 'listening';
     setup.busy = false;
+    document.body.dataset.trialState = 'idle';
     setScreen('trial', '试音');
     setPhase();
     content.innerHTML = '<div class="container" data-v-f7bc01d6><div class="flow">' +
@@ -268,26 +302,35 @@
     content.querySelector('#output-test').addEventListener('click', playTest);
     content.querySelector('#input-test')?.addEventListener('click', recordTest);
     content.querySelector('#replay-test')?.addEventListener('click', () => void replayTrial());
-    content.querySelector('#retry-test')?.addEventListener('click', () => void recordTest());
+    content.querySelector('#retry-test')?.addEventListener('click', () => {
+      speakingPreview({ root: content }, null);
+      setup.checked = false;
+      setup.trialWave = null;
+      document.body.dataset.trialState = 'idle';
+      updateTrial();
+      content.querySelector('#input-test').focus();
+    });
     content.querySelector('#exam-start').addEventListener('click', () => {
       if (setup.mode === 'listening') void start();
       else { readyDialog.returnValue = ''; readyDialog.showModal(); }
     });
     updateTrial();
+    void playTrialGuidance();
   }
 
   function updateTrial() {
     const playButton = content.querySelector('#output-test');
     if (!playButton) return;
-    playButton.classList.toggle('disabled', setup.busy);
-    playButton.classList.toggle('playing', playButton.dataset.playing === 'true');
+    const playing = Boolean(setup.trialPlayback);
+    playButton.disabled = setup.busy && !playing;
+    playButton.classList.toggle('disabled', playButton.disabled);
+    playButton.classList.toggle('playing', playing);
+    playButton.setAttribute('aria-label', playing ? '停止试音' : '播放试音');
     if (setup.mode === 'listening') {
-      content.querySelector('#output-test').disabled = setup.busy;
       content.querySelector('#exam-start').disabled = setup.busy;
       content.querySelector('#exam-start').classList.toggle('disabled', setup.busy);
       return;
     }
-    content.querySelector('#output-test').disabled = setup.busy;
     content.querySelector('#input-test').disabled = setup.busy;
     content.querySelector('#exam-start').disabled = !setup.checked || setup.busy;
     content.querySelector('#replay-test').disabled = setup.busy;
@@ -307,8 +350,70 @@
     const sound = new AudioCtx();
     const output = sound.createGain();
     output.gain.value = outputGain();
-    output.connect(sound.destination);
-    return { sound, output, controller, media: new Map() };
+    const stopMeter = watchPlaybackLevel(sound, output);
+    return { sound, output, controller, media: new Map(), stopMeter };
+  }
+
+  function watchPlaybackLevel(context, output) {
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    output.connect(analyser).connect(context.destination);
+    const samples = new Float32Array(analyser.fftSize);
+    let frame;
+    let envelope = 0;
+    const tick = () => {
+      analyser.getFloatTimeDomainData(samples);
+      let energy = 0;
+      for (const sample of samples) energy += sample * sample;
+      const rms = Math.sqrt(energy / samples.length);
+      envelope = Math.max(envelope * 0.83, rms);
+      if (progress.dataset.signal === 'sound') {
+        level.style.width = Math.min(100, Math.round(envelope * 430)) + '%';
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      analyser.disconnect();
+      level.style.width = '0%';
+    };
+  }
+
+  function connectPlaybackElement(media, view = live) {
+    if (view?.sound) {
+      const source = view.sound.createMediaElementSource(media);
+      source.connect(view.output);
+      media.volume = 1;
+      const connection = { media, output: view.output };
+      elementOutput = connection;
+      return () => {
+        source.disconnect();
+        if (elementOutput === connection) elementOutput = null;
+      };
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return () => {};
+    let context;
+    try {
+      context = new AudioCtx();
+      const output = context.createGain();
+      output.gain.value = outputGain();
+      context.createMediaElementSource(media).connect(output);
+      media.volume = 1;
+      const stopMeter = watchPlaybackLevel(context, output);
+      const connection = { media, output };
+      elementOutput = connection;
+      void context.resume().catch(() => {});
+      return () => {
+        stopMeter();
+        if (elementOutput === connection) elementOutput = null;
+        void context.close().catch(() => {});
+      };
+    } catch (_) {
+      if (context) void context.close().catch(() => {});
+      return () => {};
+    }
   }
 
   async function playExamPrompt(file, signal) {
@@ -317,6 +422,7 @@
     audio.preload = 'auto';
     audio.volume = outputGain();
     promptAudio = audio;
+    const detachMeter = connectPlaybackElement(audio);
     await new Promise((resolve, reject) => {
       let settled = false;
       const finish = (error) => {
@@ -335,6 +441,7 @@
       signal?.addEventListener('abort', onAbort, { once: true });
       audio.play().catch(onError);
     }).finally(() => {
+      detachMeter();
       audio.pause();
       audio.currentTime = 0;
       if (promptAudio === audio) promptAudio = null;
@@ -371,33 +478,68 @@
     }
   }
 
+  async function playTrialGuidance() {
+    const controller = new AbortController();
+    setup.busy = true;
+    document.body.dataset.trialState = 'waiting';
+    updateTrial();
+    try {
+      trialOutput = audioView(controller);
+      // Start the audio context inside the click that enters the trial.
+      const unlocked = trialOutput.sound.resume();
+      void unlocked.catch(() => {});
+      await countdown(trialOutput, '请等待', 5, controller.signal, 'number');
+      await unlocked;
+      document.body.dataset.trialState = 'guidance';
+      setPhase('听语音', 'sound');
+      await playSpeakingClips(trialOutput, [{ file: latest.cue('BJ_GUIDE_PDEJ') }]);
+    } catch (_) {
+      if (!controller.signal.aborted) report('未能播放佩戴耳机指引，请手动播放试音并确认扬声器。');
+    } finally {
+      trialOutput?.stopMeter();
+      void trialOutput?.sound.close().catch(() => {});
+      trialOutput = null;
+      setPhase();
+      document.body.dataset.trialState = 'idle';
+      setup.busy = false;
+      updateTrial();
+    }
+  }
+
   async function playTest() {
-    const playButton = content.querySelector('#output-test');
+    if (setup.trialPlayback) {
+      setup.trialPlayback.abort();
+      return;
+    }
+    const controller = new AbortController();
+    setup.trialPlayback = controller;
     setup.busy = true;
     updateTrial();
-    playButton.dataset.playing = 'true';
-    playButton.classList.add('playing');
     try {
       report('');
-      setPhase('放音', 'sound');
+      document.body.dataset.trialState = 'playing';
+      setPhase('听语音', 'sound');
       if (selectedPaperId === latest?.paperId) {
-        await playExamPrompt(latest.cue('BJ_GUIDE_SAMPLE'));
+        await playExamPrompt(latest.cue('BJ_GUIDE_SAMPLE'), controller.signal);
       } else if (setup.mode === 'listening') {
-        trialOutput = audioView(new AbortController());
+        trialOutput = audioView(controller);
         await trialOutput.sound.resume();
         if (trialOutput.sound.state !== 'running') throw new Error('请保持页面在前台后重试');
         await playSpeakingClips(trialOutput, [{ file: listening.audioFile, end: 5 }]);
       } else {
-        await playExamPrompt(TRIAL_START_SOUND);
+        await playExamPrompt(TRIAL_START_SOUND, controller.signal);
       }
-    } catch (error) { report(error.message); }
+    } catch (error) {
+      if (!controller.signal.aborted) report(error.message);
+    }
     finally {
+      trialOutput?.stopMeter();
       void trialOutput?.sound.close().catch(() => {});
       trialOutput = null;
       setPhase();
+      document.body.dataset.trialState = content.querySelector('#speakingPreview').hasAttribute('src') ? 'review' : 'idle';
       setup.busy = false;
-      delete playButton.dataset.playing;
-      playButton.classList.remove('playing');
+      setup.trialPlayback = null;
       updateTrial();
     }
   }
@@ -417,7 +559,10 @@
     let micPipeline;
     try {
       speakingCheckSupport();
-      report('听指令');
+      report('');
+      setup.trialWave = null;
+      document.body.dataset.trialState = 'instruction';
+      setPhase('听指令', 'sound');
       try { await playExamPrompt(selectedPaperId === latest?.paperId ? latest.cue('BK_START') : TRIAL_START_SOUND); }
       catch (_) { /* Continue if a browser blocks the prompt audio. */ }
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -425,13 +570,18 @@
       captureStream = micPipeline.stream;
       const trial = { controller: new AbortController() };
       report('');
+      document.body.dataset.trialState = 'recording';
       setPhase('录音中', 'record');
       const capture = speakingCapture(captureStream, trial.controller.signal, trialSeconds * 1000);
       const stopWave = showExamWave(captureStream, left => {
         waveRemaining.hidden = false;
         waveRemaining.textContent = '剩余' + Math.max(0, Math.ceil(left)) + '秒';
       }, trialSeconds);
-      const recording = await capture.result.finally(() => { trial.controller.abort(); stopWave(); });
+      const recording = await capture.result.finally(() => {
+        setup.trialWave = wave.getContext('2d')?.getImageData(0, 0, wave.width, wave.height);
+        trial.controller.abort();
+        stopWave();
+      });
       await speakingWav(recording);
       speakingPreview({ root: content }, recording);
       preview.hidden = true;
@@ -440,6 +590,7 @@
       micPipeline?.close();
       stream?.getTracks().forEach(track => track.stop());
       setPhase();
+      document.body.dataset.trialState = preview.hasAttribute('src') ? 'review' : 'idle';
       setup.busy = false;
       updateTrial();
     }
@@ -450,10 +601,29 @@
     const preview = content.querySelector('#speakingPreview');
     setup.busy = true;
     updateTrial();
+    document.body.dataset.trialState = 'replay';
     setPhase('听语音', 'sound');
     preview.currentTime = 0;
     preview.volume = outputGain();
+    let frame;
+    if (setup.trialWave) {
+      const ctx = wave.getContext('2d');
+      wave.hidden = false;
+      const drawReplay = () => {
+        ctx.putImageData(setup.trialWave, 0, 0);
+        if (Number.isFinite(preview.duration) && preview.duration > 0) {
+          ctx.fillStyle = '#827552';
+          const x = Math.min(wave.width - 2, Math.floor(wave.width * preview.currentTime / preview.duration));
+          ctx.fillRect(x, 0, 2, wave.height);
+        }
+        frame = requestAnimationFrame(drawReplay);
+      };
+      drawReplay();
+    }
     const finish = checked => {
+      cancelAnimationFrame(frame);
+      wave.hidden = true;
+      document.body.dataset.trialState = 'review';
       setPhase();
       setup.busy = false;
       setup.checked ||= checked;
@@ -503,14 +673,23 @@
       slot.min = Math.min(slot.min, min);
       slot.max = Math.max(slot.max, max);
       slot.seen = true;
-      ctx.fillStyle = '#090c10';
+      ctx.fillStyle = '#060107';
       ctx.fillRect(0, 0, width, height);
       ctx.strokeStyle = '#23383d';
       ctx.beginPath();
-      for (let x = 0; x < width; x += 67) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
-      ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2);
+      for (let column = 1; column < 6; column++) {
+        const x = Math.round(column * width / 6) + 0.5;
+        ctx.moveTo(x, 0); ctx.lineTo(x, height);
+      }
+      for (const row of [1, 2]) {
+        const y = Math.round(row * height / 3) + 0.5;
+        ctx.moveTo(0, y); ctx.lineTo(width, y);
+      }
       ctx.stroke();
       ctx.strokeStyle = '#56bf7f';
+      ctx.beginPath();
+      ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2);
+      ctx.stroke();
       for (let index = 0; index <= bin; index++) {
         const item = bins[index];
         if (!item.seen) continue;
@@ -537,7 +716,9 @@
 
   async function countdown(view, label, seconds, signal = view.controller.signal, showClock = true) {
     setPhase(label, label === '录音中' ? 'record' : '');
-    clockPanel.hidden = !showClock || seconds < 1;
+    const numberOnly = showClock === 'number';
+    trialCountdown.hidden = !numberOnly;
+    clockPanel.hidden = !showClock || numberOnly || seconds < 1;
     clockPanel.classList.toggle('exam-clock-short',
       label === '请确认作答' || label === '答题准备' && document.body.classList.contains('exam-listening'));
     timer.max = seconds;
@@ -553,7 +734,8 @@
         timer.value = elapsed;
         const remaining = Math.ceil(left);
         if (remaining !== lastRemaining) {
-          position.innerHTML = '<b>' + Math.floor(elapsed) + '</b> / ' + seconds;
+          if (numberOnly) trialCountdown.textContent = String(remaining);
+          else position.innerHTML = '<b>' + Math.floor(elapsed) + '</b> / ' + seconds;
           lastRemaining = remaining;
         }
         if (left > 0) tick = setTimeout(update, Math.min(left * 1000, 100));
@@ -584,16 +766,17 @@
       ? 'In Section A, you will hear ten short conversations between two speakers.'
       : 'In Section B, you will hear passages and a longer conversation.';
     const recorded = view.paperId === latest?.paperId;
-    const showDirections = !recorded && (block.from === 0 ? page === 0 : block.from === 10);
+    const reviewing = view.listeningMode === 'review';
+    const showDirections = !recorded && !reviewing && (block.from === 0 ? page === 0 : block.from === 10);
     const recordedPages = view.listeningPages;
     const pageIndex = recordedPages ? view.listeningPageIndex : page;
     const pageCount = recordedPages ? recordedPages.length : recorded ? 0 : Math.ceil((block.to - block.from) / 5);
-    if (recorded) {
-      const relation = view.listeningMode === 'review' ? 'beforebegin' : 'afterend';
+    if (recorded || reviewing) {
+      const relation = reviewing ? 'beforebegin' : 'afterend';
       content.querySelector('.exam-section-title').insertAdjacentHTML(relation, '<p class="exam-listening-directions" id="exam-listening-directions"></p>');
     }
     content.insertAdjacentHTML('beforeend',
-      '<div class="exam-list' + (recorded ? ' exam-list-recorded' : '') + '">' +
+      '<div class="exam-list exam-list-recorded">' +
       (showDirections ? '<p class="exam-directions"><b>Directions:</b> ' + directions + '</p>' : '') +
       items.map((item, offset) => {
         const index = from + offset;
@@ -667,19 +850,54 @@
       await runRecordedListening(view);
       return;
     }
-    for (const block of listeningBlocks) {
+    const playLegacyClip = ([start, end], label = '放音') => {
+      setPhase(label, 'sound');
+      return playSpeakingClips(view, [{ file: listening.audioFile, start, end }]);
+    };
+    for (const block of legacyListeningBlocks) {
+      if (block.to <= view.nextListening) continue;
+      const firstQuestion = Math.max(block.from, view.nextListening);
       view.block = block;
-      view.page = 0;
+      view.page = listeningQuestionPage(block, firstQuestion);
+      if (firstQuestion === block.from && view.listeningStage !== 'question') {
+        view.listeningMode = 'preview';
+        renderListening(view);
+        await playLegacyClip(block.intro);
+        await countdown(view, '答题准备', block.preview);
+        view.listeningStage = 'question';
+        saveRun(view);
+      }
+      view.listeningMode = 'mark';
+      view.activeListeningQuestion = firstQuestion;
       renderListening(view);
-      setPhase('放音', 'sound');
-      await playSpeakingClips(view, [{ file: listening.audioFile, start: block.from === 0 ? 8.1 : block.intro, end: block.start }]);
-      await countdown(view, '答题准备', block.preview);
-      setPhase('放音', 'sound');
-      await playSpeakingClips(view, [{ file: listening.audioFile, start: block.start, end: block.end }]);
+      setPageTurning(view, false);
+      if (block.passage) await playLegacyClip(block.passage);
+      for (let index = firstQuestion; index < block.to; index++) {
+        view.activeListeningQuestion = index;
+        view.page = listeningQuestionPage(block, index);
+        renderListening(view);
+        setPageTurning(view, false);
+        content.querySelector('#exam-question-' + index)?.scrollIntoView({ block: 'nearest' });
+        await playLegacyClip(block.questions[index - block.from], block.passage ? '听问题' : '放音');
+        await countdown(view, '请选择', 7);
+        view.nextListening = index + 1;
+        view.listeningStage = view.nextListening === block.to ? 'preview' : 'question';
+        saveRun(view);
+      }
+      view.activeListeningQuestion = null;
     }
+    view.listeningMode = 'review';
+    view.listeningPages = recordedListeningPages(legacyListeningBlocks);
+    view.listeningDirection = '请检查选择题答案，点击右侧题号直接进入该题答题界面';
+    showRecordedListeningPage(view, 0);
+    if (latest) await playRecordedAudio(view, [latest.cue('tlksjs')], '听指令');
+    await countdown(view, '请确认作答', 80);
+    view.listeningMode = null;
+    view.listeningPages = null;
     view.block = null;
-    updateListeningNavigation(view);
     view.listeningComplete = true;
+    updateListeningNavigation(view);
+    saveRun(view);
   }
 
   function playRecordedAudio(view, files, label = '放音') {
@@ -698,21 +916,26 @@
         await playRecordedAudio(view, [file]);
       }
     };
-    setScreen('listen-intro', '');
-    partTitle('Ⅰ. Listening Comprehension');
-    await playRecordedAudio(view, [latest.cue('beikong/LC_begin')], '');
+    if (view.nextListening === 0 && view.listeningStage !== 'question') {
+      setScreen('listen-intro', '');
+      partTitle('Ⅰ. Listening Comprehension');
+      await playRecordedAudio(view, [latest.cue('beikong/LC_begin')], '');
+    }
     setScreen('listening', '听力');
     for (const block of latest.listeningBlocks) {
+      if (block.to <= view.nextListening) continue;
+      const firstQuestion = Math.max(block.from, view.nextListening);
+      const previewBlock = firstQuestion === block.from && view.listeningStage !== 'question';
       view.listeningMode = 'preview';
       view.listeningDirection = '';
-      if (block === sectionA || block === sectionB[0]) {
+      if (previewBlock && (block === sectionA || block === sectionB[0])) {
         const isA = block === sectionA;
         view.listeningPages = isA ? pagesA : pagesB;
         showRecordedListeningPage(view, 0);
         await playDirections(isA ? block.intro : latest.listeningIntroB, isA
           ? latest.listeningDirectionsA : latest.listeningDirectionsB);
       }
-      if (block !== sectionA) {
+      if (previewBlock && block !== sectionA) {
         view.listeningPages = null;
         view.listeningDirection = '';
         view.block = block;
@@ -720,18 +943,22 @@
         renderListening(view);
         await playDirections(block.intro, [block.direction]);
       }
-      await countdown(view, '答题准备', block.preview);
+      if (previewBlock) await countdown(view, '答题准备', block.preview);
       view.listeningMode = 'mark';
-      updateListeningNavigation(view);
-      await playRecordedAudio(view, [latest.cue('du')], '听指令');
+      if (previewBlock) {
+        view.listeningStage = 'question';
+        saveRun(view);
+        updateListeningNavigation(view);
+        await playRecordedAudio(view, [latest.cue('du')], '听指令');
+      }
       view.block = block;
-      view.page = 0;
+      view.page = listeningQuestionPage(block, firstQuestion);
       view.listeningPages = null;
       view.listeningDirection = '';
       renderListening(view);
       setPageTurning(view, false);
       if (block.passage) await playRecordedAudio(view, [block.passage]);
-      for (let index = block.from; index < block.to; index++) {
+      for (let index = firstQuestion; index < block.to; index++) {
         view.activeListeningQuestion = index;
         view.block = block;
         view.page = listeningQuestionPage(block, index);
@@ -740,6 +967,9 @@
         content.querySelector('#exam-question-' + index)?.scrollIntoView({ block: 'nearest' });
         await playRecordedAudio(view, [listening.questions[index].audio], block.passage ? '听问题' : '放音');
         await countdown(view, '请选择', 7);
+        view.nextListening = index + 1;
+        view.listeningStage = view.nextListening === block.to ? 'preview' : 'question';
+        saveRun(view);
       }
       view.activeListeningQuestion = null;
     }
@@ -755,6 +985,7 @@
     view.block = null;
     view.listeningComplete = true;
     updateListeningNavigation(view);
+    saveRun(view);
     if (view.mode === 'full') await recordedRest(view, 30);
   }
 
@@ -783,6 +1014,7 @@
     view.video = video;
     const signal = view.controller.signal;
     setPhase('播放视频', 'sound');
+    const detachMeter = connectPlaybackElement(video);
     try {
       await new Promise((resolve, reject) => {
         const abort = () => finish(signal.reason);
@@ -796,18 +1028,21 @@
         const timeout = setTimeout(fail, 45000);
         video.addEventListener('error', fail, { once: true });
         video.addEventListener('ended', () => finish(), { once: true });
-        video.addEventListener('timeupdate', () => {
-          if (!Number.isFinite(video.duration)) return;
-          clockPanel.hidden = false;
-          timer.max = video.duration;
-          timer.value = video.currentTime;
-          position.innerHTML = '<b>' + Math.round(video.currentTime) + '</b> / ' + Math.round(video.duration);
-        });
+        if (keepFrame) {
+          video.addEventListener('timeupdate', () => {
+            if (!Number.isFinite(video.duration)) return;
+            clockPanel.hidden = false;
+            timer.max = video.duration;
+            timer.value = video.currentTime;
+            position.innerHTML = '<b>' + Math.round(video.currentTime) + '</b> / ' + Math.round(video.duration);
+          });
+        }
         if (signal.aborted) { abort(); return; }
         signal.addEventListener('abort', abort, { once: true });
         video.play().catch(fail);
       });
     } finally {
+      detachMeter();
       video.pause();
       if (!keepFrame || signal.aborted) {
         video.remove();
@@ -819,7 +1054,8 @@
   async function runOral(view) {
     setScreen('oral', '听说');
     const recorded = view.paperId === latest?.paperId;
-    if (recorded) {
+    const resumeAt = view.nextOral;
+    if (recorded && resumeAt === 0) {
       partTitle('Ⅱ. Listening and Speaking');
       await playRecordedAudio(view, [latest.cue('beikong/LS_begin')], '');
     }
@@ -829,17 +1065,20 @@
       view.controller.signal.throwIfAborted();
       const firstInGroup = task.groupId !== paper[index - 1]?.groupId;
       if (firstInGroup) {
-        if (recorded && index) await recordedRest(view, 10);
-        setScreen('oral', '听说');
+        if (index >= resumeAt) {
+          if (recorded && index && index !== resumeAt) await recordedRest(view, 10);
+          setScreen('oral', '听说');
+        }
         section++;
         item = 0;
       }
       item++;
+      if (index < resumeAt) continue;
       const heading = 'II-Section ' + (task.section || String.fromCharCode(65 + section));
       title(heading);
       if (recorded) {
         if (task.introVideo) await playOralDirections(view, task.introVideo);
-        await renderRecordedOralTask(view, task, heading, item);
+        await renderRecordedOralTask(view, task, heading, item, resumeAt > 0 && index === resumeAt);
       } else {
         if (firstInGroup && oralVideos[section]) await playOralDirections(view, oralVideos[section]);
         const clips = firstInGroup && videoReplacesFirstAudio.has(section) && /宝山/.test(task.source) ? [] : task.audio;
@@ -867,8 +1106,18 @@
       const clock = new AbortController();
       void countdown(view, '录音中', task.duration, clock.signal).catch(() => {});
       const recording = await capture.result.finally(() => clock.abort());
+      // An aborted MediaRecorder can still produce a partial blob.
+      view.controller.signal.throwIfAborted();
+      if (!recording.size) throw new Error('本题未收到有效录音，续做时会从本题重来。');
+      const saved = storeSpeakingAnswer(view, task, recording).then(answer => {
+        if (!answer.row.audio) throw new Error('本题录音保存失败，续做时会从本题重来。');
+        view.answers.push(answer);
+        view.nextOral = index + 1;
+        queueSpeakingExamGrade(view, answer);
+        saveRun(view);
+      });
+      void saved.catch(() => {});
       try {
-        view.controller.signal.throwIfAborted();
         setPhase('听指令', 'sound');
         try { await playExamPrompt(recorded ? latest.cue('beikong/stop') : SPEAKING_STOP_SOUND, view.controller.signal); }
         catch (error) {
@@ -877,18 +1126,12 @@
       } finally {
         view.video?.remove();
         view.video = null;
-        // Aborting the active recording still yields the audio captured so far.
-        if (recording.size) {
-          const answer = await storeSpeakingAnswer(view, task, recording);
-          view.answers.push(answer);
-          queueSpeakingExamGrade(view, answer);
-          saveRun(view);
-        }
+        await saved;
       }
     }
   }
 
-  async function renderRecordedOralTask(view, task, heading, item) {
+  async function renderRecordedOralTask(view, task, heading, item, resumed) {
     title(heading);
     if (task.promptVideo) {
       await playOralDirections(view, task.promptVideo, true);
@@ -911,7 +1154,7 @@
       content.insertAdjacentHTML('beforeend', '<div class="exam-recorded-questions"><strong>Questions:</strong>' +
         prompts.map((entry, index) => '<div data-oral-question="' + (index + 1) + '"><span>' + (index + 1) +
           '.</span><p>' + esc(entry.scenario) + '</p></div>').join('') + '</div>');
-      if (item === 1) await playRecordedAudio(view, [task.audio[0].file]);
+      if (item === 1 || resumed) await playRecordedAudio(view, [prompts[0].audio[0].file]);
       for (const prompt of content.querySelectorAll('[data-oral-question]')) prompt.hidden = Number(prompt.dataset.oralQuestion) !== item;
     } else {
       content.insertAdjacentHTML('beforeend', '<div class="exam-prompt" data-kind="' + task.kind + '">' +
@@ -935,6 +1178,13 @@
   async function start() {
     if (previewOnly) { report('请先登录，登录后才能开始录音和评分。'); return; }
     if (live || !setup.checked || setup.busy) return;
+    const resumed = betaRevisionRows(historyKey).find(run => run.id === setup.resumeId);
+    const point = fullExamCheckpoint(resumed, paper, listening.questions.length);
+    if (setup.resumeId && (!point || resumed.paperId !== selectedPaperId || resumed.listeningId !== listening.id || resumed.mode !== setup.mode)) {
+      renderSetup();
+      report('上次作答已更新，请重新选择。');
+      return;
+    }
     setup.busy = true;
     updateTrial();
     report('正在载入试卷音频和配图…');
@@ -943,12 +1193,18 @@
     try {
       const controller = new AbortController();
       view = {
-        ...audioView(controller), root: content, owner: currentUser(), id: betaRevisionId(), timestamp: Date.now(),
+        ...audioView(controller), root: content, owner: currentUser(),
+        id: resumed?.id || betaRevisionId(), timestamp: resumed?.timestamp || Date.now(),
+        savedAt: resumed?.updatedAt || 0, replacesRunId: setup.replacesRunId,
         mode: setup.mode, paperId: selectedPaperId, listeningId: listening.id,
-        scorer: getSetting('speakingScorer', 'dual'), choices: Array(listening.questions.length).fill(null),
-        answers: [], paper, videoUrls: new Map(), flaggedQuestions: new Set(), listeningComplete: false, complete: false, paused: false, activeCapture: null,
+        scorer: resumed?.scorer || getSetting('speakingScorer', 'dual'),
+        choices: Array.from({ length: listening.questions.length }, (_, index) => resumed?.choices?.[index] ?? null),
+        nextListening: point?.nextListening ?? 0, nextOral: point?.nextOral ?? 0, listeningComplete: Boolean(resumed?.listeningComplete),
+        listeningStage: point?.listeningStage || 'preview',
+        answers: [], recordingIds: resumed?.recordings || [], paper, videoUrls: new Map(),
+        flaggedQuestions: new Set(resumed?.flaggedQuestions || []), complete: false,
         sourceStream: null, micPipeline: null,
-        interruptions: [], interruptionStartedAt: null, lastExitAt: null
+        interruptions: [...(resumed?.interruptions || [])], interruptionStartedAt: null, lastExitAt: resumed?.lastExitAt || null
       };
       if (!Object.hasOwn(SPEAKING_SCORERS, view.scorer)) view.scorer = 'dual';
       speakingView = live = view;
@@ -968,6 +1224,7 @@
         load.querySelector('progress').value = percent;
         load.querySelector('span').textContent = percent + '%';
       }), view.mode === 'listening' ? Promise.resolve() : preloadFigures()]);
+      if (view.recordingIds.length) view.answers = await loadStoredAnswers(view, view.recordingIds);
       document.body.classList.add('exam-running');
       returnLink.hidden = true;
       exit.hidden = false;
@@ -976,14 +1233,18 @@
         '<span class="exam-ready-mark" aria-hidden="true"></span><p class="exam-wait-note">不要再乱动耳机、键盘、鼠标等设备，请安静等待考试！</p></div>';
       await countdown(view, '', 2, view.controller.signal, false);
       view.started = true;
-      if (view.mode !== 'speaking') {
-        setScreen('opening', '');
-        setPhase('请等待', 'sound');
-        content.innerHTML = '<div class="exam-wait-screen exam-announce"><h1 id="exam-title" lang="en">' +
-          'The Listening and Speaking test of the Shanghai English Paper now begins.</h1>' +
-          '<p class="exam-wait-note">请考生做好 <em>“听音”</em> 和 <em>“答题”</em> 准备</p></div>';
-        await playSpeakingClips(view, [view.paperId === latest?.paperId
-          ? { file: latest.cue('beikong/ExaminationBegins') } : { file: listening.audioFile, start: 0, end: 8.1 }]);
+      saveRun(view);
+      if (view.mode !== 'speaking' && !view.listeningComplete) {
+        if (view.nextListening === 0 && view.listeningStage !== 'question') {
+          setScreen('opening', '');
+          setPhase('请等待', 'sound');
+          content.innerHTML = '<div class="exam-wait-screen exam-announce"><h1 id="exam-title" lang="en">' +
+            'The Listening and Speaking test of the Shanghai English Paper now begins.</h1>' +
+            '<p class="exam-wait-note">请考生做好 <em>“听音”</em> 和 <em>“答题”</em> 准备</p></div>';
+          await playSpeakingClips(view, [view.paperId === latest?.paperId
+            ? { file: latest.cue('beikong/ExaminationBegins') }
+            : { file: listening.audioFile, start: 0, end: legacyListeningOpeningEnd }]);
+        }
         await runListening(view);
       }
       saveRun(view);
@@ -995,7 +1256,7 @@
       flushSettingSync();
       // Keep the submission status visible while the saved run is queued for sync.
       await new Promise(resolve => setTimeout(resolve, 450));
-    } catch (error) { reason = view?.controller.signal.aborted ? '本场已提前交卷。' : error.message; }
+    } catch (error) { reason = view?.exitRequested ? '已保存完成的作答。下次将从中断的题目重新开始。' : error.message; }
     finally {
       if (view) {
         view.controller.abort();
@@ -1005,6 +1266,7 @@
       view?.sourceStream?.getTracks().forEach(track => track.stop());
       view?.stream?.getTracks().forEach(track => track.stop());
       if (view) view.stream = null;
+      view?.stopMeter();
       if (view?.sound) void view.sound.close().catch(() => {});
       if (view) view.sound = null;
       live = null;
@@ -1014,9 +1276,11 @@
       if (exitDialog.open) exitDialog.close();
       if (submitDialog.open) submitDialog.close();
       if (view?.started) {
+        if (!view.complete) view.choices = fullExamSavedChoices(view);
         saveRun(view);
+        flushSettingSync();
         if (view.complete) renderResult(view);
-        else renderReview(view, reason);
+        else renderReview(view, reason, true);
       }
       else {
         if (document.body.dataset.examScreen === 'loading' || document.body.dataset.examScreen === 'ready') {
@@ -1053,7 +1317,7 @@
       ...listening.questions.map(question => question.audio)
     ] : [];
     const files = new Set([
-      ...(view.mode !== 'speaking' ? (recorded ? recordedListening : [listening.audioFile]) : []),
+      ...(view.mode !== 'speaking' ? (recorded ? recordedListening : [listening.audioFile, latest.cue('tlksjs')]) : []),
       ...(view.mode !== 'listening' ? paper.flatMap(task => [task.intro, ...task.audio.filter(() => !task.promptVideo)].filter(Boolean).map(clip => clip.file)) : []),
       ...(recorded && view.mode !== 'listening' ? [latest.cue('beikong/LS_begin'), latest.cue('break'), latest.cue('break30')] : [])
     ]);
@@ -1103,36 +1367,57 @@
   function saveRun(view) {
     if (currentUser() !== view.owner) return;
     if (view.interruptionStartedAt && view.complete) endInterruption(view);
+    const history = betaRevisionRows(historyKey);
+    const previous = history.find(item => item.id === view.id);
+    if ((previous?.updatedAt || 0) > (view.savedAt || 0)) return;
+    view.savedAt = Math.max(Date.now(), (view.savedAt || 0) + 1);
+    const choices = Number.isInteger(view.nextListening) ? fullExamSavedChoices(view) : view.choices;
+    const checkpoint = !view.complete && Number.isInteger(view.nextOral) ? {
+      version: 1, nextListening: view.nextListening, nextOral: view.nextOral,
+      nextOralTaskId: view.paper[view.nextOral]?.id || null,
+      listeningStage: view.listeningStage
+    } : null;
+    const recordingIds = [...new Set([...(view.recordingIds || []), ...view.answers.filter(answer => answer.row.audio).map(answer => answer.row.id)])];
     const run = {
-      id: view.id, timestamp: view.timestamp, mode: view.mode || 'full', scorer: view.scorer, complete: view.complete,
+      id: view.id, timestamp: view.timestamp, updatedAt: view.savedAt, mode: view.mode || 'full', scorer: view.scorer, complete: view.complete,
       paperId: view.paperId || selectedPaperId, listeningId: view.listeningId || listening.id,
-      listeningComplete: view.listeningComplete, choices: view.choices,
-      recordings: view.answers.filter(answer => answer.row.audio).map(answer => answer.row.id),
+      listeningComplete: view.listeningComplete, choices, checkpoint, recordings: recordingIds,
+      flaggedQuestions: Array.from(view.flaggedQuestions || []),
       lastExitAt: view.lastExitAt || null, interruptions: view.interruptions || [],
       interruptionCount: (view.interruptions || []).length,
       interruptedMs: (view.interruptions || []).reduce((sum, item) => sum + Number(item.duration || 0), 0)
     };
-    setSetting(historyKey, [run, ...betaRevisionRows(historyKey).filter(item => item.id !== run.id)].slice(0, 5));
+    const otherRuns = history.filter(item => item.id !== run.id).map(item =>
+      item.id === view.replacesRunId ? { ...item, checkpoint: null, updatedAt: view.savedAt } : item);
+    view.replacesRunId = null;
+    setSetting(historyKey, [run, ...otherRuns].slice(0, 5));
+  }
+
+  async function loadStoredAnswers(view, ids) {
+    const rows = new Map(betaSpeakingRows().map(row => [row.id, row]));
+    return (await Promise.all(ids.map(async id => {
+      const row = rows.get(id);
+      const task = view.paper.find(item => item.id === row?.exerciseId);
+      if (!task) return null;
+      const blob = await loadSpeakingRecording(view, row);
+      return { row, task, blob };
+    }))).filter(Boolean);
   }
 
   async function restore(run) {
     const owner = currentUser();
     const restoredPaperId = paperGroups.some(item => item.id === run.paperId) ? run.paperId : selectedPaperId;
     const restoredPaper = speakingPaperTasks(window.SHANGHAI_PRACTICE_BANK.speaking, restoredPaperId);
-    const view = { ...run, owner, paper: restoredPaper.length ? restoredPaper : paper,
+    const view = { ...run, owner, savedAt: run.updatedAt, paper: restoredPaper.length ? restoredPaper : paper,
+      nextListening: run.checkpoint?.nextListening, nextOral: run.checkpoint?.nextOral,
+      listeningStage: run.checkpoint?.listeningStage,
+      recordingIds: run.recordings, flaggedQuestions: new Set(run.flaggedQuestions || []),
       paperId: restoredPaperId, listeningId: run.listeningId || listening.id, root: content, controller: new AbortController() };
     selectedPaperId = restoredPaperId;
     paper = view.paper;
     listening = bank.listening.find(item => item.id === run.listeningId) || listeningForPaper(restoredPaperId);
-    const rows = new Map(betaSpeakingRows().map(row => [row.id, row]));
-    view.answers = (await Promise.all(run.recordings.map(async id => {
-      const row = rows.get(id);
-      const task = paper.find(item => item.id === row?.exerciseId);
-      if (!task) return null;
-      const blob = await loadSpeakingRecording(view, row);
-      return { row, task, blob };
-    }))).filter(Boolean);
-    if (owner === currentUser() && !live) renderReview(view);
+    view.answers = await loadStoredAnswers(view, run.recordings || []);
+    if (owner === currentUser() && !live) renderReview(view, '', Boolean(run.checkpoint));
   }
 
   function examReportHref(view) {
@@ -1173,19 +1458,21 @@
     view.onReview();
   }
 
-  function renderReview(view, reason = '') {
+  function renderReview(view, reason = '', suspended = false) {
     speakingView = view;
-    setScreen('review', '考试结束');
-    setPhase('已交卷');
-    title('考试结束');
+    setScreen('review', suspended ? '作答已暂停' : '考试结束');
+    setPhase(suspended ? '已保存进度' : '已交卷');
+    title(suspended ? '作答已暂停' : '考试结束');
     const mode = view.mode || 'full';
     const correct = listening.questions.filter((item, index) => item.answer === view.choices[index]).length;
     const answers = listening.questions.map((item, index) => '<li>第 ' + (index + 1) + ' 题 · 你的答案 ' +
       (view.choices[index] == null ? '未答' : String.fromCharCode(65 + view.choices[index])) + ' · 正确答案 ' +
       String.fromCharCode(65 + item.answer) + '</li>').join('');
-    const summary = mode === 'listening' ? '<p>听力答对 <strong>' + correct + '/20</strong></p>' : mode === 'speaking' ?
-      '<p>已保存口语 <strong>' + view.answers.length + '/12</strong></p>' :
-      '<p>听力答对 <strong>' + correct + '/20</strong> · 已保存口语 <strong>' + view.answers.length + '/12</strong></p>';
+    const savedOral = view.nextOral ?? view.answers.length;
+    const oralSummary = '已保存口语 <strong>' + savedOral + '/' + view.paper.length + '</strong>';
+    const listeningSummary = '听力答对 <strong>' + correct + '/20</strong>';
+    const summary = '<p>' + (mode === 'listening' ? listeningSummary : mode === 'speaking' ? oralSummary :
+      listeningSummary + ' · ' + oralSummary) + '</p>';
     const reviewHref = examReportHref(view);
     content.insertAdjacentHTML('beforeend', (reason ? '<p role="status">' + esc(reason) + '</p>' : '') +
       '<p class="exam-paper-selected">' + esc(paperGroups.find(item => item.id === view.paperId)?.title || '口语试卷') + '</p>' +
@@ -1199,7 +1486,8 @@
       '</select></label></div><audio id="speakingPreview" controls hidden></audio>' +
       '<div class="exam-actions"><button id="exam-grade" type="button">评分本题</button><button id="exam-grade-all" class="exam-secondary" type="button">评分全部口语</button></div>' +
       '<p id="exam-paper-score" role="status"></p><div id="exam-feedback" class="exam-score" aria-live="polite"></div>' : '') +
-      '<div class="exam-actions"><button id="exam-reset" class="exam-secondary" type="button">返回模拟准备</button></div>');
+      '<div class="exam-actions"><button id="exam-reset" class="exam-secondary" type="button">' +
+      (suspended ? '返回选卷' : '返回模拟准备') + '</button></div>');
     content.querySelector('#exam-reset').addEventListener('click', () => { stopSpeakingPractice(); renderSetup(); });
     if (!view.answers.length) return;
     const selection = content.querySelector('#exam-recordings');
@@ -1268,11 +1556,11 @@
     const gain = next / 100;
     const playback = live || trialOutput;
     if (playback) playback.output.gain.value = gain;
-    if (live?.video) live.video.volume = gain;
-    if (progress.dataset.signal === 'sound') level.style.width = gain * 66 + '%';
+    if (elementOutput) elementOutput.output.gain.value = gain;
+    if (live?.video && elementOutput?.media !== live.video) live.video.volume = gain;
     const preview = content.querySelector('#speakingPreview');
     if (preview) preview.volume = gain;
-    if (promptAudio) promptAudio.volume = gain;
+    if (promptAudio && elementOutput?.media !== promptAudio) promptAudio.volume = gain;
   }
   volume.addEventListener('input', () => syncOutputVolume(volume.value));
   outputVolume.addEventListener('input', () => syncOutputVolume(outputVolume.value));
@@ -1287,7 +1575,7 @@
     event.preventDefault();
     if (exitDialog.open) return;
     exitDescription.textContent = live?.started
-      ? '退出将提前交卷，已作答的题目和已录制的音频会保存，可在答题报告中查看。'
+      ? '已完成的作答会保存。下次选同一套卷可以继续或重新开始，正在进行的题目需要重做。'
       : '退出后将返回口语练习页面。';
     exitDialog.returnValue = '';
     exitDialog.showModal();
@@ -1309,17 +1597,21 @@
     beginInterruption(live);
     endInterruption(live);
     live.lastExitAt = Date.now();
-    saveRun(live);
+    live.exitRequested = true;
     live.controller.abort();
   });
   window.addEventListener('pagehide', () => {
+    trialOutput?.controller.abort();
+    setup?.trialPlayback?.abort();
     if (!live?.started) return;
-    if (!live.complete) {
+    if (!live.complete && !live.exitRequested) {
       beginInterruption(live);
       endInterruption(live);
       live.lastExitAt = Date.now();
     }
     saveRun(live);
+    if (!live.complete) live.controller.abort();
+    flushSettingSync();
   });
 
   async function init() {
@@ -1329,9 +1621,13 @@
       if (user?.username) {
         ensureCacheOwner(user.username);
         const settings = await apiLoad('settings');
-        if (settings && !getSetting(historyKey, null)) {
-          saveSettingsBackup(settings);
-          hydrateSettingsFromServer(settings);
+        if (settings) {
+          const runs = mergeFullExamRuns(betaRevisionRows(historyKey), Array.isArray(settings[historyKey]) ? settings[historyKey] : []).slice(0, 5);
+          const versions = mergeFullExamRuns(betaSpeakingRows(), Array.isArray(settings.betaSpeakingVersions) ? settings.betaSpeakingVersions : []).slice(0, 72);
+          const merged = { [historyKey]: runs, betaSpeakingVersions: versions };
+          const snapshot = { ...settings, ...merged };
+          saveSettingsBackup(snapshot);
+          hydrateSettingsFromServer(getSetting(historyKey, null) ? merged : snapshot);
         }
         document.querySelector('#exam-user').textContent = user.username;
       } else {

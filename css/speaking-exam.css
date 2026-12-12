@@ -253,7 +253,7 @@ button:disabled { cursor: not-allowed; }
 .exam-listening-directions { margin: 0 !important; padding: 0 20px; font: 20px/24px "Times New Roman", SimSun, serif; color: #000; }
 .exam-listening-directions:not([hidden]) { margin-top: 10px !important; }
 .exam-listening-directions.exam-listening-review-tip { margin: 0 0 6px !important; text-align: center; font-size: 14px; font-family: "Microsoft YaHei", sans-serif; }
-.exam-recorded-questions { margin: clamp(30px, 15vh, 126px) 8.5% 0; font: 20px/1.67 "Times New Roman", SimSun, serif; }
+.exam-recorded-questions { margin: 100px 8% 0; font: 24px/40px "Times New Roman", SimSun, serif; }
 .exam-recorded-questions > strong { display: block; margin-bottom: 9px; }
 .exam-recorded-questions [data-oral-question] { display: flex; align-items: baseline; gap: .55em; }
 .exam-recorded-questions [data-oral-question][hidden] { display: none; }
@@ -359,9 +359,9 @@ button:disabled { cursor: not-allowed; }
 .exam-active-prompt { color: #286093; }
 .exam-story-frame {
   display: block;
-  width: min(100%, 700px);
-  max-height: min(69vh, 520px);
-  margin: clamp(8px, 4vh, 32px) auto 0;
+  width: min(100%, 720px);
+  height: auto;
+  margin: clamp(16px, calc((100dvh - 735px) * .6 + 16px), 81px) auto 0;
   object-fit: contain;
 }
 .exam-rest-image { display: block; width: 100%; height: 100%; object-fit: contain; margin: auto; }
@@ -415,7 +415,12 @@ button:disabled { cursor: not-allowed; }
   border: 1px solid #77aadd;
   background: repeating-linear-gradient(to right, transparent 0 7px, #78acdf 8px 9px);
 }
-.exam-level span { background: repeating-linear-gradient(to right,white 0 7px, #7fb6e7 8px 9px); }
+.exam-level span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: repeating-linear-gradient(to right,white 0 7px, #7fb6e7 8px 9px);
+}
 .exam-wave { grid-column: 2; grid-row: 1; width: min(100%, 482px); height: 50px; background: #091014; }
 .exam-wave-remaining {
   grid-column: 3;
@@ -430,8 +435,7 @@ button:disabled { cursor: not-allowed; }
 .exam-progress:has(.exam-wave:not([hidden])) .exam-trial-controls { display: none; }
 .exam-progress:has(.exam-wave:not([hidden])) .exam-indicators,
 body[data-exam-screen="loading"] .exam-indicators, body[data-exam-screen="ready"] .exam-indicators,
-body[data-exam-screen="review"] .exam-indicators,
-body[data-exam-screen="trial"] .exam-indicators { display: none; }
+body[data-exam-screen="review"] .exam-indicators { display: none; }
 
 .exam-review { padding: 12px 20px; }
 .exam-result {
@@ -484,10 +488,9 @@ dialog .exam-actions { justify-content: center; gap: clamp(10px, 10vw, 50px); mi
 dialog .exam-actions button { width: 120px; height: 37px; min-height: 0; padding: 0; border: 1px solid var(--trial-button-blue); font: 16px/35px "Microsoft YaHei", sans-serif; border-radius: 4px; }
 dialog .exam-actions .exam-secondary { border-color: #ccc; }
 #exam-exit-dialog .exam-actions { min-height: 93px; gap: 30px; }
-#exam-exit-dialog .exam-actions button { width: 102px; height: 36px; line-height: 34px; border-radius: 0; }
-#exam-exit-dialog .exam-danger { border-color: #eb4d68; background: #eb4d68; color: #fff; }
-#exam-exit-dialog .exam-danger:hover { background: #d83f59; }
-#exam-exit-dialog .exam-secondary:hover { background: #f5f5f5; }
+#exam-exit-dialog .exam-actions button { width: 100px; height: 40px; line-height: 38px; border-radius: 2px; }
+#exam-exit-dialog .exam-danger, #exam-exit-dialog .exam-danger:hover { border-color: #f76260; background: #f76260; color: #fff; }
+#exam-exit-dialog .exam-secondary:hover { background: #fff; }
 .exam-exit-close { position: absolute; top: 4px; right: 5px; }
 .exam-exit-close button { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: #333; font: 24px/1 Arial, sans-serif; }
 #exam-submit-dialog { text-align: center; padding-bottom: 35px; }
@@ -539,14 +542,10 @@ dialog .exam-actions .exam-secondary { border-color: #ccc; }
   .exam-clock progress { height: 13px; }
   .exam-indicators { padding-right: 6px; gap: 4px; }
   .exam-indicators svg { width: 19px; }
-  .exam-level { display: none !important; }
+  .exam-level { width: 48px; height: 18px; }
   .exam-wave { width: min(100%, 300px); height: 34px; }
   .exam-wave-remaining { min-width: 46px; font-size: 11px; }
   body[data-exam-screen="trial"] .exam-progress { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-  body[data-exam-screen="trial"] .exam-indicators { display: none; }
-  body[data-exam-screen="trial"] .exam-progress:has(.exam-wave:not([hidden])) { grid-template-columns: minmax(0, 1fr) 62px; gap: 6px; padding: 0 8px; }
-  body[data-exam-screen="trial"] .exam-wave { grid-column: 1; }
-  body[data-exam-screen="trial"] .exam-wave-remaining { grid-column: 2; }
 }
 
 #examination.page .panel.exam-layout {
@@ -581,14 +580,14 @@ dialog .exam-actions .exam-secondary { border-color: #ccc; }
 #examination.page #exam-progress.bottom { position: relative; flex-shrink: 0; }
 body.exam-running #examination.page #exam-phase { margin-left: 78px; }
 #exam-progress.bottom .exam-progress-right { flex: none; width: auto; padding: 0; margin-left: auto; align-items: flex-end; }
-#exam-progress.bottom .adjust { height: 35px; }
+#exam-progress.bottom .adjust { height: 32px; }
 /* Trial track colors from the adjustment screen, independent of the exam sidebar slider. */
-#exam-progress .exam-official-slider { --range-progress: 75%; position: relative; width: 165px; height: 19px; background: none; }
+#exam-progress .exam-official-slider { --range-progress: 75%; position: relative; width: 146px; height: 19px; background: none; }
 #exam-progress .exam-official-slider::before,
-#exam-progress .exam-official-slider > .exam-official-fill { position: absolute; top: 6px; left: 0; height: 7px; background: #8bb7e6; }
+#exam-progress .exam-official-slider > .exam-official-fill { position: absolute; top: 6px; left: 0; height: 6px; background: #85b1e4; }
 #exam-progress .exam-official-slider::before { content: ""; width: 100%; }
-#exam-progress .exam-official-slider > .exam-official-fill { width: var(--range-progress); background: #ffa428; }
-#exam-progress .exam-official-slider > .exam-official-thumb { left: var(--range-progress); top: 1px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transform: translateX(-50%); }
+#exam-progress .exam-official-slider > .exam-official-fill { width: var(--range-progress); background: #f79920; }
+#exam-progress .exam-official-slider > .exam-official-thumb { left: var(--range-progress); top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transform: translateX(-50%); }
 #examination .exam-official-slider:focus-within .exam-official-thumb {
   outline: 2px solid #fff;
   outline-offset: 2px;
@@ -607,7 +606,7 @@ body.exam-running #examination.page #exam-phase { margin-left: 78px; }
   body.exam-running #examination.page #exam-phase { margin-left: 0; }
   #exam-progress.bottom .exam-progress-right { min-width: 0; }
   #exam-progress.bottom .adjust { padding-left: 26px; height: 30px; background-size: 26px; }
-  #exam-progress .exam-official-slider { width: clamp(88px, 27vw, 165px); }
+  #exam-progress .exam-official-slider { width: clamp(88px, 27vw, 146px); }
 }
 
 @media (min-width: 661px) and (max-width: 1150px) {
@@ -628,6 +627,70 @@ body.exam-running #examination.page #exam-phase { margin-left: 78px; }
 #examination.page .exam-student-info {
   width: 100%;
   border-right: 0;
+}
+
+/* The trial in the recording uses a light-blue sample card with the player below both lines. */
+body[data-exam-screen="trial"] #exam-content > .container {
+  min-height: 100%;
+  padding-block: 10px;
+}
+body[data-exam-screen="trial"] #exam-content .container .flow { position: relative; }
+body[data-exam-screen="trial"] #exam-content .container .text2 { padding-inline: 12px 0; color: #507eaa; }
+body[data-exam-screen="trial"] #exam-content .container .content {
+  display: block;
+  padding: 13px 15px 23px 30px;
+  background: var(--trial-blue);
+}
+body[data-exam-screen="trial"] #exam-content .container .text3 { color: #245e91; line-height: 72px; }
+body[data-exam-screen="trial"] #exam-content .container .text3:first-child { border-bottom-color: #a8c5dc; }
+body[data-exam-screen="trial"] #exam-content .container .content .play-btn { margin: 0 15px 0 auto; }
+body[data-exam-screen="trial"] #exam-content .container .btns { margin-top: 11px; }
+body[data-exam-screen="trial"] #exam-content .container .btns .btn {
+  width: 120px;
+  height: 46px;
+  border-radius: 8px;
+  font-weight: 700;
+  line-height: 46px;
+}
+body[data-exam-screen="trial"] #exam-content .container .btns :is(#exam-start, #retry-test, #replay-test) { background: var(--trial-button-blue); }
+body[data-exam-screen="trial"] #exam-content .container .btns :is(#exam-start, #retry-test, #replay-test):not(:disabled):hover { background: #3679c4; }
+body[data-exam-screen="trial"] #exam-content .container .btns :is(#exam-start, #retry-test, #replay-test):disabled { background: #9ab3cb; }
+body[data-exam-screen="trial"] #exam-content .container .btns #input-test:not(:disabled):hover { background: #ed8d1a; }
+body[data-exam-screen="trial"] #exam-content .container .btns #input-test:disabled { background: #efd4b1; }
+body[data-exam-screen="trial"] #exam-status { margin-top: 5px; text-align: center; }
+
+/* Trial guidance uses its own footer states. Waveforms and adjustments share the same row. */
+body[data-exam-screen="trial"] #exam-progress.bottom #exam-phase { margin-left: 78px; width: 110px; }
+body[data-exam-screen="trial"] #exam-progress.bottom .exam-progress-right { margin-right: -22px; }
+body[data-exam-screen="trial"] .exam-indicators { padding-right: 22px; }
+body[data-exam-screen="trial"]:not(:is([data-trial-state="waiting"], [data-trial-state="guidance"], [data-trial-state="playing"])) .exam-indicators,
+body[data-exam-screen="trial"]:not(:is([data-trial-state="idle"], [data-trial-state="review"])) .exam-trial-controls { display: none; }
+#exam-trial-countdown {
+  position: absolute;
+  left: 45.5%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+body[data-exam-screen="trial"] .exam-wave { width: min(482px, 65%); height: 50px; min-width: 0; }
+body[data-exam-screen="trial"] .exam-wave-remaining { margin-left: 10px; }
+
+@media (min-width: 661px) and (max-height: 850px) {
+  body[data-exam-screen="trial"] #exam-content > .container { padding-block: 6px; }
+  body[data-exam-screen="trial"] #exam-content .container .exam-headset-guide { margin-block: 5px clamp(8px, calc((100dvh - 650px) * .16), 30px); }
+  body[data-exam-screen="trial"] #exam-content .container .text2 { line-height: clamp(26px, calc((100dvh - 620px) * .23), 40px); }
+  body[data-exam-screen="trial"] #exam-content .container .content { padding-block: 7px 14px; }
+  body[data-exam-screen="trial"] #exam-content .container .text3 { line-height: clamp(42px, calc((100dvh - 550px) * .28), 72px); }
+  body[data-exam-screen="trial"] #exam-content .container .content .play-btn { width: 42px; height: 42px; background-size: contain; }
+}
+
+@media (max-width: 1150px) {
+  body[data-exam-screen="trial"] #exam-progress.bottom #exam-phase { margin-left: clamp(0px, calc((100vw - 420px) * .11), 78px); width: clamp(60px, 12vw, 110px); }
+  body[data-exam-screen="trial"] #exam-progress.bottom .exam-progress-right { margin-right: 8px; }
+  body[data-exam-screen="trial"] .exam-indicators { padding-right: 0; }
 }
 
 @media (max-width: 660px) {
@@ -686,9 +749,28 @@ body.exam-running #examination.page #exam-phase { margin-left: 78px; }
   #exam-content .container .text3 { padding: 5px 0; font-size: clamp(14px, 4vw, 17px); line-height: 1.65; }
   #exam-content .container .btns { flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   #exam-content .container .btns button { margin: 0; }
+  #exam-trial-countdown { font-size: 22px; }
+  .exam-story-frame { margin-top: clamp(16px, 6vw, 35px); }
+  .exam-recorded-questions { margin: clamp(24px, 9vw, 70px) 5% 0; font-size: clamp(16px, 4.4vw, 24px); line-height: 1.65; }
   .exam-list-recorded { font-size: 16px; line-height: 21px; }
   .exam-list-recorded .exam-question { padding-left: 38px; }
   .exam-list-recorded .exam-question.is-current { background-size: 16px auto; }
   .exam-list-recorded .exam-option { line-height: 21px; }
   .exam-listening-directions { padding-inline: 6px; font-size: 16px; line-height: 20px; }
+  body[data-exam-screen="trial"] #exam-content > .container { padding-block: 6px; }
+  body[data-exam-screen="trial"] #exam-content .container .exam-headset-guide { margin-block: 6px 18px; }
+  body[data-exam-screen="trial"] #exam-content .container .text2 { padding-inline: 0; }
+  body[data-exam-screen="trial"] #exam-content .container .content { padding: 8px 10px 10px; }
+  body[data-exam-screen="trial"] #exam-content .container .text3 { line-height: 1.65; }
+  body[data-exam-screen="trial"] #exam-content .container .content .play-btn { width: 38px; height: 38px; margin-right: 0; background-size: contain; }
+  body[data-exam-screen="trial"] #exam-content .container .btns .btn {
+    width: auto;
+    height: 36px;
+    padding: 0 7px;
+    font-size: 14px;
+    line-height: 36px;
+    white-space: nowrap;
+  }
+  body[data-exam-screen="trial"] .exam-wave { flex: 1 1 0; height: 36px; }
+  body[data-exam-screen="trial"] .exam-wave-remaining { margin-left: 6px; }
 }

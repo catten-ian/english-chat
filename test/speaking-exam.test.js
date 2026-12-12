@@ -231,7 +231,7 @@ test('2027 recorded listening allows early choices and uses the sidebar to revie
   assert.match(full, /live\.listeningPages\.findIndex\(entry => index >= entry\.from && index < entry\.to\)/);
   assert.match(full, /setPageTurning\(view, false\)/);
   assert.match(full, /pageCount > 1 && view.listeningMode !== 'review'/);
-  assert.match(full, /view.listeningMode = 'mark';\s*updateListeningNavigation\(view\);\s*await playRecordedAudio\(view, \[latest.cue\('du'\)\]/);
+  assert.match(full, /view.listeningMode = 'mark';\s*if \(previewBlock\) \{[^}]*await playRecordedAudio\(view, \[latest.cue\('du'\)\]/);
   const css = readFileSync(path.join(root, 'css/speaking-exam.css'), 'utf8');
   assert.match(css, /\.exam-flagged::before \{ background-color: #fab32a; \}/);
   assert.match(full, /data-oral-question/);
@@ -259,4 +259,65 @@ test('2027 recorded listening allows early choices and uses the sidebar to revie
   assert.equal(context.recordedListeningNavigationDisabled('preview', 9, { from: 0, to: 10 }), true);
   assert.equal(context.recordedListeningNavigationDisabled('mark', 19, { from: 10, to: 13 }), false);
   assert.equal(context.recordedListeningNavigationDisabled('review', 0, { from: 16, to: 20 }), false);
+});
+
+test('exam checkpoints keep finished listening choices and bind the next oral task to the paper', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(readFileSync(path.join(root, 'js/speaking-exam-support.js'), 'utf8'), ctx);
+  const paper = [{ id: 'A:1' }, { id: 'A:2' }];
+  const checkpoint = { version: 1, nextListening: 2, nextOral: 1, nextOralTaskId: 'A:2' };
+  assert.equal(ctx.fullExamCheckpoint({ checkpoint }, paper, 20), checkpoint);
+  assert.equal(ctx.fullExamCheckpoint({ checkpoint, complete: true }, paper, 20), null);
+  assert.equal(ctx.fullExamCheckpoint({ checkpoint }, paper.toReversed(), 20), null);
+  const view = { choices: [0, 1, 2, 3], nextListening: 2 };
+  assert.deepEqual(ctx.fullExamSavedChoices(view), [0, 1, null, null]);
+  assert.deepEqual(ctx.fullExamSavedChoices({ ...view, listeningComplete: true }), view.choices);
+  const stale = { id: 'run', timestamp: 1, updatedAt: 4, checkpoint };
+  const restarted = { ...stale, updatedAt: 5, checkpoint: null };
+  assert.equal(ctx.mergeFullExamRuns([stale], [restarted])[0], restarted);
+});
+
+test('Baoshan full listening plays all 20 questions and resumes at the next unfinished question', async () => {
+  const trace = [];
+  const audioFile = 'img/listening/exams/4be7cadb24e36781.mp3';
+  const context = vm.createContext({
+    trace,
+    latest: { paperId: '2027', cue: name => name },
+    listening: { audioFile },
+    content: { querySelector: () => null },
+    setScreen() {},
+    setPhase(label) { trace.push(['phase', label]); },
+    renderListening() {},
+    setPageTurning() {},
+    updateListeningNavigation() {},
+    showRecordedListeningPage(view, index) { trace.push(['review', view.listeningPages.length, index]); },
+    async playSpeakingClips(view, [clip]) { trace.push(['clip', clip.file, clip.start, clip.end]); },
+    async countdown(view, label, seconds) { trace.push(['timer', label, seconds, view.activeListeningQuestion]); },
+    saveRun(view) { trace.push(['save', view.nextListening, view.listeningStage, Boolean(view.listeningComplete)]); }
+  });
+  vm.runInContext(readFileSync(path.join(root, 'js/speaking-exam-support.js'), 'utf8'), context);
+  const source = readFileSync(path.join(root, 'js/speaking-full-exam.js'), 'utf8');
+  const blocks = source.slice(source.indexOf('const legacyListeningOpeningEnd'), source.indexOf('const trialSeconds'));
+  const runtime = source.slice(source.indexOf('async function runListening('), source.indexOf('async function runRecordedListening('));
+  vm.runInContext(blocks + runtime, context);
+
+  await context.runListening({ paperId: 'legacy', nextListening: 0, listeningStage: 'preview' });
+  assert.deepEqual(trace.filter(([type, label]) => type === 'timer' && label === '请选择'),
+    Array.from({ length: 20 }, (_, index) => ['timer', '请选择', 7, index]));
+  assert.deepEqual(trace.filter(([type, label]) => type === 'timer' && label === '答题准备').map(event => event[2]),
+    [100, 30, 30, 40]);
+  assert.equal(trace.filter(([type, file]) => type === 'clip' && file === audioFile).length, 27);
+  assert.ok(trace.some(event => event[0] === 'clip' && event[2] === 935.15 && event[3] === undefined),
+    'the last question plays through the end of the original audio');
+  assert.deepEqual(trace.slice(-5), [
+    ['review', 5, 0], ['phase', '听指令'], ['clip', 'tlksjs', undefined, undefined],
+    ['timer', '请确认作答', 80, null], ['save', 20, 'preview', true]
+  ]);
+
+  trace.length = 0;
+  await context.runListening({ paperId: 'legacy', nextListening: 17, listeningStage: 'question' });
+  assert.deepEqual(trace.filter(event => event[0] === 'clip').slice(0, 2),
+    [['clip', audioFile, 752.6, 900.6], ['clip', audioFile, 913.2, 918.35]]);
+  assert.deepEqual(trace.filter(([type, label]) => type === 'timer' && label === '请选择').map(event => event[3]), [17, 18, 19]);
+  assert.ok(!trace.some(([type, label]) => type === 'timer' && label === '答题准备'));
 });
