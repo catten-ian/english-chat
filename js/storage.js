@@ -436,7 +436,7 @@ const SYNCED_SETTING_KEYS = [
   'questionGameFocused:cloze', 'questionGameElevenTenSelection', 'questionGameListeningSelection',
   'questionGameSixFour', 'questionGameSpeakingSelection',
   'questionGameSpeakingTask', 'speakingPracticeMode', 'speakingScorer', 'speakingExamRuns',
-  'fullSpeakingExamRuns', 'speakingSyncRecordings',
+  'fullSpeakingExamRuns', 'speakingCombinedSession', 'speakingSyncRecordings',
   'listeningVolumePercent',
   'betaPracticeDrafts', 'betaWritingVersions', 'betaSpeakingVersions', 'betaPaperSession',
   'readingPracticeSource', 'readingPracticeTypes', 'readingPracticeCount', 'readingPracticePreparedArticle'

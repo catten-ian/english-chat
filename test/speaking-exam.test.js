@@ -48,7 +48,7 @@ test('Baoshan simulation checks trial, records every timed task and saves each a
     speakingClock = async (view, label, seconds) => { trace.push([label, seconds]); };
     speakingCapture = (stream, signal, ms) => { trace.push(['record', ms]); return { result: Promise.resolve(recording) }; };
     storeSpeakingAnswer = async (view, task, blob) => ({ task, blob, row: { audio: true, id: task.id } });
-    saveSpeakingExamRun = view => { trace.push(['saved', view.answers.length]); };
+    saveSpeakingExamRun = view => { trace.push(['saved', view.answers.length, view.run.complete === true]); };
     renderSpeakingExamReview = (view, failure) => { trace.push(['review', failure, view.answers.length]); };
     speakingView = { root: examRoot, paper: speakingPaperTasks(window.SHANGHAI_PRACTICE_BANK.speaking),
       owner: 'test', controller: new AbortController(), answers: [], scorer: 'dual' };
@@ -65,8 +65,8 @@ test('Baoshan simulation checks trial, records every timed task and saves each a
   assert.deepEqual(trace.slice(0, 2), ['unlock', 'mic']);
   assert.deepEqual(trace.filter(event => event[0] === 'record').map(event => event[1]),
     [15000, 15000, 30000, 20000, 20000, 60000, 5000, 5000, 5000, 5000, 30000, 60000]);
-  assert.deepEqual(trace.filter(event => event[0] === 'saved').map(event => event[1]),
-    Array.from({ length: 12 }, (_, index) => index + 1));
+  assert.deepEqual(trace.filter(event => event[0] === 'saved').map(([, count, complete]) => [count, complete]),
+    [...Array.from({ length: 12 }, (_, index) => [index + 1, false]), [12, true]]);
   assert.deepEqual(structuredClone(trace.slice(-3)), ['mic stop', 'close', ['review', '', 12]]);
 });
 
@@ -132,7 +132,34 @@ test('full-exam trial waveform accumulates from left to right', () => {
   assert.doesNotMatch(source, /history\.splice\(/);
 });
 
-test('failed dual-provider assessments persist both provider errors on the linked answer row', async () => {
+test('full-exam sidebar keeps its official inner frame on narrow screens', () => {
+  const css = readFileSync(path.join(root, 'css/speaking-exam.css'), 'utf8');
+  const mobile = css.slice(css.lastIndexOf('@media (max-width: 660px)'));
+  assert.match(css, /#examination\.page \.exam-controls\.right\s*\{[^}]*align-items:\s*stretch;[^}]*width:\s*202px;[^}]*flex:\s*0 0 202px/s);
+  assert.match(css, /#examination\.page \.exam-screen\s*\{[^}]*flex:\s*0 0 auto;[^}]*margin:\s*0/s);
+  assert.match(css, /#examination\.page \.exam-student-info\s*\{[^}]*width:\s*100%;[^}]*border-right:\s*0/s);
+  assert.match(mobile, /#examination\.page \.panel \.top \{[^}]*flex-direction:\s*row/s);
+  assert.match(mobile, /#examination\.page \.panel \.top \.left\.exam-paper \{[^}]*flex:\s*1 1 0/s);
+  assert.match(mobile, /#examination\.page \.panel \.top \.right\.exam-controls\s*\{[^}]*width:\s*clamp\(104px, 31vw, 152px\)/s);
+  assert.match(mobile, /#examination\.page \.exam-student-info\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*border-right:\s*0/s);
+  assert.match(mobile, /#examination\.page \.exam-listening #exam-navigation \{\s*display:\s*block;/);
+  assert.match(mobile, /#examination\.page \.exam-listening \.exam-candidate\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*56px minmax\(0, 1fr\)/s);
+  assert.doesNotMatch(mobile, /#examination\.page \.exam-student-info\s*\{[^}]*display:\s*none/s);
+});
+
+test('recorded listening switches to the compact question sidebar after the opening cue', () => {
+  const source = readFileSync(path.join(root, 'js/speaking-full-exam.js'), 'utf8');
+  assert.match(source, /volumeLabel\.hidden = !\['opening', 'listening', 'listen-intro', 'oral', 'break', 'result'\]\.includes\(stage\)/);
+  const start = source.indexOf('async function runRecordedListening(view)');
+  const end = source.indexOf('\n  async function recordedRest', start);
+  const flow = source.slice(start, end);
+  const fullSidebar = flow.indexOf("setScreen('listen-intro', '')");
+  const openingCue = flow.indexOf("await playRecordedAudio(view, [latest.cue('beikong/LC_begin')], '')");
+  const compactSidebar = flow.indexOf("setScreen('listening', '听力')", openingCue);
+  assert.ok(fullSidebar >= 0 && openingCue > fullSidebar && compactSidebar > openingCue);
+});
+
+test('dual-provider failures retain saved scores and persist the latest engine errors', async () => {
   const saved = [];
   const view = {
     root: { isConnected: true, querySelector() { return null; } }, owner: 'test', scorer: 'dual',
@@ -167,9 +194,34 @@ test('failed dual-provider assessments persist both provider errors on the linke
   assert.match(saved[0].gradeError, /讯飞评测尚未配置/);
   assert.match(saved[0].gradeError, /驰声评测尚未配置/);
   assert.equal(saved[0].transcript, 'Saved transcript');
+
+  context.persistSpeakingGrade(view.answer, 'dual', {
+    overall: 8, scores: { xfyun: { overall: 7.5 }, chivox: { overall: 8.5 } }, errors: {}
+  }, 'done', '');
+  context.apiFetch = async () => ({ ok: true, async json() { return { grade: {
+    mode: 'dual', overall: null, scores: { chivox: { overall: 9.5 } }, errors: { xfyun: '讯飞评测超时' }
+  } }; } });
+  await vm.runInContext('gradeSpeakingAnswer(speakingView, speakingView.answer)', context);
+  const grade = saved[0].grades.dual;
+  assert.equal(saved[0].gradeStatus, 'error');
+  assert.equal(grade.retained, true);
+  assert.equal(grade.overall, 8);
+  assert.equal(grade.scores.xfyun.overall, 7.5);
+  assert.equal(grade.scores.chivox.overall, 8.5);
+  assert.equal(grade.lastAttemptScores.chivox.overall, 9.5);
+  assert.equal(grade.errors.xfyun, '讯飞评测超时');
+  assert.match(context.renderSpeakingGrade(grade), /保留上一次得分/);
+  assert.match(context.renderSpeakingGrade(grade), /讯飞评测超时/);
+
+  const recovered = context.persistSpeakingGrade(view.answer, 'dual', {
+    overall: 9, scores: { xfyun: { overall: 8.5 }, chivox: { overall: 9.5 } }, errors: {}
+  }, 'done', '');
+  assert.equal(recovered.overall, 9);
+  assert.equal(recovered.retained, undefined);
+  assert.equal(recovered.lastAttemptScores, undefined);
 });
 
-test('2027 recorded listening follows official composite preview, answer lock, marking and review pages', () => {
+test('2027 recorded listening allows early choices and uses the sidebar to review answers', () => {
   const full = readFileSync(path.join(root, 'js/speaking-full-exam.js'), 'utf8');
   const bank = readFileSync(path.join(root, 'js/shanghai-2027-exam.js'), 'utf8');
   assert.match(full, /view\.listeningPages = isA \? pagesA : pagesB/);
@@ -178,9 +230,9 @@ test('2027 recorded listening follows official composite preview, answer lock, m
   assert.match(full, /view\.listeningMode = 'review'/);
   assert.match(full, /live\.listeningPages\.findIndex\(entry => index >= entry\.from && index < entry\.to\)/);
   assert.match(full, /setPageTurning\(view, false\)/);
-  assert.match(full, /setPageTurning\(view, true\)/);
+  assert.match(full, /pageCount > 1 && \(!recorded \|\| view.listeningMode === 'preview'\)/);
   assert.match(full, /data-oral-question/);
-  assert.match(full, /recordedListeningQuestionLocked\(view\.listeningMode, index, view\.activeListeningQuestion\)/);
+  assert.doesNotMatch(full, /recordedListeningQuestionLocked/);
   assert.match(bank, /listeningDirectionsA:/);
   assert.match(bank, /listeningDirectionsB:/);
   assert.match(bank, /Now you have 40 seconds to read all the choices on the screen\./);
@@ -189,7 +241,7 @@ test('2027 recorded listening follows official composite preview, answer lock, m
   const review = readFileSync(path.join(root, 'js/speaking-review.js'), 'utf8');
   assert.match(scoring, /persistSpeakingGrade\(answer, scorer, failedGrade, 'error', job\.error\)/);
   assert.match(scoring, /gradeStatus: status/);
-  assert.match(review, /ai_en_setting_betaSpeakingVersions/);
+  assert.match(review, /SPEAKING_REPORT_HISTORY_KEYS/);
   assert.match(review, /grade\.status === 'error'/);
   const context = vm.createContext({ window: {} });
   vm.runInContext(readFileSync(path.join(root, 'js/speaking-exam-support.js'), 'utf8'), context);
@@ -200,10 +252,8 @@ test('2027 recorded listening follows official composite preview, answer lock, m
     { from: 16, to: 20, title: 'I-Section B' }
   ]);
   assert.deepEqual(pages.map(page => [page.from, page.to]), [[0, 5], [5, 10], [10, 13], [13, 16], [16, 20]]);
-  assert.equal(context.recordedListeningQuestionLocked('preview', 0, 0), true);
-  assert.equal(context.recordedListeningQuestionLocked('mark', 7, 6), true);
-  assert.equal(context.recordedListeningQuestionLocked('mark', 5, 6), false);
-  assert.equal(context.recordedListeningNavigationDisabled('mark', 9, { from: 10, to: 13 }), true);
+  assert.equal(context.recordedListeningNavigationDisabled('mark', 9, { from: 10, to: 13 }), false);
+  assert.equal(context.recordedListeningNavigationDisabled('preview', 9, { from: 0, to: 10 }), true);
   assert.equal(context.recordedListeningNavigationDisabled('mark', 19, { from: 10, to: 13 }), false);
   assert.equal(context.recordedListeningNavigationDisabled('review', 0, { from: 16, to: 20 }), false);
 });

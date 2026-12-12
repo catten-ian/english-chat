@@ -27,7 +27,9 @@ function speakingInterruptionSummary(view) {
 }
 
 function speakingCombinedRows(view) {
-  return (view?.answers || []).map(answer => answer.row?.id).filter(Boolean);
+  const saved = view.combined.recordings || [];
+  const current = (view.answers || []).map(answer => answer.row?.id).filter(Boolean);
+  return [...new Set([...saved, ...current])];
 }
 
 function saveSpeakingCombinedSession(view, exit = false) {
@@ -50,22 +52,29 @@ function saveSpeakingCombinedSession(view, exit = false) {
   };
   session.id = record.id;
   session.listeningChoices = selected;
+  session.recordings = record.recordings;
   session.interruptions = record.interruptions;
   setSetting(SPEAKING_COMBINED_KEY, record);
 }
 
 function loadSpeakingCombinedSession() {
   const row = getSetting(SPEAKING_COMBINED_KEY, null);
-  return row && typeof row === 'object' ? row : null;
+  return row?.owner === currentUser() ? row : null;
+}
+
+function speakingReportLink(id, label = '查看答题报告') {
+  if (!id) return '';
+  return '<a class="dict-btn" href="#speaking-report/' + encodeURIComponent(id) + '">' + esc(label) + '</a>';
 }
 
 function speakingExamHistoryMarkup() {
   const runs = betaRevisionRows('speakingExamRuns');
   if (!runs.length) return '';
   return '<details class="beta-revision-list"><summary>整套模拟记录 · ' + runs.length + '</summary>' +
-    runs.map(run => '<button type="button" class="dict-btn" data-action="speaking-exam-history" data-arg1="' + esc(run.id) + '">' +
-      esc(new Date(run.timestamp).toLocaleString()) + ' · ' + esc((run.recordings || []).length) + '/12 题' +
-      (run.interruptionCount ? ' · 中断 ' + esc(run.interruptionCount) + ' 次' : '') + '</button>').join('') + '</details>';
+    runs.map(run => '<div class="qg-record-row"><span>' + esc(new Date(run.timestamp).toLocaleString()) +
+      ' · 已录音 ' + (run.recordings || []).length + ' 题</span>' + speakingReportLink(run.id) +
+      '<button type="button" class="dict-btn" data-action="speaking-exam-history" data-arg1="' + esc(run.id) +
+      '">回听与评分</button></div>').join('') + '</details>';
 }
 
 function speakingFullExamHistoryMarkup() {
@@ -189,16 +198,29 @@ async function restoreSpeakingExamRun(view, id) {
   const run = betaRevisionRows('speakingExamRuns').find(item => item.id === id);
   if (!run) return;
   const saved = new Map(betaSpeakingRows().map(row => [row.id, row]));
+  const recordingIds = run.recordings || [];
+  const taskIds = new Set(recordingIds.map(recordId => saved.get(recordId)?.exerciseId).filter(Boolean));
+  const groups = questionBankEntries('speaking');
+  const papers = speakingPaperGroups(groups);
+  const matchingPaper = papers.find(paper => paper.id === run.paperId) ||
+    papers.find(paper => paper.groups.some(group => speakingTasks(group).some(task => taskIds.has(task.id))));
+  const tasks = matchingPaper ? speakingPaperTasks(groups, matchingPaper.id) : view.paper;
   view.busy = true;
   try {
-    const answers = await Promise.all(run.recordings.map(async recordId => {
+    const answers = await Promise.all(recordingIds.map(async recordId => {
       const row = saved.get(recordId);
-      const task = view.paper.find(item => item.id === row?.exerciseId);
+      const task = tasks.find(item => item.id === row?.exerciseId);
       if (!task) return null;
-      const blob = await betaRevisionBlob('readonly', speakingRecordingKey(view, recordId)).catch(() => null);
+      const blob = await loadSpeakingRecording(view, row);
       return { task, row, blob };
     }));
     if (!speakingViewActive(view)) return;
+    view.run = run;
+    view.paper = tasks;
+    view.paperId = matchingPaper?.id || run.paperId || view.paperId;
+    view.interruptions = run.interruptions || [];
+    view.lastExitAt = run.lastExitAt || null;
+    view.answer = null;
     view.answers = answers.filter(Boolean);
     view.scorer = Object.hasOwn(SPEAKING_SCORERS, run.scorer) ? run.scorer : view.scorer;
     renderSpeakingExamReview(view);
@@ -225,7 +247,7 @@ function renderCombinedSpeakingSetup(view, panel, saved) {
       '阶段 · 已录音 ' + (saved.recordings?.length || 0) + ' 题' + (saved.lastExitAt ? ' · ' + esc(new Date(saved.lastExitAt).toLocaleString()) + ' 退出' : '') + '</p>' : '';
   panel.innerHTML = '<article class="qg-speaking-combined-card"><h3>听力＋口语整套练习</h3>' +
     '<p>先完成听力，再按题序完成口语。不限时模式会保存每一步，随时退出后可继续。</p>' +
-    speakingCombinedPicker(view, listeningEntries, speakingEntries) + savedLabel +
+    speakingCombinedPicker(view, listeningEntries, speakingEntries) + savedLabel + (saved?.stage === 'review' ? speakingReportLink(saved.id) : '') +
     '<div class="qg-record-row qg-combined-options"><label><input type="checkbox" data-action="speaking-combined-unlimited" data-speaking-unlimited' +
     (view.combined.unlimited ? ' checked' : '') + '> 不限时（可暂停、退出后继续）</label>' +
     '<button type="button" class="send-btn" data-action="speaking-combined-start"' + (view.tasks.length ? '' : ' disabled') + '>' + (saved?.stage && saved.stage !== 'setup' ? '继续上次练习' : '开始整套练习') + '</button>' +
@@ -272,8 +294,11 @@ function renderCombinedSpeaking(view) {
   view.task = task;
   view.onAnswerStored = answer => {
     const existing = view.answers.findIndex(item => item.task.id === answer.task.id);
-    if (existing >= 0) view.answers.splice(existing, 1, answer);
-    else view.answers.push(answer);
+    if (existing >= 0) {
+      const previousId = view.answers[existing].row.id;
+      view.combined.recordings = (view.combined.recordings || []).filter(id => id !== previousId);
+      view.answers.splice(existing, 1, answer);
+    } else view.answers.push(answer);
     saveSpeakingCombinedSession(view);
   };
   panel.innerHTML = '<div class="qg-combined-stage-head"><div><h3>第二部分 · 口语</h3><p>第 ' + (view.index + 1) + ' / ' + view.tasks.length + ' 题</p></div><button type="button" class="dict-btn" data-action="speaking-combined-exit">退出并保存</button></div>' +
@@ -300,12 +325,12 @@ function finishCombinedPractice(view) {
   saveSpeakingCombinedSession(view, true);
   const panel = view.root.querySelector('[data-speaking-panel]');
   panel.innerHTML = '<article class="qg-speaking-combined-card"><h3>整套练习完成</h3><p>听力已提交，口语已保存 ' + view.answers.length + '/' + view.tasks.length + ' 题。</p>' +
-    '<p class="qg-combined-meta">中断 ' + speakingInterruptionSummary(view) + '</p><button type="button" class="send-btn" data-action="speaking-mode" data-arg1="combined">返回整套练习</button></article>';
+    '<p class="qg-combined-meta">中断 ' + speakingInterruptionSummary(view) + '</p>' + speakingReportLink(view.combined.id) +
+    '<button type="button" class="send-btn" data-action="speaking-mode" data-arg1="combined">返回整套练习</button></article>';
 }
 
 async function restoreCombinedAnswers(view) {
-  const saved = loadSpeakingCombinedSession();
-  const ids = saved?.recordings || [];
+  const ids = view.combined.recordings || [];
   if (!ids.length) return;
   const rows = new Map(betaSpeakingRows().map(row => [row.id, row]));
   const restored = await Promise.all(ids.map(async id => {
@@ -323,10 +348,15 @@ async function startCombinedPractice(view, fresh = false) {
   if (!view?.combined || view.busy || !view.tasks.length) return;
   if (fresh) {
     view.answers = [];
+    view.index = 0;
+    view.combined.id = betaRevisionId();
+    view.combined.timestamp = Date.now();
     view.combined.stage = 'setup';
     view.combined.listeningChoices = [];
     view.combined.listeningReview = null;
-    view.combined.interruptions = [];
+    view.combined.recordings = [];
+    view.combined.interruptions = view.interruptions = [];
+    view.interruptionStartedAt = null;
     view.combined.lastExitAt = null;
     setSetting(SPEAKING_COMBINED_KEY, null);
   }
@@ -335,6 +365,7 @@ async function startCombinedPractice(view, fresh = false) {
   view.controller = new AbortController();
   try {
     if (view.combined.stage === 'speaking' || view.combined.stage === 'review') await restoreCombinedAnswers(view);
+    if (!speakingViewActive(view)) return;
     if (view.combined.stage === 'speaking') renderCombinedSpeaking(view);
     else if (view.combined.stage === 'review') finishCombinedPractice(view);
     else renderCombinedListening(view);

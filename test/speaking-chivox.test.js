@@ -2,6 +2,9 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { readFileSync } = require('node:fs');
+const { runInNewContext } = require('node:vm');
 const { normalizeChivox, normalizeIse, combineSpeaking, iseText } = require('../server/services/speaking-assessment');
 
 test('Chivox returns normalized reading scores from the nested REST result', () => {
@@ -31,6 +34,34 @@ test('Chivox silence, unrelated speech and incomplete frames are ungraded', () =
   assert.equal(normalizeChivox({ eof: true, result: { overall: 0, info: { tipId: 10010 } } }), null);
   assert.equal(normalizeChivox({ eof: false, result: { overall: 80 } }), null);
   assert.equal(normalizeChivox({ eof: true, result: { overall: 0 } }).overall, 0);
+});
+
+test('Chivox evaluation preserves completion flags in the service response', async () => {
+  const module = { exports: {} };
+  const fakeChildProcess = { spawn() {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdin = new EventEmitter();
+    child.stdin.end = () => queueMicrotask(() => {
+      child.stdout.emit('data', Buffer.from('mp3'));
+      child.emit('close', 0);
+    });
+    return child;
+  } };
+  let payload;
+  const source = readFileSync(require.resolve('../server/services/speaking-assessment'), 'utf8');
+  runInNewContext(source, {
+    module, Buffer, AbortSignal,
+    require: name => name === 'node:child_process' ? fakeChildProcess : require(name),
+    fetch: async () => ({ ok: true, json: async () => payload })
+  });
+  const evaluate = () => module.exports.evaluateChivox(Buffer.alloc(640), { kind: 'sentence', references: ['Read aloud.'] }, 'test');
+  payload = { eof: false, result: { overall: 80 } };
+  await assert.rejects(evaluate, /未返回有效成绩/);
+  payload = { eof: true, result: { eof: false, overall: 80 } };
+  await assert.rejects(evaluate, /未返回有效成绩/);
+  payload = { eof: true, result: { overall: 80 } };
+  assert.equal((await evaluate()).overall, 8);
 });
 
 test('ISE open questions exclude image markers and rejected recordings stay ungraded', () => {

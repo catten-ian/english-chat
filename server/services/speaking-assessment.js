@@ -25,9 +25,10 @@ function normalizeChivox(payload) {
   const result = payload?.result ?? payload;
   const dimensions = result?.details?.multi_dim;
   const isTrue = flag => [true, 1, '1', 'true'].includes(flag);
-  if ([false, 0, '0', 'false'].includes(payload?.eof) ||
+  const isFalse = flag => [false, 0, '0', 'false'].includes(flag);
+  if (isFalse(payload?.eof) || isFalse(result?.eof) ||
       [result?.isRejected, result?.noSpeech, result?.no_speech].some(isTrue) ||
-      [false, 0, '0', 'false'].includes(result?.valid) || [10000, 10010].includes(Number(result?.info?.tipId)) ||
+      isFalse(result?.valid) || [10000, 10010].includes(Number(result?.info?.tipId)) ||
       /no (?:valid )?(?:speech|voice)|silent|静音|无有效语音|build network failed|not related english|exception call/i
         .test(JSON.stringify(result?.details?.tips ?? ''))) return null;
   const overall = scaledScore(result?.overall, 100);
@@ -221,7 +222,7 @@ async function evaluateChivox(pcm, task, key) {
     }
     throw speakingError('驰声评测暂未完成' + (code ? '（' + code + '）' : ''));
   }
-  const grade = normalizeChivox(payload?.result);
+  const grade = normalizeChivox(payload);
   if (!grade) throw speakingError('驰声未返回有效成绩，请试听录音后重试');
   return grade;
 }

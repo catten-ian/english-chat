@@ -74,11 +74,12 @@
 
   const sections = [
     ['A', 'Read aloud the following two sentences.', '1727146903497881', [
-      { kind: 'sentence', prepare: 30, duration: 15, scenario: 'Consumer psychology can be used to stimulate greater sustainable behavior from customers ↓.' },
-      { kind: 'sentence', prepare: 30, duration: 15, scenario: 'When kids are anxious, they prefer predictable results, familiar situations and repeating patterns, and they don’t like uncertainty and change ↓.' }
+      { kind: 'sentence', prepare: 30, duration: 15, scenario: 'Consumer psychology can be used to stimulate greater sustainable behavior from customers.' },
+      { kind: 'sentence', prepare: 30, duration: 15, scenario: 'When kids are anxious, they prefer predictable results, familiar situations and repeating patterns, and they don’t like uncertainty and change.' }
     ]],
     ['B', 'Read aloud the following passage.', '1726716295726578', [
-      { kind: 'paragraph', prepare: 60, duration: 30, scenario: 'These years have seen China’s craze for “paying for knowledge”, an emerging economy enjoying its rising popularity. The content of its products ranges from economics, psychology, and finance, to workplace skills and using emojis in daily communication. And the products could take various forms, such as online paid Q&A, live streaming, and courses. But how long will the booming economy last? On the one hand, unlike e-books, whose prices are usually low, most of the courses charge customers much more. On the other hand, like almost every other country, China sees many pirated copies of its online paid courses. It will take a long time to deal with this problem.' }
+      // Keep the paper’s wording, including “These years has seen”.
+      { kind: 'paragraph', prepare: 60, duration: 30, scenario: 'These years has seen China’s craze "paying for knowledge", an emerging economy, enjoying its popularity. The content of its products ranges from economics, psychology, and finance to skills of talking, body-building, and baby-caring. The extent is so comprehensive that everything one possibly thinks of is probably on platforms online right at this moment. Compared with traditional models, online business has lowered the barriers to entry. Anyone having passed the identity check upon online platforms can apply to be an online teacher. Anyone with an online account can pay for "knowledge products" he or she wants at an affordable price.' }
     ]],
     ['C', 'In each situation, ask two questions.', '1726717399277631', [
       { kind: 'scenario', duration: 20, scenario: 'Your teacher Mr. Feng is planning to visit your home next week. You ask him about his plan.', promptHeading: 'Questions 1~2:',
@@ -114,7 +115,7 @@
       ...meta, id: groupId, title: sectionTitle, speakingPart: 'II', speakingSection: section,
       detail: tasks.length + ' 道口语题', prompt: directions + '\n\n' + tasks.map(task => task.scenario).join('\n\n'),
       timedTasks: tasks.map((task, index) => ({
-        prepare: 0, audio: [], references: [task.scenario.replace(/\s+[↓↑](?=[.?!]|$)/g, '')], ...task,
+        prepare: 0, audio: [], references: [task.scenario], ...task,
         id: tasks.length === 1 ? groupId : groupId + ':' + (index + 1), groupId, directions, section,
         introVideo: index === 0 ? media(video, 'mp4') : null,
         source: title, title: sectionTitle + ' · 第 ' + (index + 1) + ' 题', label: '第 ' + (index + 1) + ' 小题'

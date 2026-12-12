@@ -4,38 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <base href="./">
-  <title>听说模拟答题报告 · AI 英语教练</title>
+  <title>听说答题报告 · AI 英语教练</title>
   <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=20260829a">
-  <link rel="stylesheet" href="css/speaking-review.css?v=2027-report-3">
-  <script defer src="js/storage.js?v=chat-voice"></script>
+  <link rel="stylesheet" href="css/reference-report/self.css?v=20261212-source">
+  <link rel="stylesheet" href="css/speaking-review.css?v=2027-report-4">
+  <script defer src="js/storage.js?v=2027-report-4"></script>
   <script defer src="js/shanghai-practice-bank.js?v=20261211-speaking-pdf"></script>
-  <script defer src="js/shanghai-2027-exam.js?v=1"></script>
+  <script defer src="js/shanghai-2027-exam.js?v=2"></script>
   <script defer src="js/speaking-exam-support.js?v=4d13a3fe00517d2b"></script>
   <script defer src="js/speaking-paper-bank.js?v=1"></script>
-  <script defer src="js/speaking-review.js?v=2027-report-3"></script>
+  <script defer src="js/speaking-review.js?v=2027-report-4"></script>
 </head>
 <body class="speaking-review-page">
-  <header class="report-top">
-    <div class="report-top-inner">
-      <a class="report-brand" href="/english/?version=beta#speaking">AI 英语教练 · 高考口语全真模拟</a>
-      <a id="report-return" href="/english/?version=beta#speaking">返回主应用</a>
-    </div>
-  </header>
   <main class="speaking-report-view report-shell" data-speaking-report="standalone">
-    <nav class="report-view-links" aria-label="报告视图">
-      <button type="button" data-report-back hidden>返回口语练习</button>
-      <a data-report-other-view>在主应用中查看本次报告</a>
-    </nav>
     <div id="report-status" class="report-status" role="status">正在读取本次答题报告…</div>
-    <div id="report-app" hidden>
-      <header class="report-header">
+    <div id="wrap">
+      <nav class="report-view-links" aria-label="报告视图">
+        <button type="button" data-report-back hidden>返回口语练习</button>
+        <a data-report-other-view>在主应用中查看本次报告</a>
+      </nav>
+      <div id="report-app" hidden>
+      <header class="header report-header">
         <div class="reportLeft">
-          <h1 class="header-title">听说模拟测评详情</h1>
+          <h1 class="header-title">听说答题报告</h1>
           <p id="report-paper-name" class="header-info"></p>
           <label class="report-history-label avgScore">选择记录 <select id="report-run-select" aria-label="选择答题报告"></select></label>
           <p id="report-meta" class="dateRange"></p>
         </div>
-        <div class="reportRight" aria-hidden="true"><div class="cup"></div><div class="star"></div></div>
+        <div class="reportRight" aria-hidden="true"><div class="cup"><span id="report-grade-badge">—</span></div><div class="star"></div></div>
+        <a id="report-return" class="report-return" href="/english/?version=beta#speaking">返回主应用</a>
       </header>
       <nav class="report-tabs" role="tablist" aria-label="答题报告">
         <button type="button" role="tab" aria-selected="true" data-report-tab="overview">本次反馈</button>
@@ -44,7 +41,8 @@
         <button type="button" role="tab" aria-selected="false" data-report-tab="vocabulary">生词本</button>
         <button type="button" role="tab" aria-selected="false" data-report-tab="weakness">薄弱点</button>
       </nav>
-      <section id="report-panel" class="report-panel" aria-live="polite"></section>
+      <section id="report-panel" class="report-panel report-detail" aria-live="polite"></section>
+      </div>
     </div>
     <aside id="selection-tools" class="selection-tools" hidden>
       <span id="selection-text"></span>

@@ -29,13 +29,7 @@ function recordedListeningPages(blocks) {
   })));
 }
 
-function recordedListeningQuestionLocked(mode, index, activeQuestion) {
-  return mode === 'preview' || mode === 'mark' && (activeQuestion == null || index > activeQuestion);
-}
-
 function recordedListeningNavigationDisabled(mode, index, block) {
   if (!mode) return index < block.from || index >= block.to;
-  if (mode === 'preview') return true;
-  const sectionFrom = block.from < 10 ? 0 : 10;
-  return mode === 'mark' && (index < sectionFrom || index >= sectionFrom + 10);
+  return mode === 'preview';
 }

@@ -82,7 +82,7 @@ function renderSpeakingGame(root, options = {}) {
   const combinedSaved = loadSpeakingCombinedSession();
   const requestedMode = options.mode || getSetting('speakingPracticeMode', 'practice');
   const view = {
-    root, owner: currentUser(), controller: new AbortController(), tasks, paper, index,
+    root, owner: currentUser(), controller: new AbortController(), tasks, paper, paperId: selectedPaper?.id, index,
     mode: requestedMode, task: tasks[index], answers: [], interruptions: [],
     scorer: getSetting('speakingScorer', 'dual'), combined: null
   };
@@ -99,6 +99,7 @@ function renderSpeakingGame(root, options = {}) {
       lastExitAt: combinedSaved?.lastExitAt || null, stage: combinedSaved?.stage || 'setup',
       listeningId, speakingId, listeningChoices: combinedSaved?.listeningChoices || [],
       listeningReview: combinedSaved?.listeningReview || null, unlimited: Boolean(combinedSaved?.unlimited),
+      recordings: Array.isArray(combinedSaved?.recordings) ? combinedSaved.recordings.slice() : [],
       interruptions: combinedSaved?.interruptions || []
     };
     view.interruptions = view.combined.interruptions;
@@ -191,7 +192,8 @@ function renderSpeakingVersions(view) {
   region.innerHTML = '<summary>作答记录 · ' + rows.length + '</summary>' + rows.map(row =>
     '<button type="button" class="dict-btn" data-action="speaking-version" data-arg1="' + esc(row.id) + '">' +
     esc(new Date(row.timestamp).toLocaleString()) + (row.exerciseId !== view.task.id ? ' · 旧版整组录音' : '') +
-    (row.grade?.overall != null ? ' · ' + esc(row.grade.overall) + '/10' : '') + '</button>').join('');
+    (row.grade?.overall != null ? ' · ' + esc(row.grade.overall) + '/10' : '') + '</button>' +
+    (typeof speakingReportLink === 'function' ? speakingReportLink(row.id, '查看报告') : '')).join('');
 }
 
 function speakingRecordingKey(view, id) { return JSON.stringify([view.owner, 'audio', id]); }
@@ -505,7 +507,7 @@ async function startSpeakingExam(view) {
   view.busy = true;
   view.root.querySelector('[data-action="speaking-exam"]').disabled = true;
   const panel = view.root.querySelector('[data-speaking-panel]');
-  view.run = { id: betaRevisionId(), timestamp: Date.now(), scorer: view.scorer };
+  view.run = { id: betaRevisionId(), timestamp: Date.now(), scorer: view.scorer, paperId: view.paperId, mode: 'speaking', complete: false };
   view.interruptions = Array.isArray(view.interruptions) ? view.interruptions : [];
   view.interruptionStartedAt = null;
   let failure = '';
@@ -563,6 +565,9 @@ async function startSpeakingExam(view) {
         saveSpeakingExamRun(view);
       }
     }
+    view.controller.signal.throwIfAborted();
+    view.run.complete = true;
+    saveSpeakingExamRun(view);
   } catch (error) {
     failure = error.message || '模拟已中断';
   } finally {
@@ -606,6 +611,7 @@ function renderSpeakingExamReview(view, failure = '') {
       '</select></label><button type="button" class="dict-btn" data-action="speaking-grade-answer" disabled>评分</button>' +
       '<button type="button" class="send-btn" data-action="speaking-grade-paper">统一评分（整套）</button></div><p data-speaking-paper-score role="status"></p>' +
       '<audio id="speakingPreview" controls hidden></audio><div id="qgFeedback" class="qg-feedback"></div>' : '') +
+    (view.run && view.answers.length ? speakingReportLink(view.run.id) : '') +
     '<button type="button" class="dict-btn" data-action="speaking-mode" data-arg1="exam">重新试音</button>';
   if (view.answers.length) selectSpeakingReview(view, 0);
 }
@@ -654,7 +660,8 @@ function renderSpeakingGrade(grade) {
   const dimensions = [['content', '任务完成'], ['expression', '表达'], ['fluency', '流利度'], ['integrity', '完整度'],
     ['grammar', '语法'], ['vocabulary', '词汇'], ['pronunciation', '发音']];
   const scores = [['xfyun', '讯飞 · 一评'], ['chivox', '驰声 · 二评']];
-  return '<div class="qg-score">' + (grade.overall == null ? '双评未完成' : esc(grade.overall) + '<small>/10</small>') + '</div>' +
+  return '<div class="qg-score">' + (grade.overall == null ? '评分未完成' : esc(grade.overall) + '<small>/10</small>') + '</div>' +
+    (grade.retained ? '<p>本次重评未完成，保留上一次得分。</p>' : '') +
     (grade.mode === 'dual' ? '<p><b>智能双评</b>' + (grade.difference == null ? '' : ' · 两家相差 ' + esc(grade.difference) + ' 分') + '</p>' : '') +
     scores.filter(([key]) => grade.scores?.[key] || grade.errors?.[key]).map(([key, name]) => {
       const score = grade.scores?.[key];
@@ -664,7 +671,7 @@ function renderSpeakingGrade(grade) {
           '<p>' + label + ' · ' + esc(score[field]) + '/10</p>').join('') +
           dimensions.filter(([field]) => score.rawDimensions?.[field] != null).map(([field, label]) =>
             '<p>' + label + ' · ' + esc(score.rawDimensions[field]) + '（引擎原始分）</p>').join('')
-          : '<p>' + esc(grade.errors[key]) + '</p>') + '</details>';
+          : '') + (grade.errors?.[key] ? '<p>' + esc(grade.errors[key]) + '</p>' : '') + '</details>';
     }).join('') +
     dimensions.filter(([key]) => grade[key] != null).map(([key, label]) => '<p><b>' + label + '</b> ' + esc(grade[key]) + '/10</p>').join('') +
     ['strengths', 'improvements'].map((key, i) => grade[key]?.length
@@ -680,21 +687,22 @@ function updateSpeakingReview(view, reveal = false) {
   const answer = view.answer;
   const job = answer && speakingJobs.get(speakingJobKey(view, answer));
   const grade = job?.grade || speakingSavedGrade(answer, view.scorer);
+  const gradeError = job?.error || (grade?.status === 'error' ? grade.error : '');
   const button = view.root.querySelector('[data-action="speaking-grade-answer"]');
   if (button) {
     button.disabled = !answer?.blob?.size || !answer.task.references.length || !speakingAnswerMatchesTask(answer) ||
       view.busy || view.gradingPaper || job?.status === 'pending';
-    button.textContent = job?.status === 'pending' ? '评分中…' : job?.status === 'error' || (grade && grade.overall == null) ? '重试评分' : grade ? '重新评分' : '评分';
+    button.textContent = job?.status === 'pending' ? '评分中…' : grade?.status === 'error' || (grade && grade.overall == null) ? '重试评分' : grade ? '重新评分' : '评分';
   }
   const feedback = view.root.querySelector('#qgFeedback');
   if (!feedback) return;
   const html = job?.status === 'pending' ? '<p role="status">' + SPEAKING_SCORERS[view.scorer] + '评分中，可以先做其他练习。</p>'
-    : job?.status === 'error' ? '<p class="qg-error" role="alert">' + esc(job.error) + '</p>' + (grade ? renderSpeakingGrade(grade) : '')
+    : gradeError ? '<p class="qg-error" role="alert">' + esc(gradeError) + '</p>' + (grade ? renderSpeakingGrade(grade) : '')
       : grade ? '<p>' + (grade.overall == null ? '双评暂未完成，可保留本次录音后重试。' : '得分 ' + esc(grade.overall) + '/10，已保存到练习记录。') + '</p>' : '';
   feedback.innerHTML = html;
   if (html && !view.busy) {
     if (job?.status === 'done' && job.record) openGamePracticeRecord(job.record.id, reveal);
-    else showGamePracticeFeedback('speaking', answer.task.title, grade && !job?.error ? renderSpeakingGrade(grade) : html, reveal);
+    else showGamePracticeFeedback('speaking', answer.task.title, grade && !gradeError ? renderSpeakingGrade(grade) : html, reveal);
   } else if (!view.busy && currentMode === 'game') {
     resetAnalysisForMode('game');
   }
@@ -740,6 +748,10 @@ async function gradeSpeakingAnswer(view, answer = view.answer, scorer = view.sco
     if (!receivedGrade?.scores || !Object.keys(receivedGrade.scores).length) {
       throw Object.assign(new Error('评测未返回有效成绩，请重试'), { speakingGrade: receivedGrade });
     }
+    if (!Number.isFinite(receivedGrade.overall)) {
+      const providerErrors = Object.values(receivedGrade.errors || {}).join('；');
+      throw Object.assign(new Error(providerErrors || '评分未完成，请重试'), { speakingGrade: receivedGrade });
+    }
     if (currentUser() !== view.owner) return;
     const grade = persistSpeakingGrade(answer, scorer, receivedGrade, 'done', '');
     const task = answer.task;
@@ -770,13 +782,26 @@ async function gradeSpeakingAnswer(view, answer = view.answer, scorer = view.sco
 
 function persistSpeakingGrade(answer, scorer, grade, status, error) {
   const saved = betaSpeakingRows().find(row => row.id === answer.row.id);
+  const current = saved || answer.row;
+  const previous = current.grades?.[scorer] || ((current.grade?.mode || 'chivox') === scorer ? current.grade : null);
   const nextGrade = { ...grade, mode: scorer, status, error: error || undefined };
+  if (status === 'error' && previous) {
+    if (Number.isFinite(previous.overall)) {
+      // Keep the earlier complete grade paired with the engine scores from its own attempt.
+      Object.assign(nextGrade, previous, {
+        mode: scorer, status, error, errors: grade.errors, retained: true, lastAttemptScores: grade.scores
+      });
+    } else {
+      nextGrade.scores = { ...previous.scores, ...grade.scores };
+    }
+  }
   Object.assign(answer.row, {
     grade: nextGrade,
     transcript: grade.transcript || saved?.transcript || answer.row.transcript || '',
     grades: { ...answer.row.grades, ...saved?.grades, [scorer]: nextGrade },
     gradeStatus: status,
-    gradeError: error || ''
+    gradeError: error || '',
+    updatedAt: Date.now()
   });
   saveBetaSpeakingVersion(answer.row);
   return nextGrade;

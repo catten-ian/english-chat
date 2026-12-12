@@ -1,0 +1,155 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const { parseHTML } = require('linkedom');
+
+const read = file => readFileSync(path.join(__dirname, '..', file), 'utf8');
+const reportScript = read('js/speaking-review.js');
+const group = { id: 'section-a', paperTitle: '完整口语试卷', title: 'Section A', speakingSection: 'A', timedTasks: [
+  { id: 'section-a:1', groupId: 'section-a', title: '第一小题', scenario: 'Read the sentence.', references: ['Read the sentence.'] },
+  { id: 'section-a:2', groupId: 'section-a', title: '第二小题', scenario: 'Read another sentence.' }
+] };
+const listening = { id: 'listening-paper', title: '听力卷', questions: [{ options: ['One', 'Two'], answer: 1 }] };
+const bank = { speaking: [group], listening: [listening] };
+const paperId = 'speaking-paper:' + encodeURIComponent(group.paperTitle);
+const firstRecording = 'recording-first';
+const secondRecording = 'recording-second';
+
+function getReportContext(globals = {}) {
+  const context = vm.createContext({ document: { querySelector: () => null }, ...globals });
+  vm.runInContext(read('js/speaking-paper-bank.js'), context);
+  vm.runInContext(reportScript, context);
+  return context;
+}
+
+test('report selects the original mock, paper, combined, and single records by ID', () => {
+  const { speakingReportRecords, speakingReportSelection } = getReportContext();
+  const data = {
+    fullSpeakingExamRuns: [{ id: 'mock-exam-id', listeningId: listening.id, paperId, recordings: [firstRecording], choices: [0] }],
+    speakingExamRuns: [{ id: 'old-paper-id', recordings: [firstRecording] }, { id: 'new-paper-id', paperId, recordings: [] }],
+    speakingCombinedSession: { id: 'combined-exam-id', owner: 'student', stage: 'review', listeningId: listening.id,
+      speakingId: group.id, recordings: [secondRecording, secondRecording], listeningChoices: ['1', '', null, 'wrong'] },
+    betaSpeakingVersions: [
+      { id: firstRecording, timestamp: 100, exerciseId: 'section-a:1', audio: true },
+      { id: secondRecording, timestamp: 200, exerciseId: 'section-a:2', audio: true },
+      { id: 'another-student-recording', exerciseId: 'section-a:2', owner: 'someone-else', audio: true }
+    ]
+  };
+  const { runs, revisions } = speakingReportRecords(data, {}, 'student');
+  const get = id => runs.find(row => row.id === id);
+  const selection = id => speakingReportSelection(bank, get(id), revisions);
+  assert.equal(get('mock-exam-id').source, 'mock');
+  assert.equal(selection('mock-exam-id').listening, listening);
+  assert.equal(selection('old-paper-id').tasks.length, 2);
+  assert.equal(selection('new-paper-id').title, group.paperTitle);
+  assert.equal(selection('new-paper-id').answers.length, 0);
+  assert.equal(selection('new-paper-id').listening, null);
+  assert.equal(selection('combined-exam-id').answers[0].id, secondRecording);
+  assert.equal(selection('combined-exam-id').tasks.length, 2);
+  assert.deepEqual(Array.from(get('combined-exam-id').choices), [1, null, null, null]);
+  assert.deepEqual(Array.from(get('combined-exam-id').recordings), [secondRecording]);
+  assert.equal(selection(secondRecording).tasks.length, 1);
+  assert.equal(selection(secondRecording).tasks[0].id, 'section-a:2');
+  assert.equal(get('another-student-recording'), undefined);
+  assert.equal(speakingReportRecords(data, {}, 'someone-else').runs.some(row => row.id === 'combined-exam-id'), false);
+});
+
+test('a cross-tab scoring update keeps the latest local revision and earlier engine scores', () => {
+  const { speakingReportRecords } = getReportContext();
+  const make = (score, scorer) => ({ betaSpeakingVersions: [{ id: firstRecording, exerciseId: 'section-a:1', audio: true,
+    grade: { mode: scorer, overall: score }, grades: { [scorer]: { overall: score } } }] });
+  const server = make(7, 'xfyun');
+  const local = make(8, 'chivox');
+  const report = speakingReportRecords(local, server, 'student', 'betaSpeakingVersions');
+  assert.equal(report.revisions[0].grade.mode, 'chivox');
+  assert.equal(report.revisions[0].grades.xfyun.overall, 7);
+  assert.equal(report.revisions[0].grades.chivox.overall, 8);
+});
+
+test('leaving a resumed combined setup preserves its report recordings and starting again creates a new run', async () => {
+  const { window, document } = parseHTML('<html><body><div id="practice"></div></body></html>');
+  const root = document.querySelector('#practice');
+  const settings = { speakingCombinedSession: { id: 'combined-exam-id', owner: 'student', timestamp: 100, stage: 'review',
+    speakingId: paperId, listeningId: listening.id, listeningChoices: ['1'], recordings: [firstRecording] } };
+  const context = getReportContext({ window, root, location: new URL('http://localhost/index.html?version=beta'),
+    URLSearchParams, AbortController, currentUser: () => 'student', questionBankEntries: key => bank[key],
+    getSetting: (key, fallback) => settings[key] ?? fallback, setSetting: (key, value) => { settings[key] = value; },
+    registerAction() {}, esc: String, betaRevisionRows: () => [], betaRevisionId: () => 'new-combined-exam-id',
+    renderListeningExercise() {} });
+  vm.runInContext(read('js/app/46-speaking.js'), context);
+  vm.runInContext(read('js/app/49-speaking-combined.js'), context);
+  context.renderSpeakingGame(root, { mode: 'combined' });
+  assert.ok(root.querySelector('[href="#speaking-report/combined-exam-id"]'));
+  root.querySelector('#speakingPreview').pause = () => {};
+  context.stopSpeakingPractice();
+  assert.deepEqual(Array.from(settings.speakingCombinedSession.recordings), [firstRecording]);
+  assert.equal(settings.speakingCombinedSession.id, 'combined-exam-id');
+  assert.equal(settings.speakingCombinedSession.listeningChoices[0], '1');
+
+  context.renderSpeakingGame(root, { mode: 'combined' });
+  await vm.runInContext('startCombinedPractice(speakingView, true)', context);
+  assert.equal(settings.speakingCombinedSession.id, 'new-combined-exam-id');
+  assert.equal(settings.speakingCombinedSession.recordings.length, 0);
+  assert.equal(settings.speakingCombinedSession.listeningChoices.length, 0);
+});
+
+test('standalone report analyzes the saved answer, preserves vocabulary, and clears on account change', async () => {
+  const { window, document, Event } = parseHTML(read('speaking-review.html'));
+  const cache = new Map();
+  const localStorage = { getItem: key => cache.get(key) ?? null, setItem: (key, value) => cache.set(key, value) };
+  const settings = { speakingExamRuns: [{ id: 'ordinary-run', paperId, recordings: [firstRecording] }],
+    betaSpeakingVersions: [{ id: firstRecording, exerciseId: 'section-a:1', audio: true, transcript: 'Student transcript',
+      grade: { mode: 'chivox', overall: 8.2 } }] };
+  const requests = [];
+  let analyzedAnswer;
+  const responses = { '/api/auth/me': { username: 'student' }, '/api/db/settings': settings,
+    '/api/db/vocab': [{ word: 'previous word' }], '/api/proxy/chat': { choices: [{ message: { content: JSON.stringify({
+      title: '本题讲解', explanation: '复习录音中的动词', vocabulary: [{ word: 'read aloud', meaning: '朗读' }]
+    }) } }] } };
+  const realRoot = document.querySelector('main');
+  // Evaluate with a separate startup document so the test controls mount timing.
+  const testDocument = { querySelector: () => null, querySelectorAll: document.querySelectorAll.bind(document),
+    addEventListener: document.addEventListener.bind(document), baseURI: 'http://localhost/' };
+  const checkpoint = getReportContext({ window, document: testDocument,
+    location: new URL('http://localhost/speaking-review.html?version=beta&run=ordinary-run'),
+    history: { replaceState: () => {} }, URL, URLSearchParams, AbortController, AbortSignal,
+    currentUser: () => 'student', isAuthed: () => true, authHeaders: () => ({ Authorization: 'test' }),
+    apiFetch: async (req, init) => {
+      requests.push(req);
+      assert.ok(Object.hasOwn(responses, req));
+      if (req === '/api/proxy/chat') analyzedAnswer = JSON.parse(JSON.parse(init.body).messages[1].content);
+      return { ok: true, json: async () => responses[req] };
+    },
+    ensureCacheOwner: user => localStorage.setItem('ai_en_cache_owner', user), localStorage,
+    getVocab: () => JSON.parse(localStorage.getItem('ai_en_vocab') || '[]'),
+    saveVocab: words => localStorage.setItem('ai_en_vocab', JSON.stringify(words)),
+    renderImportedExamText: input => input
+  });
+  window.SHANGHAI_PRACTICE_BANK = bank;
+  const view = checkpoint.mountSpeakingReport(realRoot);
+  await view.ready;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests, ['/api/auth/me', '/api/db/settings', '/api/db/vocab']);
+  assert.equal(realRoot.querySelector('#report-paper-name').textContent, group.paperTitle);
+  assert.match(realRoot.querySelector('#report-panel').textContent, /评分方式 驰声/);
+  realRoot.querySelector('[data-report-tab="speaking"]').dispatchEvent(new Event('click', { bubbles: true }));
+  assert.match(realRoot.querySelector('#report-panel').textContent, /回听我的录音/);
+  assert.match(realRoot.querySelector('#report-panel').textContent, /8\.2\/10/);
+  realRoot.querySelector('[data-explain="speaking"]').dispatchEvent(new Event('click', { bubbles: true }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(analyzedAnswer.studentTranscript, 'Student transcript');
+  assert.match(realRoot.querySelector('[data-ai="speaking-0"]').textContent, /复习录音中的动词/);
+  realRoot.querySelector('[data-add-vocab]').dispatchEvent(new Event('click', { bubbles: true }));
+  assert.match(realRoot.querySelector('#report-panel').textContent, /已加入生词本/);
+  assert.deepEqual(JSON.parse(localStorage.getItem('ai_en_vocab')).map(word => word.word), ['Read the sentence.', 'previous word']);
+  const accountChange = new Event('storage');
+  accountChange.key = 'ai_en_cache_owner';
+  accountChange.newValue = 'different-student';
+  window.dispatchEvent(accountChange);
+  assert.equal(realRoot.querySelector('#report-app').hidden, true);
+  assert.equal(realRoot.querySelector('#report-panel').textContent, '');
+});
