@@ -112,7 +112,7 @@ registerAction('clear-writing', function () { clearWriting(); });
 registerAction('clear-topic-image', function () { clearTopicImage(); });
 registerAction('submit-writing', function () { submitWriting(); });
 registerAction('translate-source', function () { translateSource(this.getAttribute('data-arg1')); });
-registerAction('tr-category-changed', function () { trCategoryChanged(); });
+registerAction('tr-category-changed', function (e) { if (e.type === 'change') trCategoryChanged(); });
 registerAction('export-tr-bank', function () { exportTrBank(); });
 registerAction('next-translate', function () { nextTranslate(); });
 registerAction('submit-translate', function () { submitTranslate(); });

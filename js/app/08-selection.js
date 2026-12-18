@@ -104,6 +104,7 @@ document.getElementById('messages').addEventListener('click', function(e) {
 });
 
 async function translateSelection(text, isSentence, isPhrase, contextBlock) {
+  if (/^(?:评分|分析|翻译|请求)失败\s*[:：]/.test(String(text || '').trim())) return;
   const wordEl = document.getElementById('tipWord');
   const meanEl = document.getElementById('tipMeaning');
   const tipAdd = document.getElementById('tipAdd');
@@ -550,7 +551,20 @@ function addFromTip() {
   hideTip();
 }
 
+let tipPreserveNextSidePanelClick = false;
+document.addEventListener('mouseup', function(e) {
+  if (!e.target.closest('.side-panel')) return;
+  const selection = window.getSelection();
+  if (!selection || !selection.toString().trim()) return;
+  tipPreserveNextSidePanelClick = true;
+  setTimeout(() => { tipPreserveNextSidePanelClick = false; }, 0);
+});
 document.addEventListener('click', function(e) {
+  if (tipPreserveNextSidePanelClick && e.target.closest('.side-panel')) {
+    tipPreserveNextSidePanelClick = false;
+    return;
+  }
+
   if (!e.target.closest('#translateTip') && !e.target.closest('.ai-bubble') && !e.target.closest('.user-bubble')) {
     hideTip();
   }

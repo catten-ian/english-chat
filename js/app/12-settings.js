@@ -12,6 +12,22 @@ function getSavedCharacters() {
   const customs = (Array.isArray(v) ? v : []).filter(c => c && c.id && !builtins.includes(c.id));
   return [...CHARACTERS, ...customs];
 }
+function settingsVersionSwitchMarkup() {
+  const requested = new URLSearchParams(location.search).get('version');
+  const current = requested === 'dev' || requested === 'old' ? requested : requested && requested.startsWith('beta') ? 'beta' : 'stable';
+  const versions = [
+    ['dev', 'DEV', '/english/?version=dev'],
+    ['beta', 'BETA', '/english/?version=beta'],
+    ['stable', 'STABLE', '/english/?version=stable'],
+    ['old', 'OLD', '/english/?version=old']
+  ];
+  return `<div data-section="version-switch" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)">
+    <div style="font-size:14px;font-weight:600;margin-bottom:8px">🧭 版本切换</div>
+    <nav aria-label="版本切换" style="display:flex;gap:6px;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--bg)">
+      ${versions.map(([id, label, href]) => `<a href="${href}"${id === current ? ' aria-current="page"' : ''} style="flex:1;text-align:center;padding:7px 5px;border-radius:5px;text-decoration:none;font-size:12px;font-weight:600;color:${id === current ? '#fff' : 'var(--text)'};background:${id === current ? 'var(--primary)' : 'transparent'}">${label}</a>`).join('')}
+    </nav>
+  </div>`;
+}
 function openSettings() {
   // Remove all stuck overlays/modals first
   removeAllModals();
@@ -58,6 +74,7 @@ function openSettings() {
     : '<div class="empty" style="padding:8px 0;font-size:12px">暂无指令</div>';
   modal.innerHTML = `<div class="modal-header"><h3 id="settingsTitle">⚙️ 设置</h3><button class="modal-close" data-action="close-overlay" aria-label="关闭">×</button></div>
     <div class="modal-body">
+    ${settingsVersionSwitchMarkup()}
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="account">
       <div style="font-size:14px;font-weight:600;margin-bottom:10px">👤 账户</div>
       <div id="giftQuotaStatus" role="status" style="font-size:12px;margin-bottom:8px">正在读取赠送额度...</div>
@@ -485,6 +502,7 @@ function restructureSettingsModal(modal) {
     const body = modal.querySelector('.modal-body');
     if (!body) return;
     const sections = [
+      { title: '🧭 版本切换', key: 'version-switch' },
       { title: '👤 账户', matchText: '当前账户' },
       { title: '📝 作答设置', matchText: '作答设置' },
       { title: '🎭 角色卡', matchText: '新建角色' },

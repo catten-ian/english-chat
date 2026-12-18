@@ -187,7 +187,7 @@ async function streamChat(messages, onDelta, signal, options) {
   // EOF：flush decoder 的尾部多字节序列，并处理没有换行结尾的最后一行
   buffer += decoder.decode();
   for (const line of buffer.split('\n')) { if (line.trim()) handleLine(line, false); }
-  llmLog('streamChat', body, full, '');
+  llmLog('streamChat', { ...body, model: res.headers?.get?.('X-AI-Model') || body.model }, full, '');
   return full;
 }
 
@@ -279,7 +279,7 @@ async function streamDict(messages, options, onDelta, signal) {
   // EOF：flush 尾部多字节序列 + 处理没有换行结尾的最后一行，避免丢失最后一个 token/字段
   buffer += decoder.decode();
   for (const line of buffer.split('\n')) { if (line.trim()) handleLine(line); }
-  llmLog('streamDict', body, full, '');
+  llmLog('streamDict', { ...body, model: res.headers?.get?.('X-AI-Model') || body.model }, full, '');
   return full;
 }
 

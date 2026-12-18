@@ -333,7 +333,7 @@ async function callAPI(messages, options) {
   lastRawResponse = content;
   lastThinking = thinking || '';
   lastApiError = null;
-  llmLog('call', body, content, thinking);
+  llmLog('call', { ...body, model: res.headers?.get?.('X-AI-Model') || body.model }, content, thinking);
   return content;
 }
 

@@ -166,7 +166,7 @@ async function callAnalysis(userText, userMsgId, attempt, signal, ctx) {
       } else {
         dbg('ANALYSIS_FAIL', 'failed after 3 attempts');
         if (node) {
-          activeVariant(node).feedback = { analysis: null, error: '分析失败，请重试', corrections: [], extensions: [], new_words: [] };
+          activeVariant(node).feedback = { analysis: null, error: '分析失败，请重试', rawResponse: analysisRaw, corrections: [], extensions: [], new_words: [] };
         }
         updateFeedbackHint(userMsgId);
         renderFeedbackForMsg(userMsgId);

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="./">
+  <title>上海高考英语听说全真模拟 · AI 英语教练</title>
+  <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=20260829a">
+  <link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=20260829a">
+  <link rel="stylesheet" href="css/speaking-exam.css?v=08b9984546e72305">
+  <script defer src="js/speaking-exam-support.js?v=1859d08f4524febe"></script>
+  <script defer src="js/storage.js?v=863ab0798e13bc4b"></script>
+  <script defer src="js/app/07-chat-actions.js?v=2d8d2fb4ed7a2e00"></script>
+  <script defer src="js/shanghai-practice-bank.js?v=d919fa98eaa53479"></script>
+  <script defer src="js/shanghai-2027-exam.js?v=71359349a4672752"></script>
+  <script defer src="js/app/40-game-practice-history.js?v=a26263f4d46f1036"></script>
+  <script defer src="js/app/43-beta-revisions.js?v=42afd0d5a3e81aaa"></script>
+  <script defer src="js/app/48-async-tasks.js?v=5ad1ce54060d7cdd"></script>
+  <script defer src="js/speaking-paper-bank.js?v=332329af804f2b47"></script>
+  <script defer src="js/app/46-speaking.js?v=b58a0ea70b3d0c2b"></script>
+  <script defer src="js/speaking-full-exam.js?v=e14f3c4cb88acf26"></script>
+</head>
+<body>
+  <div id="examination" class="page">
+    <header class="exam-top">
+      <div class="exam-top-inner">
+        <p>上海高考英语听说全真模拟</p>
+        <a id="exam-return" href="./?version=beta#speaking">退出</a>
+        <button id="exam-exit" type="button" class="exam-exit" hidden>退出</button>
+      </div>
+    </header>
+    <main class="exam-layout panel" aria-labelledby="exam-title">
+      <div class="top">
+        <section class="exam-paper left">
+          <div id="exam-content">
+            <h1 id="exam-title">听力与口语全真模拟</h1>
+            <p id="exam-status" role="status">正在检查登录状态…</p>
+          </div>
+        </section>
+        <aside class="exam-controls right" aria-label="考场状态">
+          <div id="exam-screen" class="exam-screen title">试音</div>
+          <div class="exam-student-info">
+            <section class="exam-candidate" aria-label="考生信息">
+              <h2>考生信息</h2>
+              <div class="exam-candidate-line" aria-hidden="true"></div>
+              <div class="exam-candidate-info">
+                <img class="exam-avatar" src="img/exam-assets/exam-candidate.webp" width="96" height="130" alt="">
+                <div class="exam-candidate-data name">
+                  <div class="exam-candidate-item item"><p class="exam-candidate-label">姓名：</p><p id="exam-user"></p></div>
+                  <div class="exam-candidate-item item"><p class="exam-candidate-label">报名号：</p><p id="exam-registration"></p></div>
+                </div>
+              </div>
+            </section>
+            <nav id="exam-navigation" aria-label="听力题号" hidden>
+              <div class="exam-nav-caption"><span>听力测试</span><span id="exam-answered">已答 0/20</span></div>
+              <div class="exam-nav-card">
+                <strong>I-Section A</strong><div class="exam-question-numbers" id="exam-section-a"></div>
+                <strong>I-Section B</strong><div class="exam-question-numbers" id="exam-section-b"></div>
+              </div>
+            </nav>
+            <label class="exam-volume-label" for="exam-volume" hidden>
+              放音音量调节
+              <input id="exam-volume" type="range" min="0" max="100" value="75">
+            </label>
+          </div>
+        </aside>
+      </div>
+      <footer class="exam-progress bottom" id="exam-progress">
+        <div class="left exam-progress-left">
+          <span id="exam-phase" class="tip"></span>
+          <span id="exam-trial-countdown" aria-label="试音等待倒计时" hidden></span>
+          <div id="exam-clock" class="exam-clock" hidden>
+            <svg class="exam-clock-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="17" r="10"/><path d="M16 11v7l4 2M4 9l5-5m14 0 5 5M8 26l-3 3m19-3 3 3"/></svg>
+            <div><span id="exam-position"></span><progress id="exam-timer" value="0" max="1" aria-label="本阶段剩余时间"></progress></div>
+          </div>
+          <canvas id="exam-wave" class="exam-wave" width="482" height="50" hidden aria-label="试音音量波形"></canvas>
+          <span id="exam-wave-remaining" class="exam-wave-remaining" hidden aria-live="polite"></span>
+        </div>
+        <div class="right exam-progress-right">
+          <div class="exam-indicators" aria-hidden="true">
+            <span class="exam-footer-icon exam-mic"></span>
+            <span class="exam-footer-icon exam-speaker"></span>
+            <span id="exam-level" class="exam-level"><span></span></span>
+          </div>
+          <div id="exam-trial-controls" class="exam-trial-controls" hidden aria-label="试音音量调节">
+            <label class="adjust rec" title="麦克风音量" aria-label="麦克风音量">
+              <span class="exam-footer-icon exam-mic" aria-hidden="true"></span>
+              <div class="exam-official-slider"><div class="exam-official-fill"></div><i class="exam-official-thumb"></i><input id="exam-mic-volume" class="exam-official-range" type="range" min="0" max="100" value="75" aria-label="麦克风音量"></div>
+            </label>
+            <label class="adjust play" title="放音音量" aria-label="放音音量">
+              <span class="exam-footer-icon exam-speaker" aria-hidden="true"></span>
+              <div class="exam-official-slider"><div class="exam-official-fill"></div><i class="exam-official-thumb"></i><input id="exam-output-volume" class="exam-official-range" type="range" min="0" max="100" value="75" aria-label="放音音量"></div>
+            </label>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+  <dialog id="exam-ready-dialog" class="exam-confirm" aria-label="确认试音">
+    <div class="exam-dialog-body">
+      <p>请确认您的录音、放音音量大小是否调整至合适位置？</p>
+      <p>点击「确定」完成试音，等待考试正式开始。<br>点击「取消」可重新试音。</p>
+    </div>
+    <form method="dialog" class="exam-actions"><button value="start">确定</button><button value="stay" class="exam-secondary" autofocus>取消</button></form>
+  </dialog>
+  <dialog id="exam-submit-dialog" aria-labelledby="exam-submit-title">
+    <h2 id="exam-submit-title" role="status">考试结束，正在努力交卷中...</h2>
+  </dialog>
+  <dialog id="exam-exit-dialog" aria-labelledby="exam-exit-title" aria-describedby="exam-exit-description">
+    <form method="dialog" class="exam-exit-close"><button value="stay" aria-label="关闭退出确认">×</button></form>
+    <div class="exam-dialog-body">
+      <h2 id="exam-exit-title">确定要退出？</h2>
+      <p id="exam-exit-description"></p>
+    </div>
+    <form method="dialog" class="exam-actions"><button value="stay" class="exam-danger" autofocus>暂不退出</button><button value="exit" class="exam-secondary">退出</button></form>
+  </dialog>
+</body>
+</html>

@@ -257,6 +257,7 @@ function renderFeedbackForMsg(userMsgId) {
   if (!parsed || !parsed.analysis) {
     if (parsed && parsed.error) {
       html += '<div class="empty" style="margin-top:10px;color:var(--red)">⚠️ ' + esc(parsed.error) + '</div>';
+      if (parsed.rawResponse) html += '<div>模型原始响应：<pre style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(parsed.rawResponse) + '</pre></div>';
       html += '<div style="text-align:center;margin-top:10px"><button class="retry-btn" data-action="retry-analysis" data-arg1="' + userMsgId + '">🔄 重新分析</button></div>';
     } else {
       html += '<div class="empty" style="margin-top:10px">该消息暂无反馈</div>';

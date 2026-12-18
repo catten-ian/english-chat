@@ -330,7 +330,7 @@ async function submitWriting() {
       // 作答内联标注
       if (obj.segments && obj.segments.length) renderSegments(obj.segments, 'w');
     } else {
-      showModuleFeedback('writing', examType, '<div style="color:var(--red)">解析失败，请重试。原始响应：<pre>' + esc(raw.substring(0, 300)) + '</pre></div>');
+      showModuleFeedback('writing', examType, '<div style="color:var(--red)">解析失败，请重试。原始响应：<pre>' + esc(raw) + '</pre></div>');
     }
   } catch (e) {
     showModuleFeedback('writing', examType, '<span style="color:var(--red)">评分失败: ' + esc(e.message || '') + '</span>');
@@ -373,7 +373,7 @@ function trPopulateCategories() {
     html += '<option value="custom">📥 我的自定义题库 (' + custom.length + ')</option>';
   }
   for (const k of Object.keys(TRANSLATION_BANK)) {
-    html += '<option value="' + esc(k) + '">' + esc(TRANSLATION_BANK[k].label) + ' (' + TRANSLATION_BANK[k].items.length + ')</option>';
+    html += '<option value="' + esc(k) + '">' + esc(TRANSLATION_BANK[k].label.replace(/\s*[（(]\s*\d+\s*题\s*[）)]/g, '')) + ' (' + trUniqueDeploymentItems(TRANSLATION_BANK[k].items.map(item => ({item}))).length + ')</option>';
   }
   sel.innerHTML = html;
   if (!sel.dataset.value) sel.dataset.value = getSetting('trCategory', 'all');
@@ -395,7 +395,7 @@ function populateBankCategorySelect() {
   sel.disabled = false;
   let html = '';
   for (const k of Object.keys(TRANSLATION_BANK)) {
-    const cnt = TRANSLATION_BANK[k].items.length;
+    const cnt = trUniqueDeploymentItems(TRANSLATION_BANK[k].items.map(item => ({item}))).length;
     const answered = Object.keys(getSetting('trQuestionStats', {})).filter(x => x.startsWith(k + ':')).length;
     html += '<option value="' + esc(k) + '">' + esc(TRANSLATION_BANK[k].label) + ' (' + answered + '/' + cnt + ')</option>';
   }
@@ -439,7 +439,8 @@ function renderTrBankPanel() {
   const statusFilter = (statusSel && statusSel.value) || 'all';
 
   // 过滤
-  const filtered = items.filter(({ catKey, catIdx, item }) => {
+  const uniqueItems = trUniqueDeploymentItems(items);
+  const filtered = uniqueItems.filter(({ catKey, catIdx, item }) => {
     if (search) {
       const inZh = (item.zh || '').toLowerCase().includes(search);
       const inRef = (item.ref || '').toLowerCase().includes(search);
@@ -454,8 +455,8 @@ function renderTrBankPanel() {
     return true;
   });
 
-  const total = items.length;
-  const answeredCount = items.filter(({ catKey, catIdx }) => stats[trStatKey(catKey, catIdx)]).length;
+  const total = uniqueItems.length;
+  const answeredCount = uniqueItems.filter(({ catKey, catIdx }) => stats[trStatKey(catKey, catIdx)]).length;
 
   let html = '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 2px;font-size:11px;color:var(--text2)">' +
     '<span>共 ' + total + ' 题 · 已答 ' + answeredCount + '</span>' +
@@ -584,9 +585,10 @@ function trPickBankItem() {
     pool = (TRANSLATION_BANK[cat] && TRANSLATION_BANK[cat].items) || [];
     poolKey = cat;
   }
-  if (!pool.length) { toastMsg('所选题库为空'); return null; }
-  const idx = Math.floor(Math.random() * pool.length);
-  return { item: pool[idx], catKey: poolKey, catIdx: idx, pool: pool };
+  const indexed = trUniqueDeploymentItems(pool.map((item, catIdx) => ({item, catIdx})));
+  if (!indexed.length) { toastMsg('所选题库为空'); return null; }
+  const choice = indexed[Math.floor(Math.random() * indexed.length)];
+  return { item: choice.item, catKey: poolKey, catIdx: choice.catIdx, pool: pool };
 }
 
 // 题目统计缓存：{ "<catKey>:<idx>": { answered, bestScore, lastScore, lastAnswer, lastTime, lastFeedback } }
@@ -813,7 +815,7 @@ if (!input) { toastMsg('请先输入翻译'); return; }
     if (used.capitalViolations && used.capitalViolations.length) {
       html += pfSection('🔠 大写位置错误', pfList(used.capitalViolations.map(w => w + ' 应在句首'), 'red'));
     }
-    if (!obj) html += '<div class="pf-item red" style="margin-top:10px">⚠️ 解析失败，请重试</div>';
+    if (!obj) html += '<div class="pf-item red" style="margin-top:10px">⚠️ 解析失败，请重试。原始响应：<pre style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(raw) + '</pre></div>';
     showModuleFeedback('translation', title, html);
     // 作答内联标注
     if (obj && obj.segments && obj.segments.length) renderSegments(obj.segments, 'tr');
@@ -873,6 +875,8 @@ function showTranslateAnswer() {
 }
 
 // ---- 翻译历史记录 ----
+let trVisibleHistoryRecords = [];
+
 function saveTranslationRecord(rec) {
   if (!rec || !rec.question) return;
   let list = getSetting('trHistory', []);
@@ -882,7 +886,32 @@ function saveTranslationRecord(rec) {
 }
 
 function renderTranslateHistory() {
-  const list = getSetting('trHistory', []);
+  const saved = getSetting('trHistory', []);
+  const list = Array.isArray(saved) ? saved.filter(r => r && r.question) : [];
+  // Recover the latest answer kept in per-question stats by older sessions.
+  const stats = typeof trReconcileStatsFromHistory === 'function'
+    ? trReconcileStatsFromHistory()
+    : getSetting('trQuestionStats', {});
+  const fingerprints = new Set(list.map(r => String(r.question || '').trim() + '\n' + String(r.userAnswer || '').trim()));
+  for (const [key, stat] of Object.entries(stats && typeof stats === 'object' ? stats : {})) {
+    if (!stat || !stat.lastZh || !stat.lastAnswer || !stat.lastTime) continue;
+    const fingerprint = String(stat.lastZh).trim() + '\n' + String(stat.lastAnswer).trim();
+    if (fingerprints.has(fingerprint)) continue;
+    const sep = key.lastIndexOf(':');
+    const catKey = sep > 0 ? key.slice(0, sep) : '';
+    const catIdx = sep > 0 ? Number(key.slice(sep + 1)) : NaN;
+    list.push({
+      id: stat.lastSubmissionId || 'tr-recovered-' + key + '-' + stat.lastTime,
+      question: stat.lastZh, userAnswer: stat.lastAnswer,
+      score: stat.lastScore === undefined ? '-' : String(stat.lastScore) + '/10',
+      feedback: stat.lastFeedback || '',
+      feedbackHtml: /^\s*</.test(String(stat.lastFeedback || '')) ? stat.lastFeedback : '',
+      action: 'submit', t: stat.lastTime, catKey, catIdx, status: 'done', recovered: true
+    });
+    fingerprints.add(fingerprint);
+  }
+  list.sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+  trVisibleHistoryRecords = list;
   const countEl = document.getElementById('trHistCount');
   if (countEl) countEl.textContent = '(' + list.length + ')';
   const wrap = document.getElementById('trHistoryList');
@@ -918,6 +947,18 @@ function renderTranslateHistory() {
 }
 
 function expandTrRecord(i) {
+  const record = trVisibleHistoryRecords[i];
+  if (record) {
+    const question = String(record.question || '');
+    const title = question.substring(0, 20) + (question.length > 20 ? '…' : '');
+    let feedback = record.feedbackHtml || '';
+    if (!feedback && record.feedback) feedback = '<div class="pf-section"><div class="pf-title">📋 评分反馈</div><div class="pf-highlight md-content">' + renderMD(record.feedback) + '</div></div>';
+    if (!record.feedbackHtml && record.ref) feedback += '<div class="pf-section"><div class="pf-title">📚 参考答案</div><div class="pf-highlight md-content">' + renderMD(record.ref) + '</div></div>';
+    if (record.status === 'pending' || record.score === '评分中') feedback = '<div class="loading">⏳ AI 正在评分…</div>' + feedback;
+    if (!feedback) feedback = '<div class="empty">这条记录没有保存详细评分反馈。</div>';
+    const score = !record.feedbackHtml && record.score && record.score !== 'N/A' ? '<div class="pf-section"><div class="pf-title">🎯 历史评分</div><div class="pf-highlight">' + esc(record.score) + '</div></div>' : '';
+    showModuleFeedback('translation', title, '<div class="pf-section"><div class="pf-title">📝 题目</div><div class="pf-highlight md-content">' + renderMD(question) + '</div><div class="pf-title" style="margin-top:8px">✍️ 你的答案</div><div class="pf-highlight md-content">' + renderMD(record.userAnswer || '(空)') + '</div></div>' + score + feedback, true);
+  }
   const exp = document.getElementById('trRecExp_' + i);
   if (exp) exp.style.display = exp.style.display === 'none' ? 'block' : 'none';
 }
@@ -933,3 +974,8 @@ function clearTranslateHistory() {
   renderTranslateHistory();
 }
 
+
+function trUniqueDeploymentItems(items) {
+  const seen = new Set();
+  return items.filter(entry => { const key = String(entry.item?.zh || '').normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu, ''); if (!key) return true; if (seen.has(key)) return false; seen.add(key); return true; });
+}
