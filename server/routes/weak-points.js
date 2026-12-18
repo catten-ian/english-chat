@@ -79,3 +79,4 @@ async function weakPointsCluster(req, res) {
   }, req);
 }
 module.exports = { weakPointsCluster, lexicalClusters, embeddingClusters };
+

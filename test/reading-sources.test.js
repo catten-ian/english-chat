@@ -57,10 +57,24 @@ test('every prepared article is a substantial offline fallback', () => {
   const source = fs.readFileSync(require.resolve('../js/app/28-reading-exports.js'), 'utf8');
   const sandbox = {};
   vm.runInNewContext(source.slice(0, source.indexOf('function readingPreparedArticle')) + ';this.articles = READING_PREPARED_ARTICLES;', sandbox);
-  assert.ok(sandbox.articles.length >= 2);
+  assert.ok(sandbox.articles.length >= 6);
   for (const article of sandbox.articles) {
     const count = article.paragraphs.join(' ').split(/\s+/).length;
     assert.ok(count >= 600, article.title + ': ' + count + ' words');
     assert.equal(new Set(article.paragraphs).size, article.paragraphs.length);
   }
+});
+
+test('beta offline sets retain comprehension evidence after masking inline answers', () => {
+  const sandbox = { registerAction() {} };
+  for (const filename of ['28-reading-exports.js', '42-beta-reading.js']) {
+    const source = fs.readFileSync(require.resolve('../js/app/' + filename), 'utf8');
+    vm.runInNewContext(source, sandbox);
+  }
+  vm.runInNewContext(fs.readFileSync(require.resolve('../js/beta-reading-bank.js'), 'utf8'), sandbox);
+  const total = vm.runInNewContext(`Object.keys(BETA_READING_BANK).map(title => {
+    const article = READING_PREPARED_ARTICLES.find(item => item.title === title);
+    return betaReadingValidate(article, BETA_READING_BANK[title], { cloze: 20, grammar: 10, seven: 1, reading: 5 }).length;
+  })`, sandbox);
+  assert.deepEqual(Array.from(total), [35, 35]);
 });

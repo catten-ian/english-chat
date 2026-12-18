@@ -94,3 +94,4 @@ function cosine(a, b) {
 }
 
 module.exports = { embedTexts, cosine, parseEmbeddings, validVector, MAX_TEXTS, MAX_TEXT_LENGTH };
+

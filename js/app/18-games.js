@@ -92,6 +92,9 @@ async function submitCharade() {
   const desc = document.getElementById('chDesc').value.trim();
   if (!desc) { toastMsg('Please write your description first.'); return; }
   if (!chState || !chState.revealed) { toastMsg('Click "显示单词" first.'); return; }
+  const exercise = chState;
+  const owner = currentUser();
+  const stillCurrent = () => currentUser() === owner && chState === exercise;
   chState.rounds++;
   const guessEl = document.getElementById('chGuess');
   guessEl.style.display = 'block';
@@ -106,7 +109,8 @@ async function submitCharade() {
     const raw = await callAPI([
       { role: 'system', content: prompt + '\n\nNo markdown, no thinking, only valid JSON.' },
       { role: 'user', content: 'Analyze the description and respond with the JSON.' }
-    ], { temperature: 0.3, maxTokens: 3000 });
+    ], { grading: true, temperature: 0.3, maxTokens: null });
+    if (!stillCurrent()) return;
     const obj = smartParseJSON(raw);
     const aiGuess = (obj && obj.guess) || '(no guess)';
     // 双向判断猜对：AI 说自己猜对 + 字符串匹配
@@ -140,17 +144,20 @@ async function submitCharade() {
     document.getElementById('chSubmitBtn').disabled = correct;
 
     // 完整评价送右侧边栏（多维度，类似 Chat 反馈）
-    showCharadeDetailedFeedback(obj, correct);
+    if (currentMode === 'game' && currentGameTab === 'charade' && !document.body?.classList.contains('home-open')) {
+      showCharadeDetailedFeedback(obj, correct, false);
+    }
   } catch (e) {
+    if (!stillCurrent()) return;
     guessEl.innerHTML = '<span style="color:var(--red)">评分失败: ' + esc(e.message || '') + '</span>';
     document.getElementById('chSubmitBtn').disabled = false;
   }
 }
 
 // 生成 Charade 详细反馈 HTML（多维度评分，类似 Chat 反馈结构）
-function showCharadeDetailedFeedback(obj, correct) {
+function showCharadeDetailedFeedback(obj, correct, reveal = true) {
   if (!obj) {
-    showModuleFeedback('charade', chState.word, '<div class="pf-item red">⚠️ 评分解析失败，请重试</div>');
+    showModuleFeedback('charade', chState.word, '<div class="pf-item red">⚠️ 评分解析失败，请重试</div>', !reveal, reveal);
     return;
   }
   const title = chState.word + (correct ? ' ✓' : ' ✗') + ' · 第 ' + chState.rounds + ' 轮';
@@ -243,7 +250,7 @@ function showCharadeDetailedFeedback(obj, correct) {
   // 11. 目标词
   html += '<div class="pf-section"><div class="pf-title">🎯 目标词</div><div class="pf-highlight md-content"><b>' + esc(chState.word) + '</b>' + (chState.hint ? ' — ' + renderMD(chState.hint) : '') + '</div></div>';
 
-  showModuleFeedback('charade', title, html);
+  showModuleFeedback('charade', title, html, !reveal, reveal);
 }
 
 function charadeImprove() {
@@ -270,6 +277,7 @@ function charadeSkip() {
 // ============================================================
 let clState = null; // {questions:[{sentence, options:[], answer}], candidates}
 let clSource = 'vocab'; // vocab | ai
+let clRequestVersion = 0;
 let clScore = { correct: 0, total: 0 };
 let clChoices = {}; // {questionIndex: optionIndex}
 
@@ -296,10 +304,22 @@ function clozeSource(src) {
   clSource = src;
   document.getElementById('clozeVocabBtn').classList.toggle('active', src === 'vocab');
   document.getElementById('clozeAiBtn').classList.toggle('active', src === 'ai');
-  clozeNext();
+  clozeNext(true);
 }
 
-async function clozeNext() {
+async function clozeNext(generate = false) {
+  const version = ++clRequestVersion;
+  if (currentMode === 'game' && currentGameTab === 'cloze') resetAnalysisForMode('game');
+  if (!generate && typeof questionBankEntries === 'function') {
+    const entries = questionBankEntries('eleven-ten');
+    const selected = getSetting('questionGameElevenTenSelection', '');
+    const item = pendingElevenTenBankItem || entries.find(row => row.id === selected) || entries[0];
+    pendingElevenTenBankItem = null;
+    if (item) {
+      loadElevenTenBankItem(item);
+      return;
+    }
+  }
   clChoices = {};
   clState = null;
   document.getElementById('clozeQuestions').innerHTML = '<div style="text-align:center;padding:40px;color:var(--text2)">⏳ 加载题目...</div>';
@@ -315,13 +335,13 @@ async function clozeNext() {
     const shuffled = [...vocab].sort(() => Math.random() - 0.5).slice(0, 10);
     const picks = shuffled.map(v => ({ word: v.word, meaning: v.translation || v.meaning || '' }));
     // 用 AI 生成 10 个含 these words 的句子（每句填空）
-    await clGenerateFromVocab(picks);
+    await clGenerateFromVocab(picks, version);
   } else {
-    await clGenerateFromAI();
+    await clGenerateFromAI(version);
   }
 }
 
-async function clGenerateFromVocab(picks) {
+async function clGenerateFromVocab(picks, version) {
   const wordsList = picks.map(p => p.word).join(', ');
   const prompt = 'You are creating a Shanghai Gaokao English cloze test (11-choose-10 style) using the following vocabulary words: ' + wordsList + '\n\nFor EACH of these 10 words, write one natural English sentence that uses the word (or a clear inflection of it), with the word itself replaced by "____". The sentence should be natural Gaokao-level English.\n\nReturn ONLY valid JSON:\n{\n  "items": [\n    { "sentence": "The new policy has had a profound ____ on the environment.", "answer": "impact" }\n  ]\n}\nEach answer should match one of the given words (case-insensitive, allow inflections like impacts/impacted).';
   try {
@@ -329,6 +349,7 @@ async function clGenerateFromVocab(picks) {
       { role: 'system', content: prompt + '\n\nNo markdown, no thinking, only valid JSON.' },
       { role: 'user', content: 'Generate 10 cloze sentences using these words.' }
     ], { temperature: 0.6, maxTokens: 3000 });
+    if (version !== clRequestVersion) return;
     const obj = smartParseJSON(raw);
     if (!obj || !Array.isArray(obj.items) || obj.items.length < 10) {
       document.getElementById('clozeQuestions').innerHTML = '<div style="padding:20px;color:var(--red)">AI 生成失败，请重试</div>';
@@ -348,7 +369,7 @@ async function clGenerateFromVocab(picks) {
     });
     clAddDistractorAndRender(questions, picks);
   } catch (e) {
-    document.getElementById('clozeQuestions').innerHTML = '<div style="padding:20px;color:var(--red)">AI 生成失败: ' + esc(e.message) + '</div>';
+    if (version === clRequestVersion) document.getElementById('clozeQuestions').innerHTML = '<div style="padding:20px;color:var(--red)">AI 生成失败: ' + esc(e.message) + '</div>';
   }
 }
 
@@ -361,13 +382,14 @@ function clBuildFromPicks(picks) {
   clAddDistractorAndRender(questions, picks);
 }
 
-async function clGenerateFromAI() {
+async function clGenerateFromAI(version) {
   const prompt = 'Generate a Shanghai Gaokao English cloze test (11-choose-10 style). Create 10 sentences at Gaokao difficulty. Each sentence should have one blank. Then create an 11th word that does NOT fit any sentence (the distractor).\n\nReturn ONLY valid JSON:\n{\n  "items": [\n    { "sentence": "...____...", "answer": "impact" }\n  ],\n  "distractor": "harmony"\n}\nMake the answers common CET-6 / Gaokao vocabulary words.';
   try {
     const raw = await callAPI([
       { role: 'system', content: prompt + '\n\nNo markdown, no thinking, only valid JSON.' },
       { role: 'user', content: 'Generate the cloze.' }
     ], { temperature: 0.7, maxTokens: 3000 });
+    if (version !== clRequestVersion) return;
     const obj = smartParseJSON(raw);
     if (!obj || !Array.isArray(obj.items) || obj.items.length < 10) {
       document.getElementById('clozeQuestions').innerHTML = '<div style="padding:20px;color:var(--red)">AI 生成失败，请重试</div>';
@@ -378,7 +400,7 @@ async function clGenerateFromAI() {
     const questions = items.map(it => ({ sentence: it.sentence, options: [it.answer], answer: it.answer, meaning: '' }));
     clAddDistractorAndRender(questions, [distractor]);
   } catch (e) {
-    document.getElementById('clozeQuestions').innerHTML = '<div style="padding:20px;color:var(--red)">AI 生成失败: ' + esc(e.message) + '</div>';
+    if (version === clRequestVersion) document.getElementById('clozeQuestions').innerHTML = '<div style="padding:20px;color:var(--red)">AI 生成失败: ' + esc(e.message) + '</div>';
   }
 }
 
@@ -397,6 +419,13 @@ function clAddDistractorAndRender(questions, picks) {
     distractor = cand ? cand.word : 'extra';
   }
   clState = { questions, distractor, answers: questions.map(q => q.answer) };
+  if (typeof beginLearningTiming === 'function') beginLearningTiming(clState, questions.length);
+  const savedBank = getSetting('questionBank:eleven-ten', []);
+  const nextBank = [{ id: 'eleven-ten:' + Date.now().toString(36), title: '11选10 · ' + new Date().toLocaleDateString(), category: clSource === 'vocab' ? '生词本生成' : 'AI 生成', questions, distractor, answers: questions.map(q => q.answer) }, ...(Array.isArray(savedBank) ? savedBank : [])].slice(0, 120);
+  Object.assign(clState, { id: nextBank[0].id, title: nextBank[0].title });
+  setSetting('questionBank:eleven-ten', nextBank);
+  setSetting('questionGameElevenTenSelection', nextBank[0].id);
+  if (typeof renderElevenTenBankControls === 'function') renderElevenTenBankControls();
   clRenderCandidates();
   clRenderQuestions();
 }
@@ -405,7 +434,7 @@ function clRenderCandidates() {
   if (!clState) return;
   const all = [...clState.answers, clState.distractor];
   // 随机排序
-  const shuffled = [...all].sort(() => Math.random() - 0.5);
+  const shuffled = clState.options || [...all].sort(() => Math.random() - 0.5);
   const wrap = document.getElementById('clozeCandidates');
   wrap.innerHTML = shuffled.map((opt, idx) => {
     return '<span class="cloze-cand" data-opt="' + esc(opt) + '" data-action="cloze-pick" data-arg1="' + esc(opt) + '">' + esc(opt) + '</span>';
@@ -415,6 +444,26 @@ function clRenderCandidates() {
 function clRenderQuestions() {
   if (!clState) return;
   const wrap = document.getElementById('clozeQuestions');
+  if (clState.passage) {
+    const gaps = clState.questions.map((question, index) => {
+      const chosen = clChoices[index];
+      const options = clState.options.map(word => '<option value="' + esc(word) + '"' +
+        (word === chosen ? ' selected' : '') + (word !== chosen && Object.values(clChoices).includes(word) ? ' disabled' : '') +
+        '>' + esc(word) + '</option>').join('');
+      return '<span class="reading-inline-control"><span class="reading-gap-number">' + (index + 1) +
+        '</span><select aria-label="第 ' + (index + 1) + ' 空" data-action="cloze-exam-gap" data-gap-index="' + index +
+        '"><option value="">选择</option>' + options + '</select></span>';
+    });
+    wrap.innerHTML = '<article class="qg-passage reading-inline-copy">' + clState.passage.split('\n\n').map(part =>
+      '<p>' + renderImportedExamText(part).replace(/\[(\d+)\]/g, (_, number) => gaps[Number(number) - 1] || '') + '</p>').join('') + '</article>';
+    wrap.querySelectorAll('[data-gap-index]').forEach(select => select.addEventListener('change', () => {
+      if (select.value) markLearningResponse(clState, Number(select.dataset.gapIndex));
+      if (select.value) clChoices[select.dataset.gapIndex] = select.value;
+      else delete clChoices[select.dataset.gapIndex];
+      clRenderQuestions();
+    }));
+    return;
+  }
   wrap.innerHTML = clState.questions.map((q, i) => {
     const chosen = clChoices[i];
     const blank = chosen !== undefined
@@ -458,6 +507,7 @@ function clPickCandidate(el, opt) {
   // 找到当前第一个空白题填入
   const emptyIdx = clState.questions.findIndex((_, i) => clChoices[i] === undefined);
   if (emptyIdx < 0) { toastMsg('所有空格已填满'); return; }
+  markLearningResponse(clState, emptyIdx);
   clChoices[emptyIdx] = opt;
   // 标记其他候选的 used 状态
   const usedAfter = new Set(Object.values(clChoices).map(clNormalize));
@@ -467,6 +517,8 @@ function clPickCandidate(el, opt) {
 
 function submitCloze() {
   if (!clState) return;
+  if (clState.lastAttempt) { openGamePracticeRecord(clState.lastAttempt.id); return; }
+  if (clState.answersRevealed) { toastMsg('已查看答案，这组不计入练习记录'); return; }
   const total = clState.questions.length;
   const filled = Object.keys(clChoices).length;
   if (filled < total) { toastMsg('还有 ' + (total - filled) + ' 个空格未填'); return; }
@@ -479,22 +531,21 @@ function submitCloze() {
   clScore.correct += correct;
   clRenderScore();
   clRenderQuestions();
-  // 显示每题对错 + 反馈到右侧
-  let html = pfHero(correct + ' / ' + total, '正确率');
-  html += pfSection('📝 逐题答案', '<div class="pf-list">' + clState.questions.map((q, i) => {
-    const ok = clNormalize(clChoices[i]) === clNormalize(q.answer);
-    const tone = ok ? 'green' : 'red';
-    return '<div class="pf-item ' + tone + '"><div class="md-content">' + renderMD(q.sentence) + '</div>' +
-      '<div style="margin-top:4px;font-size:12px">' +
-      '<span style="color:' + (ok ? 'var(--green)' : 'var(--red)') + '">你的: <b>' + esc(clChoices[i] || '(空)') + '</b></span>' +
-      ' · <span style="color:var(--green)">答案: <b>' + esc(q.answer) + '</b></span></div></div>';
-  }).join('') + '</div>');
-  showModuleFeedback('cloze', correct + '/' + total, html);
+  saveGamePracticeAttempt(clState, {
+    type: 'eleven-ten', title: clState.title, exerciseId: clState.id, passage: clState.passage,
+    options: clState.options || [...clState.answers, clState.distractor], score: correct, maxScore: total,
+    rows: clState.questions.map((q, i) => ({
+      number: i + 1, question: q.sentence, response: clChoices[i], expected: q.answer,
+      correct: clNormalize(clChoices[i]) === clNormalize(q.answer), note: q.explanation,
+      responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(clState, i) : null
+    }))
+  });
   toastMsg(correct === total ? '🎉 全对！' : '📝 已评分，查看右侧');
 }
 
 function clozeShowAnswers() {
   if (!clState) return;
+  clState.answersRevealed = true;
   clState.questions.forEach(q => q.showCorrect = true);
   // 自动填入正确答案
   clState.questions.forEach((q, i) => clChoices[i] = q.answer);
@@ -743,4 +794,5 @@ function wlSubmit() {
   wlRenderKeyboard();
   wlUpdateStatus();
 }
+
 

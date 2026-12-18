@@ -8,13 +8,13 @@
 
 const { sendJson } = require('../helpers');
 const { getUsageSummary, clearUsage, giftQuotaForUser } = require('../services/usage');
-const { MINIMAX_KEY, ELEVEN_KEY, MINIMAX_BASE, BACKUP_INTERVAL_MIN } = require('../config');
+const { MINIMAX_KEY, ELEVEN_KEY, MINIMAX_BASE, BACKUP_INTERVAL_MIN, AIHUB8_MODEL } = require('../config');
 
 function usageGet(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const days = url.searchParams.get('days');
   try {
-    sendJson(res, 200, { ...getUsageSummary(req.uid, days), quota: giftQuotaForUser(req.uid) }, req);
+    sendJson(res, 200, { ...getUsageSummary(req.uid, days), quota: giftQuotaForUser(req.uid), platformModel: AIHUB8_MODEL() }, req);
   } catch (e) {
     sendJson(res, 500, { error: 'usage query failed', detail: e.message }, req);
   }
@@ -73,3 +73,4 @@ function privacyGet(req, res) {
 }
 
 module.exports = { usageGet, usageClear, privacyGet };
+
