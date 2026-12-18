@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN" id="top">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AI 英语对话教练使用指南：快速开始、对话反馈、阅读、翻译筛选与历史、写作、Game、FSRS 复习和故障排查。">
+  <title>使用指南 · AI 英语对话教练</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fff;
+      --ink: #182438;
+      --muted: #506077;
+      --line: #dfe6f0;
+      --accent: #254cc0;
+      --tint: #f1f5ff;
+      font: 100%/1.8 Inter, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; overflow-wrap: anywhere; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    a:hover { text-decoration-thickness: .14em; }
+    a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    :target { scroll-margin-block-start: 1.15rem; }
+    .skip { position: absolute; left: 1rem; top: -10rem; padding: .45rem .8rem; background: var(--paper); }
+    .skip:focus { top: .5rem; z-index: 2; }
+    .shell { width: min(71rem, calc(100% - 3rem)); margin-inline: auto; }
+    .bar { border-bottom: 1px solid var(--line); }
+    .bar-inner { min-height: 4rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; flex-wrap: wrap; padding-block: .6rem; }
+    .brand { display: inline-flex; align-items: center; gap: .75rem; font-weight: 700; }
+    .mark { display: grid; place-items: center; width: 2.1rem; aspect-ratio: 1; border-radius: .55rem; background: var(--accent); color: white; font-size: .72rem; letter-spacing: .02em; }
+    .back { padding: .25rem .7rem; border: 1px solid var(--line); border-radius: .45rem; font-size: .9rem; font-weight: 650; text-decoration: none; }
+    .back:hover, .toc a:hover { background: var(--tint); }
+    .layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); align-items: start; gap: clamp(2rem, 6vw, 5.5rem); padding-block: clamp(2rem, 5vw, 4.3rem) 4rem; }
+    .toc { position: sticky; top: 1.15rem; padding-right: 1rem; border-right: 1px solid var(--line); font-size: .92rem; }
+    .toc h2 { font-size: .82rem; margin: 0 0 .55rem; color: var(--muted); }
+    .toc ul { list-style: none; padding: 0; margin: 0; }
+    .toc a { display: block; padding: .28rem .55rem; border-radius: .35rem; text-decoration: none; }
+    .mobile-toc { display: none; }
+    main { max-width: 47rem; min-width: 0; }
+    .intro { padding-bottom: 1.65rem; }
+    h1, h2, h3 { line-height: 1.32; }
+    h1 { font-size: clamp(2.15rem, 4.5vw, 3.3rem); letter-spacing: -.035em; margin: 0 0 .8rem; }
+    .lead { font-size: 1.12rem; max-width: 38rem; }
+    p, ul, ol, dl { margin-block: .62rem 1rem; }
+    p, li, dd { color: var(--muted); }
+    strong { color: var(--ink); }
+    ul, ol { padding-inline-start: 1.5em; }
+    li + li { margin-top: .3rem; }
+    section { border-top: 1px solid var(--line); padding-block: 1.6rem 1.45rem; }
+    section h2 { font-size: clamp(1.38rem, 3vw, 1.8rem); margin: 0 0 .7rem; }
+    section h3 { font-size: 1.06rem; margin: 1.35rem 0 .35rem; }
+    .intro > :last-child, section > :last-child { margin-bottom: 0; }
+    .jump { font-size: .95rem; }
+    .callout { border-inline-start: 3px solid var(--accent); border-radius: 0 .4rem .4rem 0; background: var(--tint); padding: .7rem .9rem; }
+    dt { font-weight: 700; }
+    dd { margin: .08rem 0 .75rem; }
+    code, kbd { font: .88em/1.5 ui-monospace, Consolas, monospace; background: var(--tint); color: var(--ink); border-radius: .25rem; padding: .12em .35em; }
+    footer { border-top: 1px solid var(--line); padding-top: 1.15rem; font-size: .9rem; }
+    @media (max-height: 38rem) { .toc { position: static; } }
+    @media (max-width: 52rem) {
+      .shell { width: min(47rem, calc(100% - 2rem)); }
+      .layout { display: block; }
+      .toc { display: none; }
+      .mobile-toc { display: block; margin: 0 0 1.3rem; padding: .5rem .85rem; border: 1px solid var(--line); border-radius: .55rem; }
+      .mobile-toc summary { color: var(--accent); font-weight: 650; cursor: pointer; }
+      .mobile-toc ul { margin-block: .45rem; }
+      .mobile-toc a { display: inline-block; padding-block: .15rem; }
+    }
+    @media print {
+      .bar, .toc, .mobile-toc, .skip, .jump, footer { display: none; }
+      .shell, main { width: auto; max-width: none; }
+      .layout { display: block; padding: 0; }
+      h2, h3, dt { break-after: avoid; }
+      p, li, dd { color: #222; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#guide">跳到正文</a>
+  <header class="bar">
+    <div class="shell bar-inner">
+      <span class="brand"><span class="mark" aria-hidden="true">EN</span>AI 英语对话教练</span>
+      <a class="back" href="./">返回应用</a>
+    </div>
+  </header>
+  <div class="shell layout">
+    <nav class="toc" aria-labelledby="toc-title">
+      <h2 id="toc-title">本页目录</h2>
+      <ul>
+        <li><a href="#start">快速开始</a></li>
+        <li><a href="#chat">Chat 对话与划词</a></li>
+        <li><a href="#reading">Reading 文章阅读</a></li>
+        <li><a href="#translation">Translation 中译英</a></li>
+        <li><a href="#writing">Writing 作文</a></li>
+        <li><a href="#game">Game 考试练习</a></li>
+        <li><a href="#study">学习中心与 FSRS</a></li>
+        <li><a href="#settings">账户、设置与反馈</a></li>
+        <li><a href="#troubleshoot">常见问题</a></li>
+      </ul>
+    </nav>
+    <main id="guide">
+      <header class="intro">
+        <h1>使用指南</h1>
+        <p class="lead">从第一次作答到查找评分和安排复习。用目录进入对应模块，也可以用浏览器的页面查找定位按钮名称或错误提示。</p>
+        <p class="jump"><a href="#translation-history">查看翻译历史</a> · <a href="#translation-filters">设置抽题条件</a> · <a href="#troubleshoot">排查故障</a></p>
+      </header>
+      <details class="mobile-toc">
+        <summary>本页目录</summary>
+        <nav aria-label="移动端帮助目录">
+          <ul>
+            <li><a href="#start">快速开始</a></li>
+            <li><a href="#chat">Chat 对话与划词</a></li>
+            <li><a href="#reading">Reading 文章阅读</a></li>
+            <li><a href="#translation">Translation 中译英</a></li>
+            <li><a href="#writing">Writing 作文</a></li>
+            <li><a href="#game">Game 考试练习</a></li>
+            <li><a href="#study">学习中心与 FSRS</a></li>
+            <li><a href="#settings">账户、设置与反馈</a></li>
+            <li><a href="#troubleshoot">常见问题</a></li>
+          </ul>
+        </nav>
+      </details>
+      <section id="start">
+        <h2>快速开始</h2>
+        <ol>
+          <li>登录后从首页打开想练习的模块。例如，练高考中译英可进入 <strong>Translation</strong>，做阅读题可在 <strong>Game</strong> 中选择题型。</li>
+          <li>选题或输入材料，完成作答后提交。翻译和作文的评分显示在右侧「反馈」面板。手机上可用面板入口打开反馈。</li>
+          <li>使用右侧「题库」主动选题，或者使用练习区的「下一题」抽题。近期作答可从对应模块的历史入口回看。</li>
+        </ol>
+        <p class="callout">本指南对应开发版。题型、评分设置和复习方式以你所在版本实际显示的选项为准。</p>
+      </section>
+      <section id="chat">
+        <h2>Chat 对话与划词</h2>
+        <h3>发起对话和查看反馈</h3>
+        <p>点「新对话」开始练习，或从会话列表打开旧对话。发送英文消息后，点选自己的消息，在「反馈」中查看该条消息的纠错、用词和表达建议。</p>
+        <h3>查词和保存生词</h3>
+        <p>在正文或反馈中选中英文，使用划词弹窗查看释义。也可在右侧词典中直接输入单词或短语查询。遇到值得复习的词，可通过弹窗或词典里的「生词本」操作保存。</p>
+      </section>
+      <section id="reading">
+        <h2>Reading 文章阅读</h2>
+        <ol>
+          <li>在 Reading 点「切换文章」，从可用来源挑选文章，或粘贴自己的英文材料并点「开始阅读」。</li>
+          <li>阅读时可选中词句查询释义。需要听原文时点「朗读」，需要记录时使用阅读笔记。</li>
+          <li>如果目标是做阅读题，进入 <a href="#game">Game 考试练习</a>，按题型选文章和题目。</li>
+        </ol>
+      </section>
+      <section id="translation">
+        <h2>Translation 中译英</h2>
+        <h3 id="translation-answer">选题、作答和评分</h3>
+        <p>选「题库」后可按分类抽题，或从右侧题库点开指定题目。选「AI 出题」可生成新的中文句子。若题面有必用词，按题意使用并检查词形、大小写。写好英文译文后点「提交」，在右侧查看分数、改进建议和译文。「显示参考答案」可单独查看已有参考译文。</p>
+        <h3 id="translation-filters">练习范围、历史最高分和正则</h3>
+        <dl>
+          <dt>练习范围</dt>
+          <dd>「只做新题」抽未作答的题，「只做旧题」抽做过的题，「都做」包含两类。</dd>
+          <dt>历史最高分低于指定值</dt>
+          <dd>在「筛选条件」中开启并输入 0–10 分。旧题的历史最高分必须严格低于阈值，等于阈值会排除。新题没有历史分数，是否纳入由「练习范围」决定。</dd>
+          <dt>正则匹配题目</dt>
+          <dd>同时搜索中文题目、参考译文和必用词，忽略大小写。直接输入表达式，例如 <code>环保|环境</code> 匹配任一关键词，<code>^随着</code> 匹配以「随着」开头的中文题目。上限为 200 个字符，清空输入即可关闭。</dd>
+        </dl>
+        <p>筛选条件同时生效。若无题可抽，先改为「都做」，关闭分数条件并清空正则，再逐项加回所需条件。自定义翻译题可通过「导入」加载 JSON，或通过「导出」保存题库内容。</p>
+        <h3 id="translation-history">回看历史作答</h3>
+        <ol>
+          <li>点作答区下方的「历史」展开记录。</li>
+          <li>点一条记录，在右侧「反馈」查看对应的题目、作答和已保存的评分反馈。打开历史记录无需重新评分。</li>
+          <li>要重做指定题目，可从右侧「题库」选中它，再编辑并提交译文。</li>
+        </ol>
+        <p>部分旧记录只有题库保存的最近一次作答和分数，能显示的反馈取决于当时保存了哪些内容。</p>
+      </section>
+      <section id="writing">
+        <h2>Writing 作文</h2>
+        <ol>
+          <li>输入题目、选择建议题目，或上传题目图片。若当前版本有作文题库，也可从题库载入题目。</li>
+          <li>按题意完成英文作文后提交。反馈区提供综合评分、语法和用词修改，以及示例表达。</li>
+          <li>有内联批注时，可在原文中定位对应问题。点「返回编辑」继续修改。</li>
+        </ol>
+      </section>
+      <section id="game">
+        <h2>Game 考试练习</h2>
+        <h3>按题型练习</h3>
+        <p>在 Game 顶部选择题型。开发版可用题型以页面为准，包括阅读、完形、11选10、语法填空、六选四、听力、口语和概要写作。模块提供题库时，可选具体篇目后作答。听力用页面播放器，口语录音需允许麦克风权限。</p>
+        <h3 id="game-rss">超级阅读与 RSS 时文</h3>
+        <p>在「超级阅读」选文章来源、题型和题数，再点「生成题组」。选择「RSS 时文」会尝试读取媒体的完整英文正文。可在「设置 → 阅读练习 → 时文来源」查看可选媒体。若媒体正文不可获取或长度不足，页面会提示并使用预置文章。</p>
+        <p>有可导出题组时，可使用「打印 / PDF」「Word」或「长图」保存练习。</p>
+        <h3>概要写作</h3>
+        <p>选择篇目，读懂原文主旨和关键论点，按题目规定用英文写摘要。提交后查看内容和语言反馈。</p>
+      </section>
+      <section id="study">
+        <h2>学习中心与 FSRS</h2>
+        <p>学习中心的「复习与 Anki」汇总待复习卡片和推送任务，「学习概览」可查看练习统计。生词本用于维护保存的单词和释义，薄弱点用于回看反复出现的问题。</p>
+        <h3 id="fsrs">网页复习流程</h3>
+        <ol>
+          <li>进入「学习中心 → 复习与 Anki」，点「开始网页复习」。若该版本需要连接桌面 Anki，请先打开 Anki 并确认 AnkiConnect 可连接。</li>
+          <li>按题面完成看英文回想、看中文默写或其他题型，查看答案后按实际掌握情况评分。</li>
+          <li>网页 FSRS 中的「上一题」可回看已评分卡片。若题面缺少有效释义并出现「跳过此卡」，可跳过该张再继续复习。</li>
+        </ol>
+      </section>
+      <section id="settings">
+        <h2>账户、设置与反馈</h2>
+        <p>通过应用顶部的设置入口管理账户资料、语言学习偏好、模型、阅读和评分规则。若使用多个设备，请确认登录的是同一账户，并检查页面同步状态。</p>
+        <h3 id="report">提交故障或建议</h3>
+        <ol>
+          <li>回到应用，打开「设置 → 帮助与反馈 → 提交反馈」。</li>
+          <li>选择反馈类别，说明出现问题的模块、版本、时间、操作步骤和完整错误提示。提交前删去密码、API 密钥等敏感信息。</li>
+          <li>可重新打开反馈窗口，在「历史反馈」查看处理状态和回复。</li>
+        </ol>
+      </section>
+      <section id="troubleshoot">
+        <h2>常见问题</h2>
+        <dl>
+          <dt>提交了译文，在哪里看评分？</dt>
+          <dd>打开右侧「反馈」，用评分面板的上一题、下一题切换当前会话的评分，或从下方「历史」点选已保存的记录。若刚提交，请先等「评分中」状态结束。</dd>
+          <dt>翻译题库有题，为什么下一题抽不到？</dt>
+          <dd>抽题还受分类、练习范围、最高分和正则影响。先按 <a href="#translation-filters">抽题条件</a> 的步骤清除限制，再检查分类中是否有可做的题。</dd>
+          <dt>评分失败、限流或结果格式不完整怎么办？</dt>
+          <dd>先复制自己的作答以便保留。若页面提供「重试评分」，可稍后使用。反复失败时，按 <a href="#report">反馈步骤</a> 记录错误和时间。</dd>
+          <dt>选中文字发出了查词请求，但没有显示结果怎么办？</dt>
+          <dd>可先把同一词句粘贴到词典直接查询。报障时注明是在正文、对话还是右侧反馈中划词，并说明弹窗是否出现。</dd>
+          <dt>网页复习没有题或无法开始怎么办？</dt>
+          <dd>先检查待复习数和当前复习方式。使用桌面 Anki 时检查连接，使用网页 FSRS 时记录页面显示的队列或连接提示。</dd>
+        </dl>
+      </section>
+      <footer><a href="#top">返回页首</a> · <a href="./">返回应用</a></footer>
+    </main>
+  </div>
+</body>
+</html>
+

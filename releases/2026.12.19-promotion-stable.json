@@ -1,0 +1,12 @@
+{
+  "version": "2026.12.19-promotion-stable",
+  "channel": "stable",
+  "action": "release",
+  "status": "active",
+  "releasedAt": "2026-12-18T16:19:17.136304+00:00",
+  "note": "将本轮发布前线上 dev 晋升至 stable，包含该时点的 FSRS 卡片复习、学习记录和音乐播放器。已核对服务、资源挂载及渠道独立的发布记录。",
+  "source": "dev",
+  "commit": "b538e6632441de0ff1cac60264547e93d8ce3834",
+  "snapshot": "/var/lib/ai-english/releases/20261219-promotion/dev",
+  "sourceCommit": "b538e6632441de0ff1cac60264547e93d8ce3834"
+}

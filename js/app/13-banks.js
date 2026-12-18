@@ -6,9 +6,9 @@
 ============================================================ */
 /* ---------- Init ---------- */
 function updateDifficulty() {
-  currentLevel = parseInt(document.getElementById('difficulty').value);
-  const labels = ['', 'CET-初', 'CET-初', 'CET-4', 'CET-4', 'CET-5', 'CET-6', 'CET-6+', 'CET-7', 'CET-8', 'CET-8+'];
-  document.getElementById('diffLabel').textContent = labels[currentLevel] || currentLevel;
+  currentLevel = Math.max(1, Math.min(6, parseInt(document.getElementById('difficulty').value, 10) || 4));
+  const level = CEFR_LEVELS[currentLevel - 1] || CEFR_LEVELS[3];
+  document.getElementById('diffLabel').textContent = level.code;
 }
 /* ============================================================
    首页 + 六大功能模块：Chat / Reading / Practice / Writing / Translation / Game
@@ -147,11 +147,12 @@ const TRANSLATION_RULES = {
 function getTranslationRuleVersion() {
   const v = getSetting('translationRuleVersion', null);
   if (v && TRANSLATION_RULES[v]) return v;
-  // 默认：当前题库来自「上海高考」（含必用词）→ 高考版；否则标准版
+  // 高考真题和上海各届模拟考翻译都使用高考式规则。
   const sel = document.getElementById('trCategorySelect');
   const catKey = (sel && sel.value) || (currentTranslation && currentTranslation._catKey) || '';
-  if (typeof catKey === 'string' && /上海高考/i.test(catKey)) return 'gaokao';
-  if (currentTranslation && currentTranslation._catKey && /上海高考/i.test(currentTranslation._catKey)) return 'gaokao';
+  const labels = [catKey, TRANSLATION_BANK[catKey] && TRANSLATION_BANK[catKey].label,
+    currentTranslation && currentTranslation._catKey].filter(Boolean);
+  if (labels.some(label => /上海.*(?:高考|一模|二模|三模|模考)/i.test(String(label)))) return 'gaokao';
   return 'standard';
 }
 
@@ -382,6 +383,17 @@ function mergeShGaokaoBank() {
     if (TRANSLATION_BANK[k]) continue; // 不覆盖已有分类
     TRANSLATION_BANK[k] = window.SH_GAOKAO_BANK[k];
   }
+  const normalize = prompt => String(prompt || '').replace(/[（(][^()（）]*[)）]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+  const seen = new Set(Object.values(TRANSLATION_BANK).flatMap(bank => bank.items.map(item => normalize(item.zh))));
+  for (const item of window.SHANGHAI_PRACTICE_BANK?.translate || []) {
+    const key = 'sh-paper:' + item.category;
+    const clean = normalize(item.prompt);
+    if (seen.has(clean)) continue;
+    seen.add(clean);
+    (TRANSLATION_BANK[key] ||= { label: item.category, items: [] }).items.push({
+      zh: item.prompt, ref: item.ref, paperTitle: item.paperTitle
+    });
+  }
 }
 const CHARADE_BANK = [
   { word: 'penguin', hint: 'a black and white bird that cannot fly' },
@@ -418,26 +430,66 @@ const SLASH_COMMANDS = [
 ];
 
 function hideSlashMenu() {
-  const menu = document.getElementById('slashMenu');
-  if (menu) menu.style.display = 'none';
+  for (const id of ['slashMenu', 'dictSlashMenu']) {
+    const menu = document.getElementById(id);
+    if (menu) menu.style.display = 'none';
+  }
 }
 
-function renderSlashMenu(query) {
-  const menu = document.getElementById('slashMenu');
+function renderSlashMenu(query, inputId) {
+  inputId = inputId || 'userInput';
+  const menu = document.getElementById(inputId === 'dictInput' ? 'dictSlashMenu' : 'slashMenu');
   if (!menu) return;
+  hideSlashMenu();
   const q = String(query || '').toLowerCase();
-  const items = SLASH_COMMANDS.filter(c => c.name.includes(q) || c.description.includes(q));
-  if (!items.length) { hideSlashMenu(); return; }
-  menu.innerHTML = items.map((c, i) => `<button class="slash-item" data-command="${esc(c.name)}" data-action="choose-slash-command" data-arg1="${esc(c.name)}"><strong>${esc(c.name)}</strong>${c.alias ? `<small>${esc(c.alias)}</small>` : ''}<span>${esc(c.description)}</span></button>`).join('');
+  const commands = inputId === 'dictInput' ? SLASH_COMMANDS.filter(c => ['/ask', '/translate'].includes(c.name)) : SLASH_COMMANDS;
+  const items = commands.filter(c => c.name.includes(q) || c.description.includes(q) || (c.alias && c.alias.includes(q)));
+  if (!items.length) { menu.style.display = 'none'; return; }
+  menu.innerHTML = items.map(c => `<button type="button" class="slash-item" data-command="${esc(c.name)}" data-action="choose-slash-command" data-arg1="${esc(c.name)}" data-target-input="${esc(inputId)}"><strong>${esc(c.name)}</strong>${c.alias ? `<small>${esc(c.alias)}</small>` : ''}<span>${esc(c.description)}</span></button>`).join('');
   menu.style.display = 'block';
 }
 
-function chooseSlashCommand(command) {
-  const input = document.getElementById('userInput');
+function chooseSlashCommand(command, inputId) {
+  inputId = inputId || 'userInput';
+  const input = document.getElementById(inputId);
   if (!input) return;
   input.value = command + ' ';
   input.focus();
-  hideSlashMenu();
+  const menu = document.getElementById(inputId === 'dictInput' ? 'dictSlashMenu' : 'slashMenu');
+  if (menu) menu.style.display = 'none';
+}
+
+function bindSlashMenuInput(inputId) {
+  const input = document.getElementById(inputId);
+  const menu = document.getElementById(inputId === 'dictInput' ? 'dictSlashMenu' : 'slashMenu');
+  if (!input || !menu || input.dataset.slashBound) return;
+  input.dataset.slashBound = '1';
+  const update = () => {
+    if (/^\/[a-zA-Z-]*$/.test(input.value)) renderSlashMenu(input.value.slice(1), inputId);
+    else menu.style.display = 'none';
+  };
+  input.addEventListener('input', update);
+  input.addEventListener('focus', update);
+  const keydown = event => {
+    if (menu.style.display !== 'block' || event.isComposing) return;
+    const buttons = Array.from(menu.querySelectorAll('.slash-item'));
+    if (event.key === 'Escape') {
+      event.preventDefault(); input.focus(); menu.style.display = 'none';
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const index = buttons.indexOf(document.activeElement);
+      const next = index < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next]?.focus();
+    } else if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey) {
+      event.preventDefault();
+      (buttons.includes(document.activeElement) ? document.activeElement : buttons[0])?.click();
+    }
+  };
+  input.addEventListener('keydown', keydown);
+  menu.addEventListener('keydown', keydown);
+  document.addEventListener('click', event => {
+    if (event.target !== input && !menu.contains(event.target)) menu.style.display = 'none';
+  });
 }
 
 function handleSlashCommand(text) {
@@ -472,6 +524,7 @@ function handleSlashCommand(text) {
   }
   return false;
 }
+
 
 
 

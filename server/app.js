@@ -1,6 +1,6 @@
 /* ============================================================
    AI 英语对话教练 - HTTP 组装（server/app.js）
-   - 路由分发（顺序与原 server.js 单体一致，逐条映射到 routes/ 模块）
+   - HTTP 生命周期与鉴权边界；API 由 routes/registry.js 按方法和路径分发
    - 鉴权门槛：除 health / login / music / 静态外全部需要 Bearer token
    - 生命周期：优雅关闭（SIGINT/SIGTERM/SIGBREAK）+ 定时 WAL checkpoint
    ============================================================ */
@@ -8,30 +8,17 @@
 
 const http = require('node:http');
 
-const { corsHeaders, sendJson, readBody } = require('./helpers');
+const { corsHeaders, sendJson } = require('./helpers');
 const { MINIMAX_KEY, ELEVEN_KEY, BACKUP_INTERVAL_MIN } = require('./config');
 const { db, checkpointWal, pruneSessions } = require('./db');
 const { auth, seedUsers } = require('./auth');
 const { startBackupScheduler } = require('./services/backup');
 const logger = require('./services/logger');
 
-const healthRoutes = require('./routes/health');
-const musicRoutes = require('./routes/music');
-const authRoutes = require('./routes/auth');
-const userDataRoutes = require('./routes/user-data');
-const conversationSyncRoutes = require('./routes/conversation-sync');
 const conversationSync = require('./services/conversation-sync');
-const gaokaoRoutes = require('./routes/gaokao');
-const backupRoutes = require('./routes/backup');
-const usageRoutes = require('./routes/usage');
-const keysRoutes = require('./routes/keys');
-const proxyRoutes = require('./routes/proxy');
-const adminRoutes = require('./routes/admin');
-const feedbackRoutes = require('./routes/feedback');
-const weakPointRoutes = require('./routes/weak-points');
-const providerRoutes = require('./routes/providers');
-const readingSourceRoutes = require('./routes/reading-sources');
-const { serveStatic } = require('./routes/static');
+const worldGameRoutes = require('./routes/world-game');
+const { serveStatic, serveGamePage } = require('./routes/static');
+const { dispatchPublic, dispatchAuthenticated } = require('./routes/registry');
 
 /* 启动数据准备：迁移已在 db.js 完成，这里播种默认账户（幂等） */
 seedUsers(db);
@@ -66,25 +53,17 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    // Health（无需鉴权；不返回绝对路径，避免泄露本机布局信息）
-    if (method === 'GET' && pathname === '/api/health') return healthRoutes.healthGet(req, res);
-    // 刷新 Anki 连接缓存
-    if (method === 'GET' && pathname === '/api/health/anki') return healthRoutes.healthAnki(req, res);
-
-    // 背景音乐：列出 music 目录中的音频文件（本地静态资源，无需鉴权）
-    if (method === 'GET' && pathname === '/api/music/list') return musicRoutes.musicList(req, res);
-
-    // 登录（无需鉴权）
-    if (method === 'POST' && pathname === '/api/auth/login') return await authRoutes.login(req, res);
-    if (method === 'GET' && pathname === '/api/auth/register-challenge') return authRoutes.issueRegisterChallenge(req, res);
-    if (method === 'POST' && pathname === '/api/auth/register') return await authRoutes.register(req, res);
-    if (method === 'POST' && pathname === '/api/sync/conversations') return await conversationSyncRoutes.peer(req, res);
+    if (await dispatchPublic(method, pathname, req, res)) return;
 
     if (method === 'GET' && !pathname.startsWith('/api/')) {
+      if (['/', '/english', '/english/'].includes(pathname) && ['dev/world-game', 'beta/world-game'].includes(url.searchParams.get('version'))) {
+        serveGamePage(res);
+        return;
+      }
       // The public reverse-proxy entry is /english?version=dev.  Relative
       // assets must stay under the dev mount instead of resolving to /js/.
       const baseHref = process.env.AI_EN_PUBLIC_BASE || null;
-      serveStatic(res, pathname, baseHref ? { baseHref } : null);
+      serveStatic(res, pathname, { baseHref, request: req });
       return;
     }
 
@@ -95,79 +74,8 @@ const server = http.createServer(async (req, res) => {
     req.username = au.username;
     req.role = au.role || 'user';
 
-    if (method === 'GET' && pathname === '/api/auth/me') return authRoutes.me(req, res);
-    if (method === 'POST' && pathname === '/api/auth/logout') return authRoutes.logout(req, res);
-    // 会话管理：查看本账户活跃会话 / 退出其他设备
-    if (method === 'GET' && pathname === '/api/auth/sessions') return authRoutes.sessions(req, res);
-    if (method === 'POST' && pathname === '/api/auth/revoke-others') return authRoutes.revokeOthers(req, res);
-    // 修改密码：校验旧密码 → 换哈希 → 撤销除当前会话外的所有会话
-    if (method === 'POST' && pathname === '/api/auth/change-password') return await authRoutes.changePassword(req, res);
-    if (method === 'POST' && pathname === '/api/auth/delete') return await authRoutes.deleteAccount(req, res);
-    // Match admin paths before authorization so authenticated users receive a
-    // truthful 403 instead of an indistinguishable 404.
-    if (method === 'GET' && pathname === '/api/admin/users') return adminRoutes.listUsers(req, res);
-    if (method === 'POST' && pathname === '/api/admin/users/update') return await adminRoutes.updateUser(req, res);
-    if (method === 'GET' && pathname === '/api/admin/feedback') return feedbackRoutes.adminList(req, res);
-    if (method === 'POST' && pathname === '/api/admin/feedback/update') return await feedbackRoutes.adminUpdate(req, res);
-    if (method === 'GET' && pathname === '/api/feedback') return feedbackRoutes.list(req, res);
-    if (method === 'POST' && pathname === '/api/feedback') return await feedbackRoutes.create(req, res);
-    if (method === 'POST' && pathname === '/api/weak-points/cluster') return await weakPointRoutes.weakPointsCluster(req, res);
-    if (method === 'GET' && pathname === '/api/reading/sources') return await readingSourceRoutes.sources(req, res);
-
-    // 用户数据读写
-    if (method === 'GET' && pathname === '/api/providers') return providerRoutes.status(req, res);
-    if (method === 'POST' && pathname === '/api/providers') return await providerRoutes.save(req, res);
-    const dbMatch = pathname.match(/^\/api\/db\/(\w+)$/);
-    if (dbMatch) return await userDataRoutes.dbKey(req, res, dbMatch[1]);
-    if (method === 'POST' && pathname === '/api/conversations/delete') return await conversationSyncRoutes.remove(req, res);
-
-    // 高考翻译题库：列出所有试卷（带题数）
-    if (method === 'GET' && pathname === '/api/gaokao/exams') return gaokaoRoutes.gaokaoExams(req, res);
-
-    // 高考翻译题库：单张试卷题目（支持 /api/gaokao/exam/:encodedName 或 /api/gaokao/question/:id）
-    const gaokaoExamMatch = pathname.match(/^\/api\/gaokao\/exam\/(.+)$/);
-    if (method === 'GET' && gaokaoExamMatch) return gaokaoRoutes.gaokaoExam(req, res, gaokaoExamMatch[1]);
-
-    // 单题查询（用于 Anki 推送或详情）
-    const gaokaoQMatch = pathname.match(/^\/api\/gaokao\/question\/(\d+)$/);
-    if (method === 'GET' && gaokaoQMatch) return gaokaoRoutes.gaokaoQuestion(req, res, gaokaoQMatch[1]);
-
-    // 高考翻译题库：查询该用户已推送到 Anki 的题号列表
-    if (method === 'GET' && pathname === '/api/gaokao/pushed') return gaokaoRoutes.gaokaoPushed(req, res);
-
-    // 高考翻译题库：把题目推送到 Anki（直接调 AnkiConnect，复用 ankiCall）
-    if (method === 'POST' && pathname === '/api/gaokao/push-to-anki') return await gaokaoRoutes.gaokaoPushToAnki(req, res);
-
-    // 备份（VACUUM INTO）
-    if (method === 'POST' && pathname === '/api/backup') return backupRoutes.backup(req, res);
-
-    // 用量与隐私中心
-    if (method === 'GET' && pathname === '/api/usage') return usageRoutes.usageGet(req, res);
-    if (method === 'DELETE' && pathname === '/api/usage') return usageRoutes.usageClear(req, res);
-    if (method === 'GET' && pathname === '/api/privacy') return usageRoutes.privacyGet(req, res);
-
-    // 服务与密钥（设置面板；密钥只回传掩码）
-    if (method === 'GET' && pathname === '/api/keys/status') return keysRoutes.keysStatus(req, res);
-    if (method === 'POST' && pathname === '/api/keys/rotate') return await keysRoutes.keysRotate(req, res);
-    if (method === 'POST' && pathname === '/api/keys/rotate-base') return await keysRoutes.keysRotateBase(req, res);
-    const keyTestMatch = pathname.match(/^\/api\/keys\/test\/(\w+)$/);
-    if (method === 'POST' && keyTestMatch) return await keysRoutes.keysTest(req, res, keyTestMatch[1]);
-
-    // MiniMax chat（非流式）
-    if (method === 'POST' && pathname === '/api/proxy/chat') return await proxyRoutes.chat(req, res);
-
-    // MiniMax chat（流式 SSE）
-    if (method === 'POST' && pathname === '/api/proxy/chat/stream') return await proxyRoutes.chatStream(req, res);
-
-    // MiniMax web search
-    if (method === 'POST' && pathname === '/api/proxy/websearch') return await proxyRoutes.websearch(req, res);
-
-    // ElevenLabs TTS
-    const ttsMatch = pathname.match(/^\/api\/proxy\/tts\/([\w-]+)$/);
-    if (method === 'POST' && ttsMatch) return await proxyRoutes.tts(req, res, ttsMatch[1]);
-
-    // AnkiConnect 代理
-    if (method === 'POST' && pathname === '/api/proxy/anki') return await proxyRoutes.ankiProxy(req, res);
+    // Routes are declared by method and path in routes/registry.js.
+    if (await dispatchAuthenticated(method, pathname, req, res)) return;
 
     // 静态
     if (method === 'GET') { serveStatic(res, pathname); return; }
@@ -199,34 +107,42 @@ let shuttingDown = false;
 function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
+  const workersDrained = worldGameRoutes.stopWorker();
   logger.info(`收到 ${signal}，正在优雅关闭...`);
   clearInterval(sessionTimer);
   clearInterval(checkpointTimer);
   if (backupTimer) clearInterval(backupTimer);
   // 停止接收新连接，等在途请求结束
-  server.close(() => {
-    finalizeDb();
+  server.close(async () => {
+    await workersDrained;
+    await finalizeDb();
     logger.info('服务已关闭');
     process.exit(0);
   });
   // 兜底：10 秒内没结束（长连接/SSE 卡住）就强制退出，但仍先收尾数据库
-  const force = setTimeout(() => {
+  const force = setTimeout(async () => {
     logger.warn('仍有连接未结束，强制退出');
-    finalizeDb();
+    await finalizeDb();
     process.exit(0);
   }, 10000);
   if (force.unref) force.unref();
 }
 
 let dbClosed = false;
+let finalizingDb;
 function finalizeDb() {
-  if (dbClosed) return;
-  dbClosed = true;
-  try {
-    // WAL checkpoint：把 -wal 内容并回主库，避免只复制 app.db 时状态不完整
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-  } catch (e) { logger.error('checkpoint 失败: ' + e.message, { err: e }); }
-  try { db.close(); } catch (e) { logger.error('数据库关闭失败: ' + e.message, { err: e }); }
+  if (finalizingDb) return finalizingDb;
+  finalizingDb = (async () => {
+    await worldGameRoutes.stopWorker();
+    if (dbClosed) return;
+    dbClosed = true;
+    try {
+      // WAL checkpoint：把 -wal 内容并回主库，避免只复制 app.db 时状态不完整
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch (e) { logger.error('checkpoint 失败: ' + e.message, { err: e }); }
+    try { db.close(); } catch (e) { logger.error('数据库关闭失败: ' + e.message, { err: e }); }
+  })();
+  return finalizingDb;
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));
@@ -245,12 +161,12 @@ process.on('uncaughtException', (err) => {
   logger.error('uncaughtException: ' + (err && err.message ? err.message : String(err)) + (transient ? '（瞬时网络错误，继续运行）' : ''), { err });
   if (transient) return;
   // 状态已不可信：收尾数据库后退出，由启动器/用户重启
-  finalizeDb();
-  process.exit(1);
+  void finalizeDb().finally(() => process.exit(1));
 });
 
 /* 入口：由 server.js 调用。端口支持 argv[2] / PORT / 默认 8091 */
 function main() {
+  worldGameRoutes.startWorker();
   const PORT = Number(process.argv[2] || process.env.PORT || 8091);
   server.listen(PORT, '127.0.0.1', () => {
     logger.info(`Server: http://localhost:${PORT}  (127.0.0.1 only)`);
@@ -262,3 +178,4 @@ function main() {
 }
 
 module.exports = { main, server };
+
