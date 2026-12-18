@@ -184,7 +184,7 @@ const ANKI_GUI_ACTIONS = new Set(['guiCurrentCard', 'guiShowAnswer', 'guiAnswerC
 // 需要逐项校验参数的动作
 const ANKI_GUARDED_ACTIONS = new Set([
   'addNote', 'addNotes', 'canAddNotes', 'createDeck', 'changeDeck',
-  'findCards', 'cardsInfo', 'getDeckStats', 'guiDeckReview',
+  'findCards', 'cardsInfo', 'getLatestCardReviews', 'getDeckStats', 'guiDeckReview',
   'findNotes', 'notesInfo',
   'updateNoteFields',
   'createModel', 'updateModelStyling', 'updateModelTemplates', 'storeMediaFile'
@@ -225,3 +225,4 @@ module.exports = {
   ANKI_READONLY_ACTIONS, ANKI_GUI_ACTIONS, ANKI_GUARDED_ACTIONS,
     STATIC_MIME, STATIC_DIRS, INDEX_FILE, GAME_DIR, GAME_DIST_DIR, GAME_PUBLIC_DIR
 };
+

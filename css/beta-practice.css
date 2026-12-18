@@ -38,6 +38,27 @@
 }
 .beta-bank-picker > .super-reading-controls { margin: 4px 10px 8px; }
 .beta-bank-picker > .send-btn { margin: 0 10px 10px; }
+.qg-selection-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+.qg-selection-tools label,
+.summary-controls label { display: grid; gap: 4px; min-width: 125px; color: var(--text2); font-size: 12px; }
+.qg-selection-tools input,
+.qg-selection-tools select,
+.summary-controls input,
+.summary-controls select { min-width: 0; max-width: 100%; padding: 6px 8px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; font: inherit; }
+.qg-selection-tools > button { min-height: 32px; }
+.qg-filter-error { flex: 1 0 100%; color: var(--red); font-size: 12px; }
+.summary-toolbar { align-items: stretch; flex-direction: column; }
+.summary-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; min-width: 0; }
+.summary-controls > label { display: grid; align-items: stretch; min-width: 0; }
+.summary-controls > label > input,
+.summary-controls > label > select { width: 100%; box-sizing: border-box; }
+.summary-controls > button { align-self: end; justify-self: start; width: auto; min-width: 112px; min-height: 36px; height: 36px; padding: 0 14px; font-size: 13px; }
 .beta-practice-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
 .beta-paper-sticky .beta-practice-tools { padding: 0; }
 .beta-practice-ui .qg-question legend { font-size: 14px; }
@@ -98,6 +119,69 @@
 .beta-paper-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; margin: 8px 0; }
 .beta-today-items .qb-item,
 .beta-paper-list .qb-item { margin: 0; }
+.beta-home-primary {
+  display: grid;
+  width: 100%;
+  gap: 5px;
+  padding: 18px 22px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--primary-bg);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.beta-home-primary b { font-size: clamp(17px, 2.8vw, 24px); }
+.beta-home-primary small { color: var(--text2); font-size: 13px; }
+.beta-home-quick { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
+.beta-home-quick button {
+  border: 0;
+  padding: 6px 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.beta-home-priorities .home-logo, .beta-home-priorities .home-tagline { display: none; }
+.beta-home-priorities .home-title { font-size: clamp(23px, 4vw, 36px); }
+.beta-home-priorities #beta-full-exam-home {
+  display: grid;
+  grid-template: auto auto / auto minmax(0, 1fr);
+  gap: 3px 12px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  justify-items: start;
+  text-align: start;
+}
+.beta-home-priorities #beta-full-exam-home .home-ico { grid-row: span 2; margin: 0; align-self: center; }
+.beta-home-priorities #beta-full-exam-home .home-name { margin: 0; }
+.beta-home-priorities .home-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  justify-content: center;
+  margin-bottom: 10px;
+  padding-top: 0;
+}
+.beta-home-priorities .home-grid .home-card {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 3px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.beta-home-priorities .home-grid .home-card:is(:hover, :focus-visible) { text-decoration: underline; }
+.beta-home-priorities .home-grid .home-card :is(.home-ico, .home-desc) { display: none; }
+.beta-home-priorities .home-grid .home-name { margin: 0; color: inherit; font-size: 14px; }
 .beta-paper-area { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 12px 18px; }
 .beta-paper-sticky { position: sticky; top: 0; z-index: 2; background: var(--bg); }
 .beta-paper-nav > div { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
@@ -115,6 +199,10 @@
 .qg-listening-timeline:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 3px; }
 
 @media (max-width: 800px) {
+  .qg-selection-tools > label,
+  .summary-controls > label { flex: 1 1 140px; }
+  .summary-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-controls > label:nth-child(3) { grid-column: span 2; }
   .beta-practice-ui .game-tabs { gap: 10px; }
   .beta-tab-group > span { font-size: 10px; }
   .beta-mobile-reference {

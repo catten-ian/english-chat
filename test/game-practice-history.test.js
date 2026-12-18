@@ -7,6 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 function setup(streamAndParseJSON) {
+  let clock = 0;
   let owner = 'test';
   let activeId = '';
   const accounts = new Map();
@@ -26,15 +27,33 @@ function setup(streamAndParseJSON) {
       querySelector: () => activeId ? region : null
     },
     streamAndParseJSON,
+    performance: { now: () => clock },
     registerAction() {}
   });
   runInContext(readFileSync(join(__dirname, '../js/app/40-game-practice-history.js'), 'utf8'), app);
   return {
     app, accounts, feedback, region,
+    setClock: value => { clock = value; },
     setOwner: value => { owner = value; },
     setActive: id => { activeId = id; region.dataset.qgAi = id; }
   };
 }
+
+test('response timing is measured per item at the first answer and remains unknown when unavailable', () => {
+  const { app, setClock } = setup();
+  const session = {};
+  setClock(100);
+  app.beginLearningTiming(session, 2);
+  assert.equal(app.measuredLearningResponseTime(session, 0), null, 'a visible but unanswered question has no response time');
+  setClock(180);
+  app.markLearningResponse(session, 0);
+  setClock(330);
+  app.markLearningResponse(session, 1);
+  setClock(900);
+  assert.equal(app.measuredLearningResponseTime(session, 0), 80);
+  assert.equal(app.measuredLearningResponseTime(session, 1), 230);
+  assert.equal(app.measuredLearningResponseTime({}, 0), null);
+});
 
 const snapshot = {
   type: 'reading', title: 'A mock exam', passage: 'Passage used as evidence.',
@@ -44,6 +63,34 @@ const snapshot = {
     { number: 2, correct: false, response: 'B', expected: 'C' }
   ]
 };
+
+test('graded attempts share vocabulary concepts, skip blanks and do not record double submissions', () => {
+  const {app} = setup();
+  const calls=[];
+  app.nativeSchedulerAdapter={recordLearning:async data=>calls.push(structuredClone(data))};
+  const source=readFileSync(join(__dirname,'../js/app/06-anki.js'),'utf8');
+  runInContext(source.slice(source.indexOf('function vocabConceptId('),source.indexOf('function wpTag(')),app);
+  const session={};
+  const attempt={...snapshot,type:'eleven-ten',exerciseId:'bank-7',rows:[
+    {...snapshot.rows[0],expected:'cut down',response:'cut down'}, {...snapshot.rows[1],response:''}
+  ]};
+  app.saveGamePracticeAttempt(session,attempt,false);
+  app.saveGamePracticeAttempt(session,attempt,false);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].events.length,1);
+  assert.equal(calls[0].events[0].concept_id,'word:cut_down');
+  assert.equal(calls[0].events[0].ability,'recognition');
+  assert.equal(calls[0].events[0].success,true);
+  assert.equal(calls[0].events[0].response_time_ms,null,'legacy or unmeasured rows stay unknown');
+  const timed={...snapshot,type:'grammar',exerciseId:'exam',rows:[{...snapshot.rows[0],responseTimeMs:1842}]};
+  app.createLearningEvent=input=>({...input,factoryApplied:true});
+  app.saveGamePracticeAttempt({},timed,false);
+  assert.equal(calls[1].events[0].response_time_ms,1842);
+  assert.equal(calls[1].events[0].factoryApplied,true,'the canonical event factory may load after this legacy script');
+  app.saveGamePracticeAttempt({},{...snapshot,type:'grammar',exerciseId:'exam-2'},false);
+  assert.equal(calls[2].events[1].ability,'production');
+  assert.equal(calls[2].events[1].success,false);
+});
 
 test('submits once, retries incomplete AI explanations and saves only to the original attempt', async () => {
   let resolve;

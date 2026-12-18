@@ -84,3 +84,4 @@ function seedUsers(db) {
 }
 
 module.exports = { hashPassword, verifyPassword, hashToken, userByToken, auth, seedUsers };
+

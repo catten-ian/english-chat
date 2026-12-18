@@ -202,6 +202,36 @@ def make_prompt(section: str, lines: list[str]) -> tuple[str, list[str], bool]:
             "\n\n".join(f"{i + 1}. {value}" for i, value in enumerate(items)), references_for_items(original, len(items)), True)
 
 
+# Verified against printed pages 39–40 and 58–60. The scans have no embedded
+# recording or transcript for the passages. Only the question cues are read.
+VERIFIED_CUES = {
+    ("008", "E"): [
+        ("Would you please help me with the heavy box?", "With pleasure."),
+        ("Where can I have my bicycle repaired?", "You can go to the repair shop over there."),
+        ("Thank you for your advice.", "You're welcome."),
+        ("Linda has finally got the offer.", "That's great."),
+    ],
+    ("008", "F"): [
+        ("List two of the reasons why people choose to exchange things online.",
+         "Maximize the value of the item. Protect the environment."),
+        ("If possible, what do you want to trade for something else? Why?",
+         "I want to use books to exchange something else because I am not interested in reading books."),
+    ],
+    ("013", "E"): [
+        ("I haven't seen John for weeks. What's happened to him?", "He had a car accident."),
+        ("How do you like the book you are reading?", "It is quite boring."),
+        ("Wish you a pleasant journey!", "Thank you."),
+        ("Sorry, but I really must be going now.", "OK, see you next time."),
+    ],
+    ("013", "F"): [
+        ("When did the first official Kentucky Fried Chicken restaurant open and when did Sanders sell his company?",
+         "The first official Kentucky Fried Chicken restaurant opened in nineteen fifty two. Sanders sold his company in nineteen sixty four."),
+        ("What is your impression of KFC? Why?",
+         "KFC is a good fast food restaurant. We are always very busy and can't spend much time waiting for our dishes in traditional restaurants. The food in KFC is served quickly, so it's very convenient for us. In addition, the waiters and waitresses are very friendly and the food is very delicious."),
+    ],
+}
+
+
 def sha_id(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
 
@@ -257,10 +287,10 @@ def main() -> None:
     parser.add_argument("--pdf-images", type=Path, default=None,
                         help="Rendered PDF page directory; used to crop Section D picture panels")
     parser.add_argument("--generate-audio", action="store_true")
+    parser.add_argument("--report", type=Path, default=ROOT / "output/speaking-pdf-import.json")
     args = parser.parse_args()
 
     pages = json.loads(args.ocr.read_text(encoding="utf-8"))
-    page_map = {name: lines for name, lines in pages}
     title_pages = [index for index, (name, lines) in enumerate(pages) if any("模拟" in line or "模擬" in line for line in lines)]
     if not title_pages:
         raise SystemExit("No mock-paper title pages found in OCR output")
@@ -281,7 +311,6 @@ def main() -> None:
         paper_title = f"口语试卷 PDF · 模拟 {paper_number}"
         chunks = section_chunks(lines)
         # The PDF uses I.A-D for speaking and II.A-B for listening-speaking.
-        mapping = [("A", "A"), ("B", "B"), ("C", "C"), ("D", "D")]
         # The second A/B section is renamed E/F to form a complete paper.
         if "E" not in chunks and "A" in chunks:
             all_markers = [(m.group(1).upper(), i) for i, line in enumerate(lines) if (m := SECTION_HEADING.search(line))]
@@ -305,11 +334,17 @@ def main() -> None:
                 prompt = ("Directions: Read aloud the following sentences. For each sentence, you will have thirty seconds to prepare and fifteen seconds to read.\n\n"
                           "1. In the past six years, Rob William's abilities improved dramatically.\n\n"
                           "2. Social workers at the hospital referred Clark to Nurses for Newborns, a home-visiting program that tracks the health of the baby and supports the mom.")
+            previous_prompt = prompt
+            verified = VERIFIED_CUES.get((paper_number, section))
+            if verified:
+                prompt = prompt.split("\n\n", 1)[0] + "\n\n" + "\n\n".join(
+                    f"{i}. {cue}" for i, (cue, _) in enumerate(verified, 1))
+                references = [answer for _, answer in verified]
+            image_name = sha_id(paper_title + ":D") + ".png"
+            image_path = ROOT / "img/exam-assets" / image_name
             if section == "D" and args.pdf_images:
                 source_page = args.pdf_images / f"page-{start + 2:02d}.png"
                 if source_page.is_file():
-                    image_name = sha_id(paper_title + ":D") + ".png"
-                    image_path = ROOT / "img/exam-assets" / image_name
                     image_path.parent.mkdir(parents=True, exist_ok=True)
                     with Image.open(source_page) as source:
                         width, height = source.size
@@ -319,10 +354,20 @@ def main() -> None:
                         crop = source.crop((max(0, int(width * .08)), int(height * .42),
                                             min(width, int(width * .94)), int(height * .86)))
                         crop.save(image_path, optimize=True)
-                    prompt += f"\n\n[[exam-image:{image_name}]]"
+            if section == "D" and image_path.is_file():
+                prompt += f"\n\n[[exam-image:{image_name}]]"
             if not prompt or prompt.count(" ") < 4:
                 continue
             row_id = "sh-pdf:speaking:" + sha_id(paper_title + ":" + section + ":" + prompt)
+            task_ids = None
+            # Retain history for published prompts whose content/identity survives OCR corrections.
+            previous_id = "sh-pdf:speaking:" + sha_id(paper_title + ":" + section + ":" + previous_prompt)
+            if (paper_number, section) == ("008", "E"):
+                row_id = previous_id
+            elif (paper_number, section) == ("013", "E"):
+                task_ids = [row_id + ":1", *(previous_id + f":{i}" for i in range(1, 4))]
+            elif (paper_number, section) == ("013", "F"):
+                task_ids = [previous_id, row_id + ":2"]
             if row_id in existing:
                 continue
             recordings = []
@@ -342,7 +387,8 @@ def main() -> None:
                 "needsPromptAudio": needs_audio, "recordings": recordings,
                 "references": references,
                 "title": paper_title + " · Section " + section,
-                "origin": "口语试卷.pdf"
+                "origin": "口语试卷.pdf",
+                **({"taskIds": task_ids} if task_ids else {})
             })
     if args.generate_audio and audio_jobs:
         key, voice, model = eleven_config()
@@ -354,8 +400,9 @@ def main() -> None:
     bank["speaking"] = [row for row in bank.get("speaking", []) if not row.get("id", "").startswith("sh-pdf:speaking:")] + imported
     write_bank(args.bank, bank)
     report = {"papers": len(title_pages) - 1, "rows": len(imported), "audioJobs": len(audio_jobs),
+              "missingOriginalPassages": sum(row["speakingSection"] == "F" for row in imported),
               "bySection": {section: sum(row["speakingSection"] == section for row in imported) for section in "ABCDEF"}}
-    (ROOT / "output/speaking-pdf-import.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))
 
 

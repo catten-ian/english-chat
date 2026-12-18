@@ -308,16 +308,45 @@ function renderFeedbackForMsg(userMsgId) {
 }
 
 /* ---------- Vocab/Weak Render ---------- */
+const vocabSortKey = 'ai_en_beta_vocab_sort';
+const vocabSortLabels = { newest: '最新添加', oldest: '最早添加', az: 'A → Z', za: 'Z → A' };
+let vocabSortOrder = 'newest';
+try {
+  const savedVocabSort = localStorage.getItem(vocabSortKey);
+  if (Object.hasOwn(vocabSortLabels, savedVocabSort)) vocabSortOrder = savedVocabSort;
+} catch (_) { /* The current page still allows sorting. */ }
+
+function orderVocabForDisplay(words, order) {
+  const rows = words.map((item, i) => ({ item, i, time: Date.parse(item.added) || 0 }));
+  if (order === 'az' || order === 'za') {
+    const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+    const direction = order === 'az' ? 1 : -1;
+    return rows.sort((a, b) => direction * collator.compare(a.item.word, b.item.word) || b.i - a.i);
+  }
+  const direction = order === 'oldest' ? 1 : -1;
+  // Legacy records only store the date. New entries are appended to the list.
+  return rows.sort((a, b) => {
+    if (!a.time || !b.time) return Number(!a.time) - Number(!b.time) || direction * (a.i - b.i);
+    return direction * (a.time - b.time || a.i - b.i);
+  });
+}
+
 function renderVocab() {
   standardizeLegacyVocabAsync();
   const v = getVocab();
   const countEl = document.getElementById('wordCount');
   if (countEl) countEl.textContent = v.length;
   const el = document.getElementById('vocabContent');
-  const actions = '<div class="vocab-actions" role="toolbar" aria-label="生词本操作"><button class="a-btn primary" data-action="add-vocab-manual">＋ 手动添加</button><button class="a-btn" data-action="import-vocab">批量导入</button></div>';
+  const sortEnabled = document.documentElement.dataset.betaLayout === 'classic';
+  const sortControl = sortEnabled && v.length ? '<label class="beta-vocab-sort"><span>排序</span>' +
+    '<select id="betaVocabSort" aria-label="生词本排序">' + Object.entries(vocabSortLabels).map(([value, label]) =>
+      `<option value="${value}"${value === vocabSortOrder ? ' selected' : ''}>${label}</option>`).join('') + '</select></label>' : '';
+  const actions = '<div class="vocab-actions" role="toolbar" aria-label="生词本操作"><button class="a-btn primary" data-action="add-vocab-manual">＋ 手动添加</button><button class="a-btn" data-action="import-vocab">批量导入</button>' + sortControl + '</div>';
   if (!v.length) { el.innerHTML = actions + '<div class="empty">还没有生词</div>'; return; }
   // Use the card layout; each card is clickable to view details
-  el.innerHTML = actions + '<div class="vocab-list">' + v.map((item, i) => {
+  // Keep each card's original index so view, edit and delete target the correct entry.
+  const rows = sortEnabled ? orderVocabForDisplay(v, vocabSortOrder) : v.map((item, i) => ({ item, i }));
+  el.innerHTML = actions + '<div class="vocab-list">' + rows.map(({ item, i }) => {
     const translations = Array.isArray(item.meanings) && item.meanings.length ? item.meanings : (item.translation || '').split(/\s*\/\s*/).filter(Boolean);
     const translation = translations[0] || '未填写释义';
     const example = item.example ? `<div class="v-example">"${esc(item.example)}"</div>` : '';
@@ -331,6 +360,12 @@ function renderVocab() {
     </div>`;
   }).join('') + '</div>' +
     '<div class="vocab-footer-actions"><button class="vocab-clear" data-action="clear-all-vocab">清空所有生词</button></div>';
+  el.querySelector('#betaVocabSort')?.addEventListener('change', event => {
+    vocabSortOrder = event.target.value;
+    try { localStorage.setItem(vocabSortKey, vocabSortOrder); } catch (_) { /* Session only. */ }
+    renderVocab();
+    el.querySelector('#betaVocabSort')?.focus({ preventScroll: true });
+  });
 }
 
 function mountVocabOverlay(overlay) {
@@ -458,6 +493,10 @@ function saveVocabImport() {
     if (prior) {
       const combined = [...(prior.meanings || []), ...meanings].filter(Boolean);
       prior.meanings = [...new Set(combined)]; prior.translation = prior.meanings.join(' / ');
+      const senses = prior.senses ||= [];
+      for (const text of prior.meanings) {
+        if (!senses.some(s => s.text === text)) senses.push({text});
+      }
       if (row.context && !prior.context) prior.context = String(row.context);
       if (row.direction === 'word-to-meaning') prior.direction = 'word-to-meaning';
       if (prior.meanings.length) pendingWords.delete(key); else pendingWords.add(key);
@@ -475,11 +514,17 @@ function saveVocabImport() {
 
 function generateVocabMeaningAsync(word, context, index) {
   if (typeof callAPI !== 'function') return;
+  const owner = typeof currentUser === 'function' ? currentUser() : null;
   Promise.resolve().then(async () => {
+    if (typeof currentUser === 'function' && owner !== currentUser()) return;
     const raw = await callAPI([{ role: 'system', content: 'You are an English-Chinese dictionary. Return ONLY JSON: {"senses":[{"pos":"词性","meaning":"简洁中文释义","example":"short natural English example"}]}. Give 1-5 common senses in dictionary style, preserve distinct meanings, no numbering or combined slash-separated senses.' }, { role: 'user', content: `Word or phrase: ${word}${context ? `\nContext: ${context}` : ''}` }], { maxTokens: 1400, temperature: 0.2 });
     let obj; try { obj = smartParseJSON(String(raw)); } catch (_) { return; }
     const generated = Array.isArray(obj?.senses) ? obj.senses : Array.isArray(obj?.meanings) ? obj.meanings.map(meaning => ({ meaning, pos: obj.part, example: obj.example })) : [];
-    const v = getVocab(); const pos = v.findIndex(x => x.word.toLowerCase() === String(word).toLowerCase()); if (pos < 0) return;
+    if (typeof currentUser === 'function' && owner !== currentUser()) return;
+    const v = getVocab();
+    const matches = x => x?.word.toLowerCase() === String(word).toLowerCase() && !x.senses?.length && (x.context || '') === (context || '');
+    const pos = matches(v[index]) ? index : v.findIndex(matches);
+    if (pos < 0) return;
     const prior = v[pos].senses || [];
     const senses = generated.map((sense, i) => ({
       id: prior[i]?.id || `sense-${Date.now()}-${i}`, text: String(sense?.meaning || sense?.text || '').trim(),
@@ -497,6 +542,7 @@ function generateVocabMeaningAsync(word, context, index) {
 let vocabStandardizationPending = false;
 function standardizeLegacyVocabAsync() {
   if (vocabStandardizationPending || typeof callAPI !== 'function') return;
+  const owner = typeof currentUser === 'function' ? currentUser() : null;
   const snapshot = getVocab();
   const legacy = snapshot.filter(item => item.needsMeaningStandardization && item.senses?.length).slice(0, 10);
   if (!legacy.length) return;
@@ -510,6 +556,7 @@ function standardizeLegacyVocabAsync() {
     const parsed = smartParseJSON(String(raw));
     if (!Array.isArray(parsed?.items) || parsed.items.length !== legacy.length) return;
     const normalized = new Map(parsed.items.map(item => [String(item.word || '').toLowerCase(), item]));
+    if (typeof currentUser === 'function' && owner !== currentUser()) return;
     if (legacy.some(item => !normalized.has(item.word.toLowerCase()) || !Array.isArray(normalized.get(item.word.toLowerCase()).senses))) return;
     const current = getVocab();
     let changed = false;
@@ -629,15 +676,16 @@ function trackWeakPoints(parsed) {
   if (parsed.corrections && parsed.corrections.length) {
     parsed.corrections.forEach(c => {
       const rule = c.rule || (c.type || '语法搭配');
-      addWeakPoint('语法搭配', (c.original || '').substring(0, 40) + ' → ' + (c.corrected || '').substring(0, 40), '正确说法：' + (c.corrected || '') + (c.explanation ? '；' + c.explanation : ''));
+      addWeakPoint('语法搭配', (c.original || '').substring(0, 40) + ' → ' + (c.corrected || '').substring(0, 40), '正确说法：' + (c.corrected || '') + (c.explanation ? '；' + c.explanation : ''), 'chat');
     });
   }
   // 从 weak_points 字段细化追踪（带建议）
   if (parsed.weak_points && parsed.weak_points.length) {
     parsed.weak_points.forEach(wp => {
       const cat = { grammar: '语法', collocation: '搭配', vocabulary: '词汇' }[wp.category] || wp.category || '语法';
-      addWeakPoint(cat, (wp.point || '').substring(0, 60), wp.suggestion || '');
+      addWeakPoint(cat, (wp.point || '').substring(0, 60), wp.suggestion || '', 'chat');
     });
   }
 }
+
 

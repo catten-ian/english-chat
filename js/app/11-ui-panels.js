@@ -222,6 +222,11 @@ function toastMsg(msg, type = 'info', durationMs = 2500) {
   t.className = 'toast toast-' + type;
   t.setAttribute('role', type === 'error' ? 'alert' : 'status');
   t.textContent = msg;
+  // Leave alerts visible, but don't cover the reading pane during rapid additions.
+  if (type !== 'error') {
+    const prior = stack.querySelectorAll?.('.toast:not(.toast-error)') || [];
+    for (const item of Array.from(prior).slice(0,-1)) item.remove();
+  }
   stack.appendChild(t);
   setTimeout(() => {
     t.style.transition = 'opacity .25s, transform .25s';
@@ -249,4 +254,5 @@ function showSystemError(message, opts = {}) {
   container.appendChild(el);
   scrollToBottom();
 }
+
 

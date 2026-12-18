@@ -58,3 +58,4 @@ function valid(row) {
   } catch (_) { return false; }
 }
 module.exports = { catalog, assemble, authored, valid };
+

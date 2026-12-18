@@ -9,6 +9,31 @@ const GAME_PRACTICE_TITLES = {
 };
 const gamePracticeExplanationJobs = new Set();
 const visibleGamePracticeRecords = new Map();
+const learningEventFactory = input => typeof globalThis.createLearningEvent === 'function'
+  ? globalThis.createLearningEvent(input) : input;
+const learningEventId = (prefix,id,index) => typeof globalThis.learningEventId === 'function'
+  ? globalThis.learningEventId(prefix,id,index) : [prefix,id,index].join(':');
+const learningTimingNow = () => typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+
+function beginLearningTiming(session, count) {
+  if (!session || !Number.isInteger(count) || count < 0) return;
+  session.learningStartedAt = Array.from({ length: count }, () => learningTimingNow());
+  session.learningAnsweredAt = [];
+}
+
+function markLearningResponse(session, index) {
+  if (!session || !Number.isInteger(index) || index < 0 || index >= session.learningStartedAt?.length) return;
+  if (!session.learningAnsweredAt) session.learningAnsweredAt = [];
+  if (!Number.isFinite(session.learningAnsweredAt[index])) session.learningAnsweredAt[index] = learningTimingNow();
+}
+
+function measuredLearningResponseTime(session, index) {
+  const startedAt = session?.learningStartedAt?.[index];
+  const answeredAt = session?.learningAnsweredAt?.[index];
+  if (!Number.isFinite(startedAt) || !Number.isFinite(answeredAt)) return null;
+  const elapsed = answeredAt - startedAt;
+  return Number.isFinite(elapsed) && elapsed >= 0 ? Math.round(elapsed) : null;
+}
 
 function gamePracticeTab(type) {
   return ({ 'eleven-ten': 'cloze', cloze: 'cloze-practice', grammar: 'grammar-practice' })[type] || type;
@@ -65,6 +90,32 @@ function gamePracticeAnswer(options, value) {
     ? String.fromCharCode(65 + value) + '. ' + options[value] : '';
 }
 
+function recordPracticeEvidence(record) {
+  if (typeof nativeSchedulerAdapter === 'undefined' || !nativeSchedulerAdapter?.recordLearning) return;
+  const {type,exerciseId,id,rows} = record;
+  if (!Array.isArray(rows) || !['eleven-ten','reading','cloze','grammar','listening','six-four','super-reading'].includes(type)) return;
+  const events = [];
+  for (const [index,row] of rows.entries()) {
+    if (!String(row.response ?? '').trim() || typeof row.correct !== 'boolean') continue;
+    const number = row.number ?? index+1;
+    const word = type === 'eleven-ten' && typeof vocabConceptId === 'function' ? vocabConceptId(row.expected) : '';
+    // A whole comprehension question cannot establish knowledge of all its words.
+    const concept = word || (exerciseId && type !== 'super-reading' ? [type,exerciseId,number].join(':') : '');
+    if (!concept || concept.length > 160) continue;
+    const source = type === 'listening' ? 'listening' : type === 'eleven-ten' ? 'game' : 'reading';
+    const raw = {event_id:learningEventId('practice',id,index), concept_id:concept, source,
+      ability:type === 'grammar' ? 'production' : 'recognition', success:row.correct,
+      response_time_ms:Number.isInteger(row.responseTimeMs) ? row.responseTimeMs : null};
+    try { events.push(learningEventFactory(raw)); }
+    catch (error) { if (typeof dbg === 'function') dbg('PRACTICE_EVIDENCE_INVALID',error.message); }
+  }
+  for (let i=0;i<events.length;i+=16) {
+    nativeSchedulerAdapter.recordLearning({events:events.slice(i,i+16)}).catch(error=>{
+      if (typeof dbg === 'function') dbg('PRACTICE_EVIDENCE',error.message);
+    });
+  }
+}
+
 function saveGamePracticeAttempt(session, snapshot, reveal = true) {
   // A double click on Submit should not duplicate an unchanged attempt.
   const signature = JSON.stringify(snapshot.rows?.map(row => row.response) || snapshot.grade);
@@ -95,6 +146,7 @@ function saveGamePracticeAttempt(session, snapshot, reveal = true) {
     completeBetaPracticeAttempt(session.betaAttempt);
   }
   gamePracticeSave(record);
+  recordPracticeEvidence(record);
   session.lastAttempt = { signature, id: record.id };
   if (reveal) openGamePracticeRecord(record.id);
   return record;
@@ -145,7 +197,8 @@ function openGamePracticeRecord(id, reveal = true, restoreMain = false) {
   const source = record.type === 'listening' ? listeningTranscriptMarkup(gamePracticeListeningTranscript(record))
     : record.passage ? '<details><summary>' + (record.type === 'speaking' ? '查看口语题目' : '查看原文') +
     '</summary><div class="qg-review-row">' + gamePracticeText(record.passage) + '</div></details>' : '';
-  const speaking = record.grade ? renderSpeakingGrade(record.grade) : '';
+  const task = record.type === 'speaking' && record.exerciseId && speakingTaskForExercise(questionBankEntries('speaking'), record.exerciseId);
+  const speaking = record.type === 'speaking' && record.grade ? renderSpeakingGrade(record.grade, null, task) : '';
   const choices = options => Array.isArray(options) && options.length
     ? '<details><summary>查看选项</summary><ul>' + options.map(option => '<li>' + gamePracticeText(option) + '</li>').join('') + '</ul></details>' : '';
   const rows = (record.rows || []).map(row => '<div class="qg-review-row"><b class="' + (row.correct ? 'qg-correct' : 'qg-error') + '">' + (row.correct ? '✓' : '✗') + ' 第 ' + esc(row.number) + ' 题</b>' +
@@ -221,3 +274,4 @@ async function explainGamePracticeMistakes(id) {
 
 registerAction('game-practice-open', function () { openGamePracticeRecord(this.getAttribute('data-arg1'), true, true); });
 registerAction('game-practice-explain', function () { explainGamePracticeMistakes(this.getAttribute('data-arg1')); });
+

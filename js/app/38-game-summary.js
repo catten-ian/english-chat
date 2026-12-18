@@ -153,6 +153,10 @@ function summaryPopulateCategories() {
   const mode = document.getElementById('gsQuestionMode');
   const savedMode = getSetting('gameSummaryQuestionMode', 'new');
   if (mode) mode.value = ['new', 'old', 'all'].includes(savedMode) ? savedMode : 'new';
+  const filter = document.getElementById('gsQuestionFilter');
+  if (filter) filter.value = String(getSetting('gameSummaryQuestionFilter', '') || '');
+  const order = document.getElementById('gsQuestionOrder');
+  if (order) order.value = getSetting('gameSummaryQuestionOrder', 'random') === 'sequential' ? 'sequential' : 'random';
 }
 
 function summaryCategoryChanged() {
@@ -168,6 +172,25 @@ function summaryQuestionModeChanged() {
   const mode = ['new', 'old', 'all'].includes(select.value) ? select.value : 'new';
   setSetting('gameSummaryQuestionMode', mode);
   summaryNextQuestion();
+}
+
+function summaryQuestionOrderChanged() {
+  const select = document.getElementById('gsQuestionOrder');
+  if (!select) return;
+  setSetting('gameSummaryQuestionOrder', select.value === 'sequential' ? 'sequential' : 'random');
+  summaryNextQuestion();
+}
+
+function summaryQuestionFilterChanged(input, event) {
+  if (!input) return;
+  const apply = () => {
+    setSetting('gameSummaryQuestionFilter', input.value.trim());
+    summaryNextQuestion();
+  };
+  if (event?.type === 'input') {
+    clearTimeout(input._summaryFilterTimer);
+    input._summaryFilterTimer = setTimeout(apply, 180);
+  } else { clearTimeout(input._summaryFilterTimer); apply(); }
 }
 
 function summaryNextQuestion() {
@@ -201,10 +224,17 @@ function summaryNextQuestion() {
   }
   const category = document.getElementById('gsCategory')?.value || 'all';
   const mode = document.getElementById('gsQuestionMode')?.value || 'new';
-  const categoryItems = category === 'all' ? bank : bank.filter(item => summaryCategoryKey(item) === category);
+  const terms = questionBankSearchTerms(document.getElementById('gsQuestionFilter')?.value || '');
+  const categoryItems = (category === 'all' ? bank : bank.filter(item => summaryCategoryKey(item) === category)).filter(item =>
+    !terms.error && questionBankMatches(terms, item.title, item.sourceLabel, item.sourceType, item.year, item.passage, item.taskPrompt));
   const requestedId = getSetting('gameSummaryRequestedId', '');
   const requestedItem = requestedId ? categoryItems.find(item => String(item.id) === String(requestedId)) : null;
   if (requestedId) setSetting('gameSummaryRequestedId', '');
+  if (terms.error) {
+    clearExercise();
+    summarySetStatus(terms.error, true);
+    return;
+  }
   if (requestedItem) {
     gameSummaryCurrent = { ...requestedItem };
     renderSummaryExercise('');
@@ -233,7 +263,11 @@ function summaryNextQuestion() {
   let candidates = eligible.filter(item => item.id !== previousId);
   // A category with one eligible exercise can still be practiced repeatedly.
   if (!candidates.length) candidates = eligible;
-  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  let chosen;
+  if (getSetting('gameSummaryQuestionOrder', 'random') === 'sequential') {
+    const currentIndex = categoryItems.findIndex(item => item.id === previousId);
+    chosen = categoryItems.find((item, index) => eligible.includes(item) && index > currentIndex) || candidates[0];
+  } else chosen = candidates[Math.floor(Math.random() * candidates.length)];
   if (!chosen) {
     clearExercise();
     summarySetStatus('该来源暂时没有可用题目。', true);
@@ -529,6 +563,8 @@ document.addEventListener('input', event => {
 registerAction('summary-new', function () { summaryNextQuestion(); });
 registerAction('summary-category-changed', function (e) { if (e.type === 'change') summaryCategoryChanged(); });
 registerAction('summary-mode-changed', function (e) { if (e.type === 'change') summaryQuestionModeChanged(); });
+registerAction('summary-order-changed', function (e) { if (e.type === 'change') summaryQuestionOrderChanged(); });
+registerAction('summary-filter', function (e) { if (e.type === 'input' || e.type === 'change' || e.type === 'search') summaryQuestionFilterChanged(this, e); });
 registerAction('summary-submit', function () { summarySubmit(); });
 registerAction('summary-feedback-open', function () {
   if (gameSummaryFeedback?.exercise === gameSummaryCurrent) summarySetFeedback(gameSummaryCurrent, gameSummaryFeedback.html, true);
@@ -539,3 +575,4 @@ if (isBetaSummaryEnabled()) {
   const tab = document.getElementById('gameSummaryTab');
   if (tab) tab.style.display = '';
 }
+

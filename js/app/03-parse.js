@@ -406,4 +406,4 @@ function extractChatReply(content) {
   }
   return s.trim();
 }
-
+

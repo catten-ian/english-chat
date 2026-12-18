@@ -11,6 +11,7 @@ process.env.MINIMAX_API_KEY = 'site-fake-key';
 process.env.AIHUB8_API_KEY = 'platform-fake-key';
 process.env.AIHUB8_MODEL = 'gpt-6.1-terra';
 process.env.RESPONSES_FALLBACK_KEY = '';
+process.env.RESPONSES_FALLBACK_BASE = 'https://api.gpt.ge';
 process.env.OPENAI_API_KEY = 'site-openai-fake-key';
 const { db } = require('../server/db');
 const { quotaStatus } = require('../server/services/usage');
@@ -67,6 +68,45 @@ test('429 stream switches to Responses with the same model and streams text', as
     assert.equal(res.status, 200); assert.equal(res.headers['X-AI-Model'], 'gpt-6.1-terra');
     assert.match(res.body, /hello/); assert.match(res.body, /finish_reason/);
   } finally { global.fetch = oldFetch; process.env.RESPONSES_FALLBACK_KEY = ''; }
+});
+
+test('404 from the primary provider invokes fallback for chat and stream', async () => {
+  const oldFetch = global.fetch;
+  process.env.RESPONSES_FALLBACK_KEY = 'fallback-test-key';
+  try {
+    const uid = user(3);
+    let fallbackCalls = 0;
+    proxyImpl = async () => ({ status: 404, data: Buffer.from('{"error":"model_not_found"}') });
+    global.fetch = async (url, options) => {
+      assert.equal(url, 'https://api.gpt.ge/v1/responses');
+      assert.equal(JSON.parse(options.body).model, 'gpt-6.1-terra');
+      fallbackCalls++;
+      return new global.Response(JSON.stringify({ output_text: 'recovered' }), { status: 200 });
+    };
+    const chatResult = await chat(uid);
+    assert.equal(chatResult.status, 200);
+    assert.equal(JSON.parse(chatResult.body).choices[0].message.content, 'recovered');
+
+    const streamRes = new Response();
+    let streamCalls = 0;
+    global.fetch = async (url, options) => {
+      if (++streamCalls === 1) {
+        assert.equal(url, 'https://api.aihub8.top/v1/chat/completions');
+        return new global.Response('', { status: 404 });
+      }
+      assert.equal(url, 'https://api.gpt.ge/v1/responses');
+      assert.equal(JSON.parse(options.body).stream, true);
+      fallbackCalls++;
+      return new global.Response('data: {"type":"response.output_text.delta","delta":"stream recovered"}\n\ndata: {"type":"response.completed"}\n\n', { status: 200 });
+    };
+    await routes.chatStream(request(uid), streamRes);
+    assert.equal(streamRes.status, 200);
+    assert.match(streamRes.body, /stream recovered/);
+    assert.equal(fallbackCalls, 2);
+  } finally {
+    global.fetch = oldFetch;
+    process.env.RESPONSES_FALLBACK_KEY = '';
+  }
 });
 
 test('gift proxy rejects provider/model/identity/accounting spoof and malformed input', async () => {

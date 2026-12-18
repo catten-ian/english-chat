@@ -145,3 +145,4 @@ async function testKey(req, res, service) {
 }
 
 module.exports = { keysStatus: status, keysRotate: rotate, keysRotateBase: rotateBase, keysTest: testKey };
+

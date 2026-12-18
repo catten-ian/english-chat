@@ -130,3 +130,4 @@ async function getArticles(source = 'bbc') {
 }
 
 module.exports = { FEEDS, MIN_WORDS, safeUrl, fetchText, parseFeed, extractArticle, loadArticles, getArticles };
+

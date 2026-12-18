@@ -6,9 +6,9 @@
 ============================================================ */
 /* ---------- Init ---------- */
 function updateDifficulty() {
-  currentLevel = parseInt(document.getElementById('difficulty').value);
-  const labels = ['', 'CET-初', 'CET-初', 'CET-4', 'CET-4', 'CET-5', 'CET-6', 'CET-6+', 'CET-7', 'CET-8', 'CET-8+'];
-  document.getElementById('diffLabel').textContent = labels[currentLevel] || currentLevel;
+  currentLevel = Math.max(1, Math.min(6, parseInt(document.getElementById('difficulty').value, 10) || 4));
+  const level = CEFR_LEVELS[currentLevel - 1] || CEFR_LEVELS[3];
+  document.getElementById('diffLabel').textContent = level.code;
 }
 /* ============================================================
    首页 + 六大功能模块：Chat / Reading / Practice / Writing / Translation / Game
@@ -524,6 +524,7 @@ function handleSlashCommand(text) {
   }
   return false;
 }
+
 
 
 

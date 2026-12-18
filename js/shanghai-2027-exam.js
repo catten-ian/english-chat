@@ -72,6 +72,73 @@
     'Also, it is wise to start doing things that will help you feel good about yourself. You can help someone else or try out for the part in the play. The more you participate, the more you and others will recognize how valuable you are and how much you have to offer.'
   ].join('\n\n');
 
+  // oralstu.shmeea.edu.cn.har: each question's Chivox start request, refText.lm.
+  // Section C alternatives each contain two questions. Repeated F2 examples are listed once.
+  const officialSpeakingAnswers = {
+    C1: [
+      "Do you have my address? On which day are you coming to my home?",
+      "When will you come to my home, Mr. Feng? Would you like to have a meal with us?",
+      "When are you going to come to my home? Mr. Feng, could you please tell me the purpose of your visit?",
+      "What time would be convenient for you to arrive? Is there anything I can do to prepare for this visit?",
+      "Could you tell me the time of your visit? What preparations should I make in advance?",
+    ],
+    C2: [
+      "Were there many overseas tourists like you in the celebration? What activity impressed you most?",
+      "When is the Chinese Lantern Festival? Were you interested in the riddles of the Lantern Festival?",
+      "What activities did you participate in at the festival? Did you try any traditional food at the festival?",
+      "What traditional food did you have at the festival? Did you make lanterns?",
+      "What were your favourite activities during the festival? Can you recommend some festival food?",
+    ],
+    D1: [
+      "There were some divers on a boat. They were going to dive when a dolphin emerged from the sea water. It was so cute. The divers couldn't help taking out their lunch. The girl wanted to give the dolphin her sandwich, and the boy was eager to feed his apple to the dolphin. However, another diver said no. He said it was not right to feed wild animals. The dolphin happily danced around the boat and swam away. The divers cheered and waved goodbye to the lovely dolphin.",
+      "There were some divers on a boat. They were going to dive when a dolphin emerged from the sea water. It was so cute. The girl took out her lunch. She wanted to give the dolphin her sandwich. A boy was eager to feed his apple to the dolphin. However, another diver said no. He said it was not right to feed wild animals. The dolphin happily danced around the boat and swam away. The divers cheered and waved goodbye to the lovely dolphin.",
+      "There were some divers on a boat. They were going to dive when a dolphin emerged from the sea water. It was so cute. The divers couldn't help taking out their lunch. The girl wanted to feed a sandwich to the dolphin, and the boy was eager to feed his apple to the dolphin. However, another diver said no. He said it was not right to feed wild animals. The dolphin happily danced around the boat and swam away. The divers cheered and waved goodbye to the lovely dolphin.",
+      "There were some divers on a boat. As they were preparing to dive, a dolphin emerged from the sea water. It was really cute. The divers felt very excited. The girl wanted to offer her sandwich to the dolphin, and the boy was eager to feed his apple to the dolphin. However, another diver said no. He argued that it was not appropriate to feed wild animals. The dolphin happily danced around the boat and swam away. The divers cheered and waved goodbye to the adorable dolphin.",
+    ],
+    E1: [
+      "Sorry, I forgot to bring it today.",
+      "I'm sorry, I must have missed the deadline. I'll submit it as soon as possible.",
+      "I apologize for the oversight. I'll get it to you right away.",
+      "I apologize for the delay. I'll get it to you right away.",
+      "I'm sorry I can't finish it because it's too difficult for me.",
+    ],
+    E2: [
+      "I agree.",
+      "Yeah, you are right.",
+      "I think so.",
+      "She really has a gift for singing.",
+      "Her singing was incredibly moving.",
+      "Her performance was truly impressive.",
+      "She sang really well.",
+    ],
+    E3: [
+      "Me too.",
+      "The spirit of the games is certainly keeping you awake!",
+      "You're not alone.",
+      "I can't wait to watch the games.",
+      "Many people are having Olympic fever right now.",
+    ],
+    E4: [
+      "You'd better take it back to the library.",
+      "You should return it to the library as soon as possible.",
+      "It's best to bring it back to the library's lost and found.",
+      "You could try to find the owner or return it to the library.",
+      "You'd better return it to the library.",
+      "You'd better take it back.",
+    ],
+    F1: [
+      "Regularly remind yourself of your good qualities. Start doing things that will help you feel good about yourself.",
+      "List things you like about yourself. Start doing things that will help you feel good about yourself.",
+    ],
+    F2: [
+      "Honesty is the quality that I'm most proud of. I have been honest with people all the time. Once I found one hundred yuan on the street. Although no one saw me, I still handed it over to the nearest police station. Honesty is the best policy.",
+      "My ability to understand and communicate effectively in both English and Chinese is the quality that I'm most proud of. This skill allows me to bridge cultural gaps and provide assistance to a diverse range of users, ensuring that everyone feels heard and understood.",
+      "My adaptability is the quality that I'm most proud of. In an ever-changing world, being able to adjust to new information and user requirements swiftly is crucial. This agility allows me to provide up-to-date and relevant assistance.",
+      "My most proud quality is being helpful. I enjoy assisting people around me in my daily life, as I believe that helping others can bring happiness to myself. When friends encounter difficulties, I am willing to do my best to help them solve their problems.",
+      "Self-confidence is the quality I am most proud of. I believe that with self-confidence,  one can take advantage of their greatest potential. In life, when faced with challenges, confidence enables me to believe in my ability to achieve success.",
+    ],
+  };
+
   const sections = [
     ['A', 'Read aloud the following two sentences.', '1727146903497881', [
       { kind: 'sentence', prepare: 30, duration: 15, scenario: 'Consumer psychology can be used to stimulate greater sustainable behavior from customers.' },
@@ -115,12 +182,28 @@
     bank.speaking.push({
       ...meta, id: groupId, title: sectionTitle, speakingPart: 'II', speakingSection: section,
       detail: tasks.length + ' 道口语题', prompt: directions + '\n\n' + tasks.map(task => task.scenario).join('\n\n'),
-      timedTasks: tasks.map((task, index) => ({
-        prepare: 0, audio: [], references: [task.scenario], ...task,
-        id: tasks.length === 1 ? groupId : groupId + ':' + (index + 1), groupId, directions, section,
-        introVideo: index === 0 ? media(video, 'mp4') : null,
-        source: title, title: sectionTitle + ' · 第 ' + (index + 1) + ' 题', label: '第 ' + (index + 1) + ' 小题'
-      }))
+      timedTasks: tasks.map((task, index) => {
+        const referenceAnswers = officialSpeakingAnswers[section + (index + 1)];
+        const localReferences = task.references || [task.scenario];
+        // Keep the HAR's reference answers alongside existing practice examples.
+        // The captured D1 and F2 requests have no nonempty official keywords.
+        const references = section === 'C'
+          ? [...new Set([localReferences.join(' '), ...referenceAnswers])]
+          : referenceAnswers
+          ? [...new Set(section === 'F' && index === 0
+            ? [...localReferences, ...referenceAnswers] : [...referenceAnswers, ...localReferences])] : localReferences;
+        return {
+          prepare: 0, audio: [], ...task, references, referenceAnswers,
+          // ISE rejected a confirmed correct F1 recording with either official
+          // candidate, but accepted it with the equivalent two-clause wording.
+          ...(section === 'F' && index === 0 ? { iseReference: { references: localReferences } } : {}),
+          id: tasks.length === 1 ? groupId : groupId + ':' + (index + 1), groupId, directions, section,
+          introVideo: index === 0 ? media(video, 'mp4') : null,
+          // The six official take_over entries set needAuration for their chapter videos.
+          introVideoHasDuration: index === 0,
+          source: title, title: sectionTitle + ' · 第 ' + (index + 1) + ' 题', label: '第 ' + (index + 1) + ' 小题'
+        };
+      })
     });
   }
   const listeningBlocks = [

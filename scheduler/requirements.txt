@@ -1,0 +1,3 @@
+# FSRS runs in the pinned Node ts-fsrs worker; Python is retained for API and DB transactions.
+psycopg[binary,pool]>=3.2,<4
+zstandard>=0.23,<1

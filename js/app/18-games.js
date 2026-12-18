@@ -311,7 +311,7 @@ async function clozeNext(generate = false) {
   const version = ++clRequestVersion;
   if (currentMode === 'game' && currentGameTab === 'cloze') resetAnalysisForMode('game');
   if (!generate && typeof questionBankEntries === 'function') {
-    const entries = questionBankEntries('eleven-ten');
+    const entries = typeof questionGamePracticeEntries === 'function' ? questionGamePracticeEntries('eleven-ten') : questionBankEntries('eleven-ten');
     const selected = getSetting('questionGameElevenTenSelection', '');
     const item = pendingElevenTenBankItem || entries.find(row => row.id === selected) || entries[0];
     pendingElevenTenBankItem = null;
@@ -419,6 +419,7 @@ function clAddDistractorAndRender(questions, picks) {
     distractor = cand ? cand.word : 'extra';
   }
   clState = { questions, distractor, answers: questions.map(q => q.answer) };
+  if (typeof beginLearningTiming === 'function') beginLearningTiming(clState, questions.length);
   const savedBank = getSetting('questionBank:eleven-ten', []);
   const nextBank = [{ id: 'eleven-ten:' + Date.now().toString(36), title: '11选10 · ' + new Date().toLocaleDateString(), category: clSource === 'vocab' ? '生词本生成' : 'AI 生成', questions, distractor, answers: questions.map(q => q.answer) }, ...(Array.isArray(savedBank) ? savedBank : [])].slice(0, 120);
   Object.assign(clState, { id: nextBank[0].id, title: nextBank[0].title });
@@ -456,6 +457,7 @@ function clRenderQuestions() {
     wrap.innerHTML = '<article class="qg-passage reading-inline-copy">' + clState.passage.split('\n\n').map(part =>
       '<p>' + renderImportedExamText(part).replace(/\[(\d+)\]/g, (_, number) => gaps[Number(number) - 1] || '') + '</p>').join('') + '</article>';
     wrap.querySelectorAll('[data-gap-index]').forEach(select => select.addEventListener('change', () => {
+      if (select.value) markLearningResponse(clState, Number(select.dataset.gapIndex));
       if (select.value) clChoices[select.dataset.gapIndex] = select.value;
       else delete clChoices[select.dataset.gapIndex];
       clRenderQuestions();
@@ -505,6 +507,7 @@ function clPickCandidate(el, opt) {
   // 找到当前第一个空白题填入
   const emptyIdx = clState.questions.findIndex((_, i) => clChoices[i] === undefined);
   if (emptyIdx < 0) { toastMsg('所有空格已填满'); return; }
+  markLearningResponse(clState, emptyIdx);
   clChoices[emptyIdx] = opt;
   // 标记其他候选的 used 状态
   const usedAfter = new Set(Object.values(clChoices).map(clNormalize));
@@ -533,7 +536,8 @@ function submitCloze() {
     options: clState.options || [...clState.answers, clState.distractor], score: correct, maxScore: total,
     rows: clState.questions.map((q, i) => ({
       number: i + 1, question: q.sentence, response: clChoices[i], expected: q.answer,
-      correct: clNormalize(clChoices[i]) === clNormalize(q.answer), note: q.explanation
+      correct: clNormalize(clChoices[i]) === clNormalize(q.answer), note: q.explanation,
+      responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(clState, i) : null
     }))
   });
   toastMsg(correct === total ? '🎉 全对！' : '📝 已评分，查看右侧');
@@ -790,4 +794,5 @@ function wlSubmit() {
   wlRenderKeyboard();
   wlUpdateStatus();
 }
+
 

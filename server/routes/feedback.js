@@ -41,3 +41,4 @@ async function adminUpdate(req, res) {
   sendJson(res, 200, { status: 'updated' }, req);
 }
 module.exports = { list, create, adminList, adminUpdate };
+

@@ -1,0 +1,15 @@
+{
+  "version": "2026.12.19-beta-integration-beta",
+  "channel": "beta",
+  "source": "beta",
+  "sourceCommit": "814ea6f52d9a52a00ee4ddcbf3168fcfb872a469",
+  "note": "整合各工作树的有效改动。口语保留波形定位与录音下载，反馈补充参考答案；全真模拟采用 0.5 分精度和统一分项，F1 使用半开放题，D1/F2 不发送 keypoint，驰声使用 API Key。合入新版 FSRS 卡片浏览、排期选项、并发冲突处理，以及音乐收藏和手机布局。后台增加渠道独立的版本、时间、来源、Git 提交和完整说明。验证通过全套自动检查、FSRS 浏览器流程、后台桌面/手机检查及 Python 工具测试。",
+  "validation": {
+    "rootTestsPassed": 627,
+    "rootTestsSkipped": 4,
+    "pythonPassed": 76,
+    "pythonSkipped": 4,
+    "fsrsBrowser": "passed",
+    "adminDesktopMobile": "passed"
+  }
+}

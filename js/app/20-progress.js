@@ -259,3 +259,4 @@ async function clusterWeakPoints() {
     if (res) res.innerHTML = (data.clusters || []).map(c => '<div class="pf-section"><b>'+esc(c.label)+'</b><span class="muted"> '+c.count+' 个薄弱点</span><div>'+c.points.map(p=>'<span class="tag">'+esc(p.text)+'</span>').join(' ')+'</div></div>').join('') || '<div class="muted">暂无可聚类薄弱点</div>';
   } catch (e) { if (res) res.innerHTML = '<div style="color:var(--red)">'+esc(e.message || '分析失败')+'</div>'; }
 }
+

@@ -44,6 +44,58 @@ function musicModeLabel(id) {
   const o = MUSIC_MODES.find(x => x.id === (id || musicMode()));
   return o ? (o.icon + ' ' + o.label) : '';
 }
+// Only suggest lyric-free tracks for focus when their title is unambiguous.
+function musicTrackIsLyricFree(item) {
+  return /纯音乐|伴奏|instrumental|no\s*lyrics|ludovico\s*einaudi|竹笛版/i.test(String(item && (item.name || item.file) || ''));
+}
+function musicLibraryPrefs() {
+  const value = getSetting('musicLibraryPrefs', {});
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+function musicTrackFavorite(item) {
+  return !!(item && Array.isArray(musicLibraryPrefs().favorites) && musicLibraryPrefs().favorites.includes(item.file));
+}
+function musicTrackHidden(item) {
+  return !!(item && Array.isArray(musicLibraryPrefs().hidden) && musicLibraryPrefs().hidden.includes(item.file));
+}
+function musicFilter() {
+  const value = getSetting('musicFilter', 'all');
+  return ['all', 'focus', 'favorites'].includes(value) ? value : 'all';
+}
+function musicLibraryLabel() {
+  return ({ all: '全部曲目', focus: '无歌词专注', favorites: '我的收藏' })[musicFilter()];
+}
+function musicAvailableIndices() {
+  const filter = musicFilter();
+  return musicItems.map((item, index) => ({ item, index }))
+    .filter(({ item }) => !musicTrackHidden(item))
+    .filter(({ item }) => filter !== 'focus' || musicTrackIsLyricFree(item))
+    .filter(({ item }) => filter !== 'favorites' || musicTrackFavorite(item))
+    .map(({ index }) => index);
+}
+function musicSetFilter(value) {
+  if (!['all', 'focus', 'favorites'].includes(value)) return;
+  setSetting('musicFilter', value);
+  const indices = musicAvailableIndices();
+  if (indices.length && !indices.includes(musicIdx)) musicIdx = indices[0];
+  if (musicIdx >= 0) localStorage.setItem('ai_en_music_idx', String(musicIdx));
+  refreshMusicSettingsControls();
+}
+function musicToggleTrackPreference(kind) {
+  const item = musicItems[musicIdx];
+  if (!item || !['favorites', 'hidden'].includes(kind)) return;
+  const prefs = musicLibraryPrefs();
+  const values = new Set(Array.isArray(prefs[kind]) ? prefs[kind] : []);
+  if (values.has(item.file)) values.delete(item.file); else values.add(item.file);
+  setSetting('musicLibraryPrefs', { ...prefs, [kind]: [...values] });
+  refreshMusicSettingsControls();
+}
+function musicRestoreHidden() {
+  const prefs = musicLibraryPrefs();
+  setSetting('musicLibraryPrefs', { ...prefs, hidden: [] });
+  refreshMusicSettingsControls();
+}
+function musicTrackKind(item) { return musicTrackIsLyricFree(item) ? '无歌词' : '歌曲'; }
 function cycleMusicMode() {
   const i = MUSIC_MODES.findIndex(x => x.id === musicMode());
   const next = MUSIC_MODES[(i + 1) % MUSIC_MODES.length];
@@ -96,7 +148,12 @@ function initMusicChannel() {
 
 function musicSettingsOptions() {
   if (!musicItems.length) return '<option value="">暂无曲目</option>';
-  return musicItems.map((item, i) => `<option value="${i}" ${i === musicIdx ? 'selected' : ''}>${esc(item.name || item.file)}</option>`).join('');
+  const indices = musicAvailableIndices();
+  if (!indices.length) return '<option value="">此清单暂无曲目</option>';
+  return indices.map(i => {
+    const item = musicItems[i];
+    return `<option value="${i}" ${i === musicIdx ? 'selected' : ''}>${esc(item.name || item.file)} · ${musicTrackKind(item)}</option>`;
+  }).join('');
 }
 
 function musicAssetUrl(item) {
@@ -108,13 +165,15 @@ function musicAssetUrl(item) {
 }
 
 function musicNextIndex() {
-  if (!musicItems.length) return -1;
-  if (musicMode() === 'shuffle' && musicItems.length > 1) {
+  const indices = musicAvailableIndices();
+  if (!indices.length) return -1;
+  const position = indices.indexOf(musicIdx);
+  if (musicMode() === 'shuffle' && indices.length > 1) {
     let n = musicIdx;
-    while (n === musicIdx) n = Math.floor(Math.random() * musicItems.length);
+    while (n === musicIdx) n = indices[Math.floor(Math.random() * indices.length)];
     return n;
   }
-  return (musicIdx + 1) % musicItems.length;
+  return position < 0 ? indices[0] : indices[(position + 1) % indices.length];
 }
 
 function musicPreloadNext() {
@@ -156,7 +215,20 @@ function refreshMusicSettingsControls() {
     if (musicIdx >= 0) select.value = String(musicIdx);
   }
   const status = document.getElementById('setMusicStatus');
-  if (status) status.textContent = musicItems.length ? `${musicItems.length} 首曲目` : 'music/ 目录暂无音频';
+  if (status) status.textContent = musicItems.length ? `${musicAvailableIndices().length} 首 · ${musicLibraryLabel()}` : 'music/ 目录暂无音频';
+  const item = musicItems[musicIdx];
+  const favorite = document.getElementById('setMusicFavoriteBtn');
+  if (favorite) {
+    favorite.textContent = musicTrackFavorite(item) ? '♥ 已收藏' : '♡ 收藏';
+    favorite.setAttribute('aria-pressed', String(musicTrackFavorite(item)));
+  }
+  const hide = document.getElementById('setMusicHideBtn');
+  if (hide) {
+    hide.textContent = musicTrackHidden(item) ? '↺ 恢复推荐' : '− 不再推荐';
+    hide.setAttribute('aria-pressed', String(musicTrackHidden(item)));
+  }
+  const restore = document.getElementById('setMusicRestoreHidden');
+  if (restore) restore.hidden = !(musicLibraryPrefs().hidden || []).length;
   musicSyncProgress();
   updateMusicUI();
 }
@@ -246,25 +318,20 @@ function doToggleMusic() {
 
 // 播完一首后的推进逻辑：单曲循环重播本首；随机播放抽下一首；列表循环顺序下一首
 function advanceTrack() {
-  if (!musicItems.length) return;
+  if (!musicAvailableIndices().length) return;
   const mode = musicMode();
   if (mode === 'single') { musicPlayIdx(musicIdx); return; }
-  if (musicPreloadIdx >= 0 && musicPreloadIdx !== musicIdx) {
+  if (musicPreloadIdx >= 0 && musicPreloadIdx !== musicIdx && musicAvailableIndices().includes(musicPreloadIdx)) {
     musicPlayIdx(musicPreloadIdx);
-    return;
-  }
-  if (mode === 'shuffle' && musicItems.length > 1) {
-    let n = musicIdx;
-    while (n === musicIdx) n = Math.floor(Math.random() * musicItems.length);
-    musicPlayIdx(n);
     return;
   }
   musicNext();
 }
 
 function musicPlayIdx(i, isResume) {
-  if (!musicItems.length) return;
-  if (i < 0 || i >= musicItems.length) i = 0;
+  const indices = musicAvailableIndices();
+  if (!indices.length) { showMusicBubble('当前清单没有可播放曲目'); return; }
+  if (i < 0 || i >= musicItems.length || !indices.includes(i)) i = indices[0];
   musicIdx = i;
   localStorage.setItem('ai_en_music_idx', String(i));
   // encodeURIComponent leaves the path valid for spaces and non-ASCII names,
@@ -329,29 +396,24 @@ function musicPlayIdx(i, isResume) {
 }
 
 function musicNext() {
-  if (!musicItems.length) return;
-  if (musicPreloadIdx >= 0 && musicPreloadIdx !== musicIdx) {
+  if (!musicAvailableIndices().length) { showMusicBubble('当前清单暂无曲目'); return; }
+  if (musicPreloadIdx >= 0 && musicPreloadIdx !== musicIdx && musicAvailableIndices().includes(musicPreloadIdx)) {
     musicPlayIdx(musicPreloadIdx);
     return;
   }
-  // 随机模式下手动切歌也随机走
-  if (musicMode() === 'shuffle' && musicItems.length > 1) {
-    let n = musicIdx;
-    while (n === musicIdx) n = Math.floor(Math.random() * musicItems.length);
-    musicPlayIdx(n);
-    return;
-  }
-  musicPlayIdx((musicIdx + 1) % musicItems.length);
+  musicPlayIdx(musicNextIndex());
 }
 
 function musicPrev() {
-  if (!musicItems.length) return;
+  const indices = musicAvailableIndices();
+  if (!indices.length) return;
   // 已播放超过 3 秒 → 回到本曲开头；否则切上一首（常见播放器行为）
   if (musicAudio && musicAudio.currentTime > 3) {
     musicAudio.currentTime = 0;
     return;
   }
-  musicPlayIdx((musicIdx - 1 + musicItems.length) % musicItems.length);
+  const position = indices.indexOf(musicIdx);
+  musicPlayIdx(position < 0 ? indices[indices.length - 1] : indices[(position - 1 + indices.length) % indices.length]);
 }
 
 function settingsMusicSelect(v) {
@@ -451,6 +513,16 @@ function updateMusicUI() {
   if (nameEl) nameEl.textContent = name || '未播放';
   const idxEl = document.getElementById('musicPopIdx');
   if (idxEl) idxEl.textContent = musicItems.length ? ((musicIdx < 0 ? 0 : musicIdx) + 1) + ' / ' + musicItems.length : '';
+  const kindEl = document.getElementById('musicPopKind');
+  if (kindEl) kindEl.textContent = musicItems[musicIdx] ? musicTrackKind(musicItems[musicIdx]) : '';
+  const favoriteEl = document.getElementById('musicPopFavorite');
+  if (favoriteEl) {
+    favoriteEl.textContent = musicTrackFavorite(musicItems[musicIdx]) ? '♥' : '♡';
+    favoriteEl.setAttribute('aria-pressed', String(musicTrackFavorite(musicItems[musicIdx])));
+    favoriteEl.title = musicTrackFavorite(musicItems[musicIdx]) ? '取消收藏' : '收藏这首歌';
+  }
+  const filterEl = document.getElementById('musicPopFilter');
+  if (filterEl) filterEl.value = musicFilter();
   musicSyncProgress();
   updateMediaSessionMeta();
 }
@@ -500,6 +572,8 @@ function buildMusicPopover() {
       '<span id="musicPopName">未播放</span>' +
       '<span id="musicPopIdx" class="music-pop-idx"></span>' +
     '</div>' +
+    '<div class="music-pop-meta"><span id="musicPopKind">背景音乐</span><button type="button" id="musicPopFavorite" data-action="music-favorite" aria-label="收藏这首歌" aria-pressed="false">♡</button></div>' +
+    '<label class="music-pop-filter">学习清单<select id="musicPopFilter" data-action="music-set-filter"><option value="focus">无歌词专注</option><option value="all">全部曲目</option><option value="favorites">我的收藏</option></select></label>' +
     '<div class="music-pop-seek">' +
       '<input type="range" id="musicPopSeek" min="0" max="100" step="0.1" value="0" data-action="music-seek" aria-label="播放进度">' +
       '<span id="musicPopTime">0:00 / --:--</span>' +
@@ -547,12 +621,14 @@ function showMusicPopover() {
   const btn = document.getElementById('musicToggle');
   if (!btn) return;
   const r = btn.getBoundingClientRect();
-  const w = 258;
-  let left = r.right - w;
-  if (left < 8) left = 8;
+  const w = Math.min(320, window.innerWidth - 24);
+  const left = Math.max(12, Math.min(r.right - w, window.innerWidth - w - 12));
+  const popHeight = musicPopEl.offsetHeight || 190;
+  const below = r.bottom + popHeight + 16 <= window.innerHeight;
+  const top = below ? r.bottom + 8 : Math.max(12, r.top - popHeight - 8);
   musicPopEl.style.width = w + 'px';
   musicPopEl.style.left = left + 'px';
-  musicPopEl.style.top = (r.bottom + 8) + 'px';
+  musicPopEl.style.top = top + 'px';
   musicPopEl.classList.add('show');
   updateMusicUI();
 }
@@ -560,3 +636,4 @@ function showMusicPopover() {
 function hideMusicPopover() {
   if (musicPopEl) musicPopEl.classList.remove('show');
 }
+

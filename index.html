@@ -11,15 +11,19 @@
 
 <title>AI 英语对话教练 · Speak with AI</title>
 
-<link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=20260829a">
-<link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=20260829a">
+<link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=86801939b1c983f8">
+<link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 
-<link rel="stylesheet" href="css/style.css?v=chat-voice-2">
-<link rel="stylesheet" href="css/world-game.css?v=20261108a">
-<link rel="stylesheet" href="css/beta-practice.css?v=listening-waveform">
+<link rel="stylesheet" href="css/style.css?v=1e5ad2d0c0661741">
+<link rel="stylesheet" href="css/world-game.css?v=e3f7451200552c6e">
+<link rel="stylesheet" href="css/beta-practice.css?v=56ba85f8933e717c">
 
-<link rel="stylesheet" href="vendor/katex/katex.min.css?v=20260828b">
+<link rel="stylesheet" href="vendor/katex/katex.min.css?v=717bc9ae7853b61f">
 
+<link rel="stylesheet" href="css/beta-appearance.css?v=aa3ed63cf3a19813">
+<script defer src="js/beta-appearance.js?v=4b9e6c10b6ad4af1"></script>
+<link rel="stylesheet" href="css/review.css?v=e782c89d89035f04">
+<script defer src="js/review-shell.js?v=385e2f790a69951f"></script>
 </head>
 
 <body><div class="header">
@@ -59,13 +63,13 @@
 
     <div class="ctl" id="difficultyCtl">
 
-      <label for="difficulty">CET 难度</label>
+      <label for="difficulty">CEFR 难度</label>
 
       <div class="difficulty">
 
-        <input type="range" id="difficulty" min="1" max="10" value="6" aria-label="CET 难度">
+        <input type="range" id="difficulty" min="1" max="6" value="4" aria-label="CEFR 难度">
 
-        <span class="lv" id="diffLabel">CET-6</span>
+        <span class="lv" id="diffLabel">B2</span>
 
       </div>
 
@@ -123,6 +127,14 @@
     <p class="home-tagline">实时 AI 反馈 · 内联批注 · 个性化 Anki 复习 · 多模态评分</p>
 
     <div class="home-grid">
+
+      <a id="beta-full-exam-home" class="home-card home-card-featured home-card-link" href="speaking-exam.html?version=beta" aria-label="查看上海高考英语听说全真模拟题型和试卷">
+        <div class="home-ico home-exam-mark" aria-hidden="true">高考<br>全真</div>
+        <div class="home-name">上海听说全真模拟</div>
+        <div class="home-desc">按完整试卷体验听力与口语流程。现在即可查看题型与试卷，登录后开始练习。</div>
+      </a>
+
+
 
       <button class="home-card home-card-featured" data-mode="chat" data-action="switch-mode" type="button">
 
@@ -386,7 +398,9 @@
           <div id="practiceStats"></div>
 
           <div class="pm-actions">
-            <button class="a-btn primary" data-action="start-web-review">✅ 开始网页复习</button>
+            <button class="a-btn primary" data-action="start-web-review">开始网页复习</button>
+            <button class="a-btn" data-action="browse-review-cards">浏览卡片</button>
+            <button class="a-btn" data-action="open-review-options">排程设置</button>
             <button class="a-btn" data-action="push-all-anki">📚 一键同步到 Anki</button>
             <button class="a-btn ghost" data-action="anki-sync">🔄 拉取复习数据</button>
             <button class="a-btn ghost" data-action="toggle-anki">⚙️ 切换自动添加</button>
@@ -796,7 +810,7 @@
       </section>
 
       <section class="game-module summary-practice" id="gameSummaryArea" style="display:none">
-        <div class="summary-toolbar"><div><span class="summary-eyebrow">GAOKAO WRITING · 10 POINTS</span><h2>概要写作 Summary</h2><p>从上海高考与一、二、三模原题中选篇，提炼主旨和关键论点，控制在 60 词以内。</p></div><div class="summary-controls"><label>题库来源<select id="gsCategory" data-action="summary-category-changed" aria-label="Summary 题库来源"></select></label><label>练习范围<select id="gsQuestionMode" data-action="summary-mode-changed" aria-label="选择新题、做过的题或全部"><option value="new">只做新题</option><option value="old">做过的题</option><option value="all">全部题目</option></select></label><button class="send-btn" data-action="summary-new">下一题 →</button></div></div>
+        <div class="summary-toolbar"><div><span class="summary-eyebrow">GAOKAO WRITING · 10 POINTS</span><h2>概要写作 Summary</h2><p>从上海高考与一、二、三模原题中选篇，提炼主旨和关键论点，控制在 60 词以内。</p></div><div class="summary-controls"><label>题库来源<select id="gsCategory" data-action="summary-category-changed" aria-label="Summary 题库来源"></select></label><label>练习范围<select id="gsQuestionMode" data-action="summary-mode-changed" aria-label="选择新题、做过的题或全部"><option value="new">只做新题</option><option value="old">做过的题</option><option value="all">全部题目</option></select></label><label>题目筛选<input id="gsQuestionFilter" data-action="summary-filter" type="search" maxlength="200" placeholder="关键词或 /正则/i" aria-label="Summary 题目筛选"></label><label>抽题顺序<select id="gsQuestionOrder" data-action="summary-order-changed" aria-label="Summary 抽题顺序"><option value="random">随机</option><option value="sequential">按题库顺序</option></select></label><button class="send-btn" data-action="summary-new">下一题 →</button></div></div>
         <div class="summary-layout"><article class="summary-passage-card"><div class="summary-card-heading"><span>阅读原文</span><span id="gsPassageMeta">题库准备中</span></div><h3 id="gsTitle">选择题库来源</h3><div id="gsPassage" class="summary-passage"></div><div id="gsTask" class="summary-task"></div></article>
           <div class="summary-workspace"><div class="summary-answer-card"><label for="gsAnswer">你的 Summary</label><textarea id="gsAnswer" rows="8" maxlength="4000" placeholder="用英文写下你的概要……"></textarea><div class="summary-answer-footer"><span id="gsWordCount">0 / 60 words</span><button type="button" class="dict-btn" id="gsOpenFeedback" data-action="summary-feedback-open" hidden>查看评分反馈</button><button class="send-btn" id="gsSubmit" data-action="summary-submit" disabled>提交并评分</button></div></div><div class="summary-rubric-hint"><b>评分构成</b><span>内容 5 分：必要要点 3 分 + 拓展要点 2 分</span><span>语言 5 分：AI 判断语法错误（每个 −0.5）；字数、原文复用按规则扣分；逻辑清晰可加分</span><span>字数：62 词扣 1 分，此后每增加 5 词再扣 1 分</span></div><div id="gsStatus" aria-live="polite"></div><section class="summary-history-card"><div class="summary-history-heading"><b>练习记录</b><span id="gsHistoryCount">0</span></div><div id="gsHistory"></div></section></div>
         </div>
@@ -819,19 +833,23 @@
 
      <div class="panel-drag-handle" id="panelDragHandle" title="拖动移动小窗"></div>
 
-     <div class="panel-mode-controls" aria-label="反馈面板模式"><button data-action="panel-mode" data-arg1="collapsed" title="关闭反馈面板" aria-label="关闭反馈面板">×</button><button data-action="panel-mode" data-arg1="mini" title="浮动显示" aria-label="浮动显示">□</button><button data-action="panel-mode" data-arg1="expanded" title="固定显示" aria-label="固定显示">▣</button></div>
-
      <div class="resize-handle resize-handle-left" id="panelResize"></div>
 
      <div class="panel-resize-corner" id="panelResizeCorner" title="拖动调整大小"></div>
 
-    <div class="right-tabs">
+    <div class="panel-topbar">
 
-      <button class="right-tab active" data-tab="feedback" data-action="switch-right-tab">📊 反馈</button>
+      <div class="right-tabs">
 
-      <button class="right-tab" data-tab="dict" data-action="switch-right-tab">🔤 词典翻译</button>
+        <button class="right-tab active" data-tab="feedback" data-action="switch-right-tab">📊 反馈</button>
 
-      <button class="right-tab" data-tab="gaokao" data-action="switch-right-tab">📚 题库</button>
+        <button class="right-tab" data-tab="dict" data-action="switch-right-tab">🔤 词典翻译</button>
+
+        <button class="right-tab" data-tab="gaokao" data-action="switch-right-tab">📚 题库</button>
+
+      </div>
+
+      <div class="panel-mode-controls" aria-label="反馈面板模式"><button data-action="panel-mode" data-arg1="collapsed" title="关闭反馈面板" aria-label="关闭反馈面板">×</button><button data-action="panel-mode" data-arg1="mini" title="浮动显示" aria-label="浮动显示">□</button><button data-action="panel-mode" data-arg1="expanded" title="固定显示" aria-label="固定显示">▣</button></div>
 
     </div>
 
@@ -960,7 +978,8 @@
 
         </select>
 
-        <input id="bankSearch" type="text" placeholder="🔍 搜索题目..." aria-label="搜索题库题目" data-action="bank-search" style="flex:1;min-width:100px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;outline:none">
+        <input id="bankSearch" type="text" placeholder="🔍 搜索题目或 /正则/i" aria-label="搜索题库题目（支持 /正则/i）" data-action="bank-search" style="flex:1;min-width:100px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;outline:none">
+        <span id="bankSearchStatus" role="status" hidden style="flex-basis:100%;color:var(--red);font-size:11px"></span>
 
       </div>
 
@@ -992,11 +1011,15 @@
 
   <div class="tip-body">
 
-    <div class="meaning" id="tipMeaning"><span class="loading">翻译中\.\.\.</span></div>
+    <div class="meaning" id="tipMeaning"></div>
+    <label id="tipLemma" hidden><input type="checkbox" id="tipUseLemma"> 收录为 <strong></strong></label>
 
     <div class="tip-actions">
 
+      <button class="tip-translate" id="tipTranslate" data-action="translate-selection">划词翻译</button>
+
       <button class="tip-add" id="tipAdd" data-action="add-from-tip">加入生词本</button>
+      <button class="tip-note" id="tipNote" data-action="note-from-tip" hidden>加笔记</button>
 
       <button class="tip-close" data-action="hide-tip">关闭</button>
 
@@ -1010,78 +1033,81 @@
 
 
 
-<script src="vendor/katex/katex.min.js?v=20260828b"></script>
+<script src="vendor/katex/katex.min.js?v=e6bfe5deebd4c7cc"></script>
 
-<script src="js/config.js?v=20261031model"></script>
+<script src="js/config.js?v=3b44ca89d59a1e1d"></script>
 
-<script src="js/tavern-card.js?v=20261002a"></script>
+<script src="js/tavern-card.js?v=e258dcfc327dfbc4"></script>
 
-<script src="js/shgaoka_bank.js?v=20260828b"></script>
-<script src="js/shanghai-practice-bank.js?v=20261211-speaking-pdf"></script>
-<script src="js/shanghai-2027-exam.js?v=3"></script>
-<script src="js/summary-bank.js?v=20261206a"></script>
+<script src="js/shgaoka_bank.js?v=6ed628c927a267ca"></script>
+<script src="js/shanghai-practice-bank.js?v=d919fa98eaa53479"></script>
+<script src="js/shanghai-2027-exam.js?v=71359349a4672752"></script>
+<script src="js/summary-bank.js?v=c6dd6503c548139c"></script>
 
-<script src="js/storage.js?v=2027-report-7"></script>
+<script src="js/storage.js?v=863ab0798e13bc4b"></script>
 
 <!-- app.js 已按领域拆分到 js/app/。
      顺序不可调整：存在顶层 IIFE、事件绑定与 const 声明的执行顺序依赖。
      校验见 test/app-split.test.js（文件齐全 / 无重复顶层声明 / 拼接可解析）。 -->
-<script src="js/app/01-core.js?v=20261207grading"></script>
-<script src="js/app/02-agents.js?v=chat-voice"></script>
-<script src="js/app/03-parse.js?v=20261207writing-stream"></script>
-<script src="js/app/04-chat-tree.js?v=20260828f"></script>
-<script src="js/app/05-chat-view.js?v=20261210a"></script>
-<script src="js/app/06-anki.js?v=20261031anki"></script>
-<script src="js/app/07-chat-actions.js?v=chat-voice"></script>
-<script src="js/app/08-selection.js?v=chat-voice"></script>
-<script src="js/app/09-gaokao.js?v=20260828f"></script>
-<script src="js/app/10-dictionary.js?v=20261210a"></script>
-<script src="js/app/11-ui-panels.js?v=20261001b"></script>
-<script src="js/app/12-settings.js?v=chat-voice"></script>
-<script src="js/app/13-banks.js?v=20260828f"></script>
+<script src="js/app/01-core.js?v=5099d439695ce89c"></script>
+<script src="js/app/02-agents.js?v=8eb25e3b12138d01"></script>
+<script src="js/app/03-parse.js?v=f4934c65ae781681"></script>
+<script src="js/app/04-chat-tree.js?v=b623d574e2627c09"></script>
+<script src="js/app/05-chat-view.js?v=f4ddc1429fd18122"></script>
+<script src="js/app/06-anki.js?v=b950d43b31817ac9"></script>
+<script src="js/app/07-chat-actions.js?v=2d8d2fb4ed7a2e00"></script>
+<script type="module" src="js/cards/vocabulary.js?v=a2bfc15dbdafb2ae"></script>
+<script type="module" src="js/cards/translation.js?v=bb67e50e649546a9"></script>
+<script type="module" src="js/cards/reading.js?v=5762baf7af24efae"></script>
+<script src="js/app/08-selection.js?v=909f158009d3479b"></script>
+<script src="js/app/09-gaokao.js?v=2edddbef52447b1b"></script>
+<script src="js/app/10-dictionary.js?v=27579a13a8506b6f"></script>
+<script src="js/app/11-ui-panels.js?v=c939f0beefe22932"></script>
+<script src="js/app/12-settings.js?v=0430da90a116e88c"></script>
+<script src="js/app/13-banks.js?v=5e560c8432ad71be"></script>
 <script src="js/shanghai_exam_bank.js?v=bec5ff4e42d8f4d4"></script>
-<script src="js/app/14-music.js?v=20260830b"></script>
-<script src="js/app/15-modes.js?v=chat-voice"></script>
-<script src="js/app/16-reading.js?v=20260828f"></script>
-<script src="js/app/17-practice.js?v=20261208writing-draft"></script>
-<script src="js/app/18-games.js?v=20261207exam-feedback"></script>
-<script src="js/app/19-init.js?v=2027-report-1"></script>
-<script src="js/app/20-progress.js?v=20260830a"></script>
-<script src="js/app/21-anki-tasks.js?v=20260830c"></script>
-<script src="js/app/22-web-review.js?v=20261206apostrophe"></script>
-<script src="js/app/23-cost.js?v=20261207grading"></script>
-<script src="js/app/24-anki-templates.js?v=20260927c"></script>
-<script src="js/app/25-feedback.js?v=20261001a"></script>
-<script src="js/app/26-game-reading.js?v=20261207practice-selection"></script>
-<script src="js/app/27-strategist.js?v=20261001a"></script>
-<script src="js/app/28-reading-exports.js?v=20261001a"></script>
-<script src="js/app/29-provider-settings.js?v=20261002a"></script>
-<script src="js/app/30-admin.js?v=20261207grading"></script>
-<script src="js/app/31-chat-modes.js?v=20261031model"></script>
-<script src="js/app/32-settings-import.js?v=20261002a"></script>
-<script src="js/app/33-translation-stats.js?v=20261106a"></script>
-<script src="js/app/34-review-fsrs.js?v=20261106a"></script>
-<script src="js/app/35-vocab-actions.js?v=20261107a"></script>
-<script src="js/app/36-anki-quality.js?v=20261108a"></script>
-<script src="js/app/37-translation-grading.js?v=20261207exam-feedback"></script>
-<script src="js/world-game.js?v=20261108a"></script>
-<script src="js/app/38-game-summary.js?v=20261207practice-selection"></script>
-<script src="js/listening-bank.js?v=20261206listening"></script>
-<script src="js/app/39-question-banks.js?v=listening-review-2"></script>
-<script src="js/app/40-game-practice-history.js?v=listening-review-3"></script>
-<script src="js/app/41-beta-practice.js?v=listening-review"></script>
-<script src="js/app/42-beta-reading.js?v=20261207"></script>
-<script src="js/beta-reading-bank.js?v=20261207"></script>
-<script src="js/app/43-beta-revisions.js?v=2027-retain-reports"></script>
-<script src="js/app/44-beta-paper.js?v=20261207listening-transcript"></script>
-<script src="js/app/45-listening-player.js?v=listening-star"></script>
-<script src="js/speaking-paper-bank.js?v=3"></script>
-<script src="js/app/46-speaking.js?v=2027-report-4"></script>
-<script src="js/app/47-chat-voice.js?v=1"></script>
-<script src="js/app/48-async-tasks.js?v=20261210tasks"></script>
-<link rel="stylesheet" href="css/speaking-review.css?v=2027-report-4">
-<script src="js/speaking-review.js?v=2027-report-7"></script>
-<script src="js/app/49-speaking-combined.js?v=2027-report-5"></script>
+<script src="js/app/14-music.js?v=7bd00a9821069e63"></script>
+<script src="js/app/15-modes.js?v=d6cf114cb5fa6922"></script>
+<script src="js/app/16-reading.js?v=691ed8cf71a0a370"></script>
+<script src="js/app/17-practice.js?v=3601dfe275cabffe"></script>
+<script src="js/app/18-games.js?v=107b2a6c0f24cc39"></script>
+<script src="js/app/19-init.js?v=d70c5121bd5dd90e"></script>
+<script src="js/app/20-progress.js?v=481270ef907eb5a6"></script>
+<script src="js/app/21-anki-tasks.js?v=7d67215318cd87f3"></script>
+<script src="js/app/22-web-review.js?v=5292d9e85231c633"></script>
+<script src="js/app/23-cost.js?v=9ce2d368ff935508"></script>
+<script src="js/app/24-anki-templates.js?v=6063aa0929429645"></script>
+<script src="js/app/25-feedback.js?v=c4fe8ec0e8b20b69"></script>
+<script src="js/app/26-game-reading.js?v=6ae78eea03c938b7"></script>
+<script src="js/app/27-strategist.js?v=66e917cad51a33b8"></script>
+<script src="js/app/28-reading-exports.js?v=ce99fb7f3656ea26"></script>
+<script src="js/app/29-provider-settings.js?v=4dcac11748cc864e"></script>
+<script src="js/app/30-admin.js?v=7781951f8bc6f120"></script>
+<script src="js/app/31-chat-modes.js?v=eead33c4cc08a8d7"></script>
+<script src="js/app/32-settings-import.js?v=9c0d11b08b25ee65"></script>
+<script src="js/app/33-translation-stats.js?v=8d54cecf7bb33b5f"></script>
+<script src="js/app/34-review-fsrs.js?v=4a5871b074d8ec26"></script>
+<script src="js/app/35-vocab-actions.js?v=a643beb65cf71286"></script>
+<script src="js/app/36-anki-quality.js?v=9bd34eb0c326efca"></script>
+<script src="js/app/37-translation-grading.js?v=bcaed3eb4ae63086"></script>
+<script src="js/world-game.js?v=21e295bbd8e10c7f"></script>
+<script src="js/app/38-game-summary.js?v=d7acf4f6d7cd563d"></script>
+<script src="js/listening-bank.js?v=0b4c97a2d2600be2"></script>
+<script src="js/app/39-question-banks.js?v=0e7a55c1ede420f9"></script>
+<script src="js/app/40-game-practice-history.js?v=a26263f4d46f1036"></script>
+<script src="js/app/41-beta-practice.js?v=a5017cf43ab9de72"></script>
+<script src="js/app/42-beta-reading.js?v=1533f7c5831f6b3b"></script>
+<script src="js/beta-reading-bank.js?v=f07138480055a251"></script>
+<script src="js/app/43-beta-revisions.js?v=42afd0d5a3e81aaa"></script>
+<script src="js/app/44-beta-paper.js?v=ca02ab7e475a9ba3"></script>
+<script src="js/app/45-listening-player.js?v=d38fc384d80138c3"></script>
+<script src="js/speaking-paper-bank.js?v=332329af804f2b47"></script>
+<script src="js/app/46-speaking.js?v=b58a0ea70b3d0c2b"></script>
+<script src="js/app/47-chat-voice.js?v=21b8ce92f22e734a"></script>
+<script src="js/app/48-async-tasks.js?v=5ad1ce54060d7cdd"></script>
+<link rel="stylesheet" href="css/speaking-review.css?v=fe8c568292757d97">
+<script src="js/speaking-review.js?v=860f388404306d56"></script>
+<script src="js/app/49-speaking-combined.js?v=90e9eeeb3cea5d21"></script>
 
 
 
@@ -1096,6 +1122,10 @@
     <h2>AI English Coach</h2>
 
     <p class="login-sub">Login to start · 七大功能模块 · 数据按账户隔离存储</p>
+
+    <a id="beta-full-exam-preview" class="login-preview-link" href="speaking-exam.html?version=beta">
+      先预览全真模拟题型与试卷内容 <span aria-hidden="true">→</span>
+    </a>
 
     <input id="loginUser" type="text" placeholder="用户名" autocomplete="username" aria-label="用户名">
 

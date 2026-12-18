@@ -14,7 +14,6 @@ let readingState = {
   highlights: [],          // [{ id, start, end, color, note, text }]
   hlMode: false,            // 是否处于高亮选中模式
   notesOpen: false,
-  translateTip: null,
   history: []              // [{ id, title, source, lang, updatedAt }]
 };
 const READING_HL_COLORS = [
@@ -232,12 +231,14 @@ function startReading(article) {
 }
 
 function detectReadingLang(text) {
+  if (globalThis.ReadingFeature?.api.detectLanguage) return globalThis.ReadingFeature.api.detectLanguage(text);
   const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length;
   const en = (text.match(/[A-Za-z]/g) || []).length;
   return en > cjk ? 'en' : 'zh';
 }
 
 function renderReadingArticle() {
+  closeReadingTip();
   const paper = document.getElementById('rdPaper');
   if (!paper || !readingState.article) return;
   const a = readingState.article;
@@ -289,7 +290,7 @@ function installReadingEvents() {
   content.addEventListener('click', onReadingHighlightClick);
 }
 
-/* 选区划词触发翻译 */
+/* 选区划词打开操作菜单 */
 function onReadingSelection(e) {
   if (readingState.hlMode) return; // 高亮模式下，选区由 mousedown 处理
   setTimeout(() => {
@@ -302,7 +303,9 @@ function onReadingSelection(e) {
     const content = document.getElementById('rdContent');
     if (!content || !content.contains(range.commonAncestorContainer)) return;
     const rect = range.getBoundingClientRect();
-    openReadingTip(rect, text);
+    const paragraph = range.startContainer.parentElement?.closest('p');
+    const context = paragraph?.innerText || text;
+    showSelectionActions(rect, text, '\n\nReading context:\n' + context.slice(0,1500), context, true);
   }, 0);
 }
 
@@ -319,113 +322,8 @@ function onReadingHighlightClick(e) {
   }
 }
 
-function openReadingTip(rect, text) {
-  closeReadingTip();
-  let tip = document.getElementById('rdTranslateTip');
-  if (!tip) {
-    tip = document.createElement('div');
-    tip.id = 'rdTranslateTip';
-    tip.className = 'reading-translate-tip';
-    document.body.appendChild(tip);
-  }
-  tip.classList.add('visible');
-  tip.setAttribute('role', 'dialog');
-  tip.setAttribute('aria-label', '单词/短语翻译');
-  const left = Math.min(Math.max(8, rect.left + rect.width / 2 - 160), window.innerWidth - 340);
-  const top = Math.min(window.innerHeight - 280, rect.bottom + 6);
-  tip.style.left = left + 'px';
-  tip.style.top = top + 'px';
-  tip.innerHTML = '<div class="rtt-header">' + esc(text) + '</div>' +
-    '<div class="rtt-body"><span class="rtt-loading">翻译中...</span></div>' +
-    '<div class="rtt-actions">' +
-    '<button class="rtt-add" data-act="add">加入生词本</button>' +
-    '<button class="rtt-note" data-act="note">📝 加笔记</button>' +
-    '<button class="rtt-close" data-act="close">关闭</button>' +
-    '</div>';
-  tip.querySelectorAll('button').forEach(b => b.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    const act = b.dataset.act;
-    if (act === 'add') { readingTipAddVocab(text); closeReadingTip(); }
-    else if (act === 'note') { readingTipAddNote(text); closeReadingTip(); }
-    else { closeReadingTip(); }
-  }));
-  readingState.translateTip = { text };
-  document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text } }));
-  fetchReadingTipTranslation(text, tip);
-}
-
 function closeReadingTip() {
-  const tip = document.getElementById('rdTranslateTip');
-  if (tip) { tip.classList.remove('visible'); }
-}
-
-async function fetchReadingTipTranslation(text, tip) {
-  const body = tip.querySelector('.rtt-body');
-  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'dictionary', label: '阅读划词词典', stage: '查询词条' }) : null;
-  try {
-    const ctx = getActivePath().slice(-6).map(m => (m.role === 'user' ? 'User: ' : 'Alex: ') + (m.content || '')).join('\n');
-    const contextBlock = ctx ? '\n\nRelevant conversation context:\n' + ctx : '';
-    const sys = `You are a dictionary assistant. For the given English word/phrase, provide a detailed dictionary entry in Chinese. If the word is a morphological variant (plural, past tense, -ing, etc.), show the base/lemma form as the main entry and list all variants. Return ONLY valid JSON (no markdown, no thinking):
-{
-  "word": "base form",
-  "input": "the original selected text",
-  "phonetic": "/IPA/",
-  "part": "词性 (n./v./adj./adv.)",
-  "variants": {"plural": "forms", "past": "forms", "present": "forms", "comparative": "forms"} as applicable,
-  "meanings": ["释义1", "释义2"],
-  "examples": [{"en": "English sentence using the phrase", "zh": "中文翻译"}],
-  "collocations": ["搭配1 (翻译)", "搭配2 (翻译)"],
-  "synonyms": [{"word": "同义词", "note": "辨析说明"}],
-  "etymology": "word origin explanation in Chinese"
-}` + contextBlock;
-    const res = await fetch((BACKEND_URL || '') + '/api/proxy/chat', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ provider: activeProvider(), model: activeTextModel(), messages: [{ role: 'system', content: sys }, { role: 'user', content: text }], temperature: 0.2, max_tokens: 1200, thinking: { type: 'disabled' } })
-    });
-    if (!res.ok) throw new Error('API ' + res.status);
-    const data = await res.json();
-    const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
-    const cleaned = stripThinking(content);
-    let obj = smartParseJSON(cleaned);
-    if (!obj) {
-      const m = cleaned.match(/\{[\s\S]*\}/);
-      if (m) obj = smartParseJSON(m[0]);
-    }
-    if (!obj) throw new Error('无法解析');
-    if (typeof obj.meanings?.[0] === 'string') document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text, meaning: obj.meanings[0], update: true } }));
-    let html = '';
-    if (obj.word) html += '<div style="font-weight:700;font-size:16px;color:var(--primary);margin-bottom:2px">' + esc(obj.word) + '</div>';
-    if (obj.phonetic) html += '<div style="font-family:monospace;color:var(--text2);font-size:12px;margin-bottom:4px">' + esc(obj.phonetic) + '</div>';
-    if (obj.part) html += '<div style="font-size:11px;color:var(--text2);font-style:italic;margin-bottom:6px">' + esc(obj.part) + '</div>';
-    if (Array.isArray(obj.meanings)) html += obj.meanings.map(m => '<div style="margin:2px 0">• ' + esc(m) + '</div>').join('');
-    if (Array.isArray(obj.examples)) {
-      html += '<div style="margin-top:6px;border-top:1px dashed var(--border);padding-top:4px"><strong style="font-size:11px;color:var(--text2)">例句</strong></div>';
-      obj.examples.forEach(ex => {
-        html += '<div style="margin-top:3px;font-size:12px;line-height:1.5"><div>' + esc(ex.en || '') + '</div><div style="color:var(--text2)">' + esc(ex.zh || '') + '</div></div>';
-      });
-    }
-    if (Array.isArray(obj.collocations)) {
-      html += '<div style="margin-top:6px;border-top:1px dashed var(--border);padding-top:4px"><strong style="font-size:11px;color:var(--text2)">常见搭配</strong></div>';
-      html += obj.collocations.map(c => '<div style="font-size:12px">• ' + esc(c) + '</div>').join('');
-    }
-    body.innerHTML = html || '<span class="rtt-loading">未返回结果</span>';
-    if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '词条已显示');
-  } catch (e) {
-    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, e);
-    body.innerHTML = '<span class="rtt-loading">翻译失败：' + esc(e.message.substring(0, 80)) + '</span>';
-  }
-}
-
-function readingTipAddVocab(word) {
-  const v = getVocab();
-  if (!v.some(x => x.word && x.word.toLowerCase() === word.toLowerCase())) {
-    v.push({ word: String(word || '').trim(), translation: '', meanings: [], direction: 'meaning-to-word', part: '', example: '', context: 'Reading mode', added: new Date().toISOString().slice(0, 10) });
-    saveVocab(v);
-    renderVocab();
-    toastMsg('已加入生词本：' + word, 'success');
-  } else {
-    toastMsg('生词本中已有：' + word);
-  }
+  if (document.getElementById('tipNote')?.hidden === false) hideTip();
 }
 
 function readingTipAddNote(text) {
@@ -702,4 +600,5 @@ function openReciteInMain() {
   window.open(url, '_blank');
   toastMsg('已在新标签页打开背诵练习', 'success');
 }
+
 

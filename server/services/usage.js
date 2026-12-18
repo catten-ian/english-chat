@@ -278,3 +278,4 @@ function clearUsage(userId) {
 }
 
 module.exports = { recordUsage, quotaStatus, giftQuotaForUser, quotaStatusForRequest, reserveGiftCall, finishGiftCall, isGiftLearningRequest, parseChatUsage, parseStreamUsage, getUsageSummary, clearUsage, localDay };
+

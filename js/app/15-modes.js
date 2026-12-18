@@ -6,6 +6,7 @@
 ============================================================ */
 // ---- 状态 ----
 let currentMode = 'chat'; // chat | reading | practice | writing | translation | charade
+let modeActivationId = 0;
 let trSource = 'bank';    // bank | ai
 let chSource = 'bank';    // bank | ai
 let currentTranslation = null;
@@ -16,9 +17,25 @@ let trSubmissionSeq = 0;
 let trHistoryExpanded = false;
 // 学习中心（practice）当前子页：review | overview | cost
 let currentPracticeTab = 'review';
+const modePerfNow = () => typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+const modePerfEntries = [];
+let modePerfCancelled = 0;
+const modePerfSnapshot = () => ({
+  entries: modePerfEntries.map(entry => ({ ...entry })),
+  cancelledActivations: modePerfCancelled,
+  averages: ['firstVisibleMs', 'initializationMs', 'totalMs'].reduce((result, key) => {
+    const values = modePerfEntries.map(entry => entry[key]).filter(Number.isFinite);
+    result[key] = values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
+    return result;
+  }, {})
+});
+globalThis.__learningModePerf = modePerfSnapshot;
+if (typeof window !== 'undefined') window.__learningModePerf = modePerfSnapshot;
 
 // ---- 首页 / 模式切换 ----
 function showHome() {
+  modeActivationId++;
+  if (typeof hideTip === 'function') hideTip();
   if (typeof stopChatVoiceInput === 'function') stopChatVoiceInput();
   if (typeof stopChatSpeech === 'function') stopChatSpeech();
   if (typeof stopListeningPlayer === 'function') stopListeningPlayer();
@@ -62,8 +79,15 @@ function ensureGameTabSelect() {
 function updateGameTabOverflow() {
   if (typeof document?.querySelector !== 'function') return;
   const tabs = document.querySelector('.game-tabs');
+  if (!tabs) return;
+  if (tabs.closest?.('.beta-workspace-scroll')) {
+    tabs.classList.remove('game-tabs-overflow');
+    const selectWrap = tabs.querySelector('.game-tab-select-wrap');
+    if (selectWrap) selectWrap.hidden = true;
+    return;
+  }
   const select = ensureGameTabSelect();
-  if (!tabs || !select) return;
+  if (!select) return;
   // Measure the full button row before hiding it, so the fallback never
   // oscillates by measuring its own select element.
   tabs.classList.remove('game-tabs-overflow');
@@ -92,11 +116,7 @@ function observeGameTabs() {
 }
 
 function isBetaSummaryEnabled() {
-  try {
-    const url = new URL(location.href);
-    return ['beta', 'dev'].includes((url.searchParams.get('version') || '').replace(/\/$/, '')) ||
-      /^\/english-(beta|dev)\//.test(url.pathname);
-  } catch (_) { return false; }
+  return typeof betaPracticeEnabled === 'function' && betaPracticeEnabled();
 }
 // 在 Game 中心内切换子游戏（Charade / Cloze / Wordle）
 function switchGameTab(game) {
@@ -111,7 +131,14 @@ function switchGameTab(game) {
   currentGameTab = game;
   localStorage.setItem('ai_en_game_tab', game);
   const tabs = document.querySelectorAll('.game-tab');
-  tabs.forEach(t => t.classList.toggle('active', t.dataset.game === game));
+  tabs.forEach(t => {
+    const active = t.dataset.game === game;
+    t.classList.toggle('active', active);
+    if (t.closest?.('.beta-workspace-scroll')) {
+      if (active) t.setAttribute('aria-current', 'true');
+      else t.removeAttribute('aria-current');
+    }
+  });
   const tabSelect = document.getElementById('gameTabSelect');
   if (tabSelect) tabSelect.value = game;
   const panelId = game === 'super-reading' ? 'gameReadingArea'
@@ -185,10 +212,62 @@ function refreshPracticeTab() {
   toastMsg('🔄 已刷新');
 }
 
+function activateModeContent(mode, activation) {
+  if (activation !== modeActivationId || mode !== currentMode) return;
+  const timing = modePerfEntries.findLast?.(entry => entry.activation === activation) || [...modePerfEntries].reverse().find(entry => entry.activation === activation);
+  if (timing) timing.initializationStartedAt = modePerfNow();
+  const areaId = mode === 'translation' ? 'translateArea' : mode === 'game' ? 'gameArea' : mode + 'Area';
+  const area = document.getElementById(areaId);
+  try {
+    if (mode === 'practice') switchPracticeTab(currentPracticeTab || 'review', true);
+    if (mode === 'writing') renderTopicSuggest();
+    if (mode === 'translation') { initTranslationPractice(); renderTranslateHistory(); }
+    if (mode === 'game') switchGameTab(currentGameTab || 'charade');
+    if (mode === 'reading') ensureReadingLoaded();
+    if (mode === 'writing') {
+      restoreAnswerDraft('writing');
+      if (typeof restoreWritingBankSelection === 'function') restoreWritingBankSelection();
+      if (typeof renderBetaWritingVersions === 'function') renderBetaWritingVersions();
+    } else if (mode === 'charade' || (mode === 'game' && currentGameTab === 'charade')) {
+      restoreAnswerDraft('charade');
+    }
+    if (mode === 'writing' && typeof renderWritingGradeAttempt === 'function') renderWritingGradeAttempt();
+    if (mode === 'translation') renderTranslationFeedbackPager(false);
+  } finally {
+    if (timing) {
+      if (Number.isFinite(timing.initializationStartedAt)) {
+        timing.initializationMs = Math.max(0, modePerfNow() - timing.initializationStartedAt);
+        timing.totalMs = Math.max(0, modePerfNow() - timing.startedAt);
+      }
+      delete timing.initializationStartedAt;
+    }
+    if (activation === modeActivationId) area?.removeAttribute?.('aria-busy');
+  }
+}
+
+function scheduleModeContent(mode, activation) {
+  const run = () => activateModeContent(mode, activation);
+  const cancelIfStale = () => {
+    if (activation === modeActivationId && mode === currentMode) return false;
+    modePerfCancelled++;
+    return true;
+  };
+  // Let the newly selected module paint before its legacy renderers scan and
+  // rebuild large lists. Two frames also let rapid tab choices coalesce.
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+    if (cancelIfStale()) return;
+    requestAnimationFrame(() => { if (cancelIfStale()) return; run(); });
+  });
+  else if (typeof setTimeout === 'function') setTimeout(run, 0);
+  else run();
+}
+
 function switchMode(mode, force) {
   const home = document.getElementById('homePage');
   const onHome = home && home.style.display !== 'none';
   if (currentMode === mode && !force && !onHome) return;
+  const startedAt = modePerfNow();
+  if (typeof hideTip === 'function') hideTip();
   if (mode !== 'chat' && typeof stopChatVoiceInput === 'function') stopChatVoiceInput();
   if (mode !== 'chat' && typeof stopChatSpeech === 'function') stopChatSpeech();
   if (mode !== 'game' && typeof stopListeningPlayer === 'function') stopListeningPlayer();
@@ -212,33 +291,25 @@ function switchMode(mode, force) {
   const areaId = mode === 'translation' ? 'translateArea' : mode === 'game' ? 'gameArea' : mode + 'Area';
   const area = document.getElementById(areaId);
   if (area) { area.style.display = 'flex'; }
+  const timing = { activation: modeActivationId + 1, mode, startedAt, firstVisibleMs: null, initializationMs: null, totalMs: null };
+  modePerfEntries.push(timing);
+  if (modePerfEntries.length > 100) modePerfEntries.splice(0, modePerfEntries.length - 100);
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+    if (activation === modeActivationId && currentMode === mode && timing.firstVisibleMs == null) {
+      timing.firstVisibleMs = Math.max(0, modePerfNow() - timing.startedAt);
+    }
+  });
 
   // 控制仅 Chat 模式显示的元素
   document.getElementById('newConvBtn').style.display = mode === 'chat' ? '' : 'none';
   document.getElementById('difficultyCtl').style.display = mode === 'chat' ? '' : 'none';
 
-  // 模块初始化
-  // A Game subpage may restore its own feedback during initialization.
-  if (mode === 'game') resetAnalysisForMode(mode);
-  // practice 现在是「学习中心」：进入时只渲染当前子页（懒加载）
-  if (mode === 'practice') { switchPracticeTab(currentPracticeTab || 'review', true); }
-  if (mode === 'writing') { renderTopicSuggest(); }
-  if (mode === 'translation') { initTranslationPractice(); renderTranslateHistory(); }
-  if (mode === 'game') { switchGameTab(currentGameTab || 'charade'); }
-  if (mode === 'reading') { ensureReadingLoaded(); }
-
-  // 恢复该模式的作答草稿（含已评分的标注状态）
-  if (mode === 'writing') {
-    restoreAnswerDraft('writing');
-    if (typeof restoreWritingBankSelection === 'function') restoreWritingBankSelection();
-    if (typeof renderBetaWritingVersions === 'function') renderBetaWritingVersions();
-  }
-  else if (mode === 'charade' || (mode === 'game' && currentGameTab === 'charade')) restoreAnswerDraft('charade');
-
-  // 右侧反馈面板按模式重置，避免残留上一个模式的内容
-  if (mode !== 'game') resetAnalysisForMode(mode);
-  if (mode === 'writing' && typeof renderWritingGradeAttempt === 'function') renderWritingGradeAttempt();
-  if (mode === 'translation' && typeof renderTranslationFeedbackPager === 'function') renderTranslationFeedbackPager(false);
+  // Keep the right rail responsive while legacy modules populate their pane.
+  resetAnalysisForMode(mode);
+  const activation = ++modeActivationId;
+  timing.activation = activation;
+  area?.setAttribute?.('aria-busy', 'true');
+  scheduleModeContent(mode,activation);
 }
 
 function hasUnsavedDraft() {
@@ -357,4 +428,5 @@ function resetAnalysisForMode(mode) {
   content.style.lineHeight = '';
   switchRightTab('feedback');
 }
+
 

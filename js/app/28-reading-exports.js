@@ -262,3 +262,4 @@ function readingPracticePrint() {
   window.addEventListener('afterprint', cleanup);
   window.print();
 }
+

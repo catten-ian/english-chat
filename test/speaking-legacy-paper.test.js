@@ -14,6 +14,46 @@ for (const file of ['shanghai-practice-bank.js', 'shanghai-2027-exam.js', 'speak
 const bank = context.window.SHANGHAI_PRACTICE_BANK;
 const paperId = title => 'speaking-paper:' + encodeURIComponent(title);
 
+test('corrected PDF cues retain existing history IDs and distinguish question speech from the source passage', () => {
+  for (const number of ['008', '013']) {
+    const tasks = context.speakingPaperTasks(bank.speaking, paperId('口语试卷 PDF · 模拟 ' + number));
+    const quick = tasks.filter(task => task.section === 'E');
+    const passage = tasks.filter(task => task.section === 'F');
+    assert.equal(quick.length, 4);
+    assert.equal(passage.length, 2);
+    assert.equal(passage[0].sourcePassageMissing, true);
+    assert.ok(!passage[0].transcript);
+    for (const task of [...quick, ...passage]) {
+      assert.equal(task.audio.length, 1);
+      assert.ok(statSync(path.join(root, task.audio[0].file)).size > 1024);
+    }
+  }
+  const latest = context.speakingPaperTasks(bank.speaking, paperId('口语试卷 PDF · 模拟 013'));
+  assert.match(latest.find(task => task.section === 'E').scenario, /seen John for weeks/);
+  assert.equal(latest.find(task => task.section === 'F').id, 'sh-pdf:speaking:e982f98dbd79f257');
+});
+
+test('specialty practice crosses papers while preserving the Section, source, range and expression', () => {
+  const settings = { questionGameSpeakingSelection: bank.speaking.find(group => group.paperTitle === '2026 一模 · 奉贤').id };
+  context.getSetting = (key, fallback) => settings[key] ?? fallback;
+  const picker = context.speakingPracticeSelection(bank.speaking, []);
+  assert.equal(picker.section, 'A');
+  assert.equal(picker.source.label, '2026 一模');
+  assert.equal(picker.source.papers.length, 4);
+  assert.equal(picker.paper.title, '2026 一模 · 奉贤');
+  const last = picker.tasks.at(-1);
+  const next = context.speakingNextQuestion(picker.source, last.id, []);
+  assert.notEqual(next.paper.id, picker.paper.id);
+  assert.equal(next.task.section, 'A');
+
+  settings.qgSpeakingRange = 'old';
+  assert.equal(context.speakingNextQuestion(picker.source, last.id, [{ exerciseId: next.task.id }]).task.id, next.task.id);
+  settings.qgSpeakingRegex = '^$';
+  assert.equal(context.speakingNextQuestion(picker.source, last.id, [{ exerciseId: next.task.id }]).task, undefined);
+  settings.qgSpeakingRegex = '[';
+  assert.equal(context.speakingPracticeSelection(bank.speaking, []).filterError, '正则表达式无效');
+});
+
 test('Pudong volumes appear as individual 12-task papers and older 24-task records still resolve', () => {
   const title = '2026 一模 · 浦东新区';
   const papers = context.speakingPaperGroups(bank.speaking);

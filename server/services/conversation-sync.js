@@ -92,3 +92,4 @@ function schedulePeerSync() {
 }
 
 module.exports = { readSnapshot, mergeForUser, deleteForUser, signedHeaders, validSignature, schedulePeerSync, syncWithPeer };
+

@@ -18,7 +18,10 @@ function buildMountedIndex(html, mountPath, root = path.join(__dirname, '..')) {
 }
 
 function buildDevIndex(html, root = path.join(__dirname, '..')) {
-  return buildMountedIndex(html, '/english-dev/', root);
+  const dev = html
+    .replace(/^[ \t]*<link rel="stylesheet" href="css\/beta-appearance\.css\?v=[^"\s]+">(?:\r?\n)?/gm, '')
+    .replace(/^[ \t]*<script defer src="js\/beta-appearance\.js\?v=[^"\s]+"><\/script>(?:\r?\n)?/gm, '');
+  return buildMountedIndex(dev, '/english-dev/', root);
 }
 
 if (require.main === module) {

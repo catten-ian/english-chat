@@ -1,0 +1,15 @@
+.qg-speaking-download {
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  min-height:32px; padding:4px 9px; border:1px solid var(--border); border-radius:7px;
+  background:var(--surface); color:var(--primary); font-size:12px; line-height:1.35;
+  text-decoration:none; white-space:nowrap;
+}
+.qg-speaking-download:hover { border-color:var(--primary); background:var(--primary-bg); }
+.qg-speaking-download:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.qg-speaking-download[hidden] { display:none; }
+@media (max-width:560px) {
+  .qg-speaking-player { flex-wrap:wrap; gap:8px; padding:8px; }
+  .qg-speaking-player-track { flex:1 1 96px; min-width:60px; }
+  .qg-speaking-player > span { min-width:78px; font-size:11px; }
+  .qg-speaking-download { min-height:28px; padding-inline:7px; }
+}

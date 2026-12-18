@@ -134,3 +134,4 @@ Known backstory: ${c.backstorySeed}`;
   const tavern = typeof TavernCards !== 'undefined' && TavernCards.prompt ? TavernCards.prompt(c) : '';
   return tavern ? base + '\n\n' + tavern : base;
 }
+

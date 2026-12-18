@@ -10,7 +10,16 @@
 
 /* ---------- State ---------- */
 let conversation = [];
-let currentLevel = 6;
+// CEFR difficulty scale: A1, A2, B1, B2, C1, C2.
+const CEFR_LEVELS = [
+  { code: 'A1', description: 'beginner English with very simple words and sentences' },
+  { code: 'A2', description: 'elementary English for familiar everyday situations' },
+  { code: 'B1', description: 'intermediate English with clear everyday communication' },
+  { code: 'B2', description: 'upper-intermediate English with natural detail and varied vocabulary' },
+  { code: 'C1', description: 'advanced English with flexible, precise expression' },
+  { code: 'C2', description: 'proficient English with nuanced, sophisticated expression' }
+];
+let currentLevel = 4;
 let currentTopic = 'free';
 const TOPIC_LABELS = { free: '自由发挥', daily: '日常生活', tech: '科技', culture: '文化', travel: '旅行', business: '商业', environment: '环境', health: '健康', entertainment: '娱乐', education: '教育', ielts_s1: '雅思口语 P1', ielts_s2: '雅思口语 P2', ielts_s3: '雅思口语 P3', ielts_w1: '雅思写作 Task1', ielts_w2: '雅思写作 Task2' };
 const TOPIC_ORDER = ['free', 'daily', 'tech', 'culture', 'travel', 'business', 'environment', 'health', 'entertainment', 'education', 'ielts_s1', 'ielts_s2', 'ielts_s3', 'ielts_w1', 'ielts_w2'];
@@ -236,12 +245,8 @@ async function generateBackstory() {
 
 function buildChatPrompt() {
   const level = currentLevel;
-  let levelDesc;
-  if (level <= 2) levelDesc = 'CET-2 level: simple language.';
-  else if (level <= 4) levelDesc = 'CET-4 level: simple natural English.';
-  else if (level <= 6) levelDesc = 'CET-6 level: natural everyday American English.';
-  else if (level <= 8) levelDesc = 'Post-CET-6: richer vocabulary.';
-  else levelDesc = 'Near-native: sophisticated English.';
+  const cefr = CEFR_LEVELS[Math.max(0, Math.min(CEFR_LEVELS.length - 1, level - 1))] || CEFR_LEVELS[3];
+  const levelDesc = `CEFR ${cefr.code}: ${cefr.description}.`;
 
   // 用户在设置里填写的「回复长度」提示词，默认空（不附加长度限制）
   const lengthGuide = getSetting('responseLengthGuide', '');
@@ -493,3 +498,4 @@ const AudioManager = (function () {
 
   return { speakBlob, stopSpeech, isSpeaking, claimPlayer, releasePlayer };
 })();
+
