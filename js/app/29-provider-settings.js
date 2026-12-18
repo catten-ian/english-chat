@@ -40,3 +40,4 @@ async function initProviderCredentials() {
   document.getElementById('removeCredentialBtn').addEventListener('click', () => save(true));
   try { await refresh(); } catch (e) { status.textContent = e.message; }
 }
+

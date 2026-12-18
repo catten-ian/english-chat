@@ -77,3 +77,4 @@ function mergeSnapshots(left, right) {
 }
 
 module.exports = { mergeSnapshots, validateSnapshot, validId };
+

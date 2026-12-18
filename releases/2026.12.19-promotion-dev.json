@@ -1,0 +1,12 @@
+{
+  "version": "2026.12.19-promotion-dev",
+  "channel": "dev",
+  "action": "release",
+  "status": "active",
+  "releasedAt": "2026-12-18T16:19:21.639032+00:00",
+  "note": "将本轮发布前线上 beta 晋升至 dev，包含该时点的全真模拟、口语双评、录音回放和练习功能。已核对服务、资源挂载及渠道独立的发布记录。",
+  "source": "beta",
+  "commit": "814ea6f52d9a52a00ee4ddcbf3168fcfb872a469",
+  "snapshot": "/var/lib/ai-english/releases/20261219-promotion/beta",
+  "sourceCommit": "814ea6f52d9a52a00ee4ddcbf3168fcfb872a469"
+}

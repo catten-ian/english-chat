@@ -10,6 +10,8 @@ const { USER_DATA_KEYS, MAX_USER_DATA } = require('../config');
 const { matchesType } = require('../validation');
 const { db } = require('../db');
 const logger = require('../services/logger');
+const { createHash } = require('node:crypto');
+const revision = text => '"' + createHash('sha256').update(text ?? 'null').digest('hex') + '"';
 const conversations = require('../services/conversation-sync');
 
 /* key 是 dispatcher 解析出的 URL 段；返回 true 表示已处理 */
@@ -19,6 +21,7 @@ async function dbKey(req, res, key) {
 
   if (req.method === 'GET') {
     const row = db.prepare('SELECT value FROM user_data WHERE user_id=? AND key=?').get(uid, key);
+    if (key === 'weak' || key === 'vocab') res.setHeader('ETag', revision(row?.value));
     let val = null;
     if (row) {
       try { val = JSON.parse(row.value); }
@@ -53,6 +56,27 @@ async function dbKey(req, res, key) {
       }
       return;
     }
+    if (key === 'weak' || key === 'vocab') {
+      // Compare and write under a SQLite writer lock shared across API processes.
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const row = db.prepare('SELECT value FROM user_data WHERE user_id=? AND key=?').get(uid,key);
+        // A proxy can turn our quoted collection version into a weak ETag.
+        const match = req.headers['if-match']?.replace(/^W\/(?=")/, '');
+        if (match && match !== revision(row?.value) && row?.value !== text) {
+          db.exec('ROLLBACK');
+          return sendJson(res,409,{ error:'revision_conflict', key },req);
+        }
+        db.prepare(`INSERT INTO user_data(user_id,key,value,updated_at) VALUES(?,?,?,datetime('now'))
+          ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`).run(uid,key,text);
+        db.exec('COMMIT');
+      } catch (error) {
+        if (db.isTransaction) db.exec('ROLLBACK');
+        throw error;
+      }
+      res.setHeader('ETag',revision(text));
+      return sendJson(res,200,{status:'saved',key},req);
+    }
     db.prepare('INSERT INTO user_data (user_id, key, value, updated_at) VALUES (?,?,?, datetime(\'now\')) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value, updated_at=datetime(\'now\')')
       .run(uid, key, text);
     sendJson(res, 200, { status: 'saved', key }, req);
@@ -62,3 +86,4 @@ async function dbKey(req, res, key) {
 }
 
 module.exports = { dbKey };
+

@@ -12,7 +12,136 @@ function getSavedCharacters() {
   const customs = (Array.isArray(v) ? v : []).filter(c => c && c.id && !builtins.includes(c.id));
   return [...CHARACTERS, ...customs];
 }
-function openSettings() {
+function settingsVersionSwitchMarkup() {
+  const requested = new URLSearchParams(location.search).get('version');
+  const current = requested === 'dev' || requested === 'old' ? requested : requested && requested.startsWith('beta') ? 'beta' : 'stable';
+  const versions = [
+    ['dev', 'DEV', '/english/?version=dev'],
+    ['beta', 'BETA', '/english/?version=beta'],
+    ['stable', 'STABLE', '/english/?version=stable'],
+    ['old', 'OLD', '/english/?version=old']
+  ];
+  return `<div data-section="version-switch" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)">
+    <div style="font-size:14px;font-weight:600;margin-bottom:8px">🧭 版本切换</div>
+    <nav aria-label="版本切换" style="display:flex;gap:6px;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--bg)">
+      ${versions.map(([id, label, href]) => `<a href="${href}"${id === current ? ' aria-current="page"' : ''} style="flex:1;text-align:center;padding:7px 5px;border-radius:5px;text-decoration:none;font-size:12px;font-weight:600;color:${id === current ? '#fff' : 'var(--text)'};background:${id === current ? 'var(--primary)' : 'transparent'}">${label}</a>`).join('')}
+    </nav>
+  </div>`;
+}
+let settingsSpeakingMicTest = null;
+
+function stopSpeakingSettingsMicTest(message = '尚未试音') {
+  if (settingsSpeakingMicTest?.frame) cancelAnimationFrame(settingsSpeakingMicTest.frame);
+  settingsSpeakingMicTest?.stream?.getTracks().forEach(track => track.stop());
+  void settingsSpeakingMicTest?.context?.close?.().catch(() => {});
+  settingsSpeakingMicTest = null;
+  const status = document.getElementById('speakingSettingsMicStatus');
+  if (status) status.textContent = message;
+}
+
+async function initSpeakingSettings(modal, targetSection = '') {
+  const deviceSelect = modal.querySelector('#setSpeakingInputDevice');
+  const storedDevice = String(getSetting('speakingInputDevice', '') || '');
+  if (deviceSelect && navigator.mediaDevices?.enumerateDevices) {
+    try {
+      const devices = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === 'audioinput');
+      if (!deviceSelect.isConnected) return;
+      devices.forEach((device, index) => {
+        if (!device.deviceId) return;
+        const option = document.createElement('option');
+        option.value = device.deviceId;
+        option.textContent = device.label || '麦克风 ' + (index + 1);
+        option.selected = device.deviceId === storedDevice;
+        deviceSelect.appendChild(option);
+      });
+      deviceSelect.value = devices.some(device => device.deviceId === storedDevice) ? storedDevice : '';
+    } catch (_) { /* Permission is requested only after the user starts the mic test. */ }
+  }
+  for (const [id, outputId] of [['setSpeakingRecordingVolume', 'setSpeakingRecordingVolumeValue'], ['setSpeakingPlaybackVolume', 'setSpeakingPlaybackVolumeValue']]) {
+    const input = modal.querySelector('#' + id);
+    const output = modal.querySelector('#' + outputId);
+    input?.addEventListener('input', () => { if (output) output.value = input.value + '%'; });
+  }
+  const observer = new MutationObserver(() => {
+    if (!modal.isConnected) { observer.disconnect(); stopSpeakingSettingsMicTest(); }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  if (targetSection) {
+    const target = modal.querySelector('[data-section="' + CSS.escape(targetSection) + '"]');
+    const details = target?.closest('details.settings-section');
+    if (details) details.open = true;
+    setTimeout(() => target?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+  }
+}
+
+async function toggleSpeakingSettingsMicTest() {
+  if (settingsSpeakingMicTest) {
+    stopSpeakingSettingsMicTest();
+    const runningButton = document.querySelector('[data-action="speaking-settings-mic-test"]');
+    if (runningButton) runningButton.textContent = '试音麦克风';
+    return;
+  }
+  const status = document.getElementById('speakingSettingsMicStatus');
+  const canvas = document.getElementById('speakingSettingsMicMeter');
+  const deviceSelect = document.getElementById('setSpeakingInputDevice');
+  const button = document.querySelector('[data-action="speaking-settings-mic-test"]');
+  if (!navigator.mediaDevices?.getUserMedia || !canvas) {
+    if (status) status.textContent = '当前浏览器不支持麦克风试音';
+    return;
+  }
+  try {
+    if (status) status.textContent = '正在请求麦克风权限…';
+    const deviceId = String(document.getElementById('setSpeakingInputDevice')?.value || '');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { deviceId: { exact: deviceId } } : true });
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) throw new Error('当前浏览器不支持音频分析');
+    const context = new AudioCtx();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    context.createMediaStreamSource(stream).connect(analyser);
+    settingsSpeakingMicTest = { stream, context, analyser, frame: 0 };
+    if (deviceSelect?.isConnected) {
+      const devices = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === 'audioinput');
+      const selectedDevice = deviceSelect.value;
+      deviceSelect.innerHTML = '<option value="">系统默认麦克风</option>';
+      devices.forEach((device, index) => {
+        if (!device.deviceId) return;
+        const option = document.createElement('option');
+        option.value = device.deviceId;
+        option.textContent = device.label || '麦克风 ' + (index + 1);
+        deviceSelect.appendChild(option);
+      });
+      deviceSelect.value = devices.some(device => device.deviceId === selectedDevice) ? selectedDevice : '';
+    }
+    if (status) status.textContent = '请对着麦克风说话；10 秒后自动结束';
+    if (button) button.textContent = '停止试音';
+    const ctx = canvas.getContext('2d');
+    const draw = () => {
+      if (!settingsSpeakingMicTest) return;
+      const width = canvas.width, height = canvas.height;
+      const bytes = new Uint8Array(analyser.fftSize);
+      analyser.getByteTimeDomainData(bytes);
+      ctx.clearRect(0, 0, width, height);
+      ctx.beginPath();
+      for (let i = 0; i < bytes.length; i++) {
+        const x = i / (bytes.length - 1) * width;
+        const y = (bytes[i] / 255) * height;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#4386c6';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      settingsSpeakingMicTest.frame = requestAnimationFrame(draw);
+    };
+    draw();
+    setTimeout(() => { if (settingsSpeakingMicTest?.stream === stream) { stopSpeakingSettingsMicTest('试音结束'); if (button?.isConnected) button.textContent = '试音麦克风'; } }, 10000);
+  } catch (error) {
+    stopSpeakingSettingsMicTest(error.name === 'NotAllowedError' ? '请在浏览器中允许麦克风权限' : (error.message || '麦克风不可用'));
+    if (button) button.textContent = '试音麦克风';
+  }
+}
+
+function openSettings(targetSection = '') {
   // Remove all stuck overlays/modals first
   removeAllModals();
   const old = document.getElementById('settingsModal');
@@ -58,6 +187,7 @@ function openSettings() {
     : '<div class="empty" style="padding:8px 0;font-size:12px">暂无指令</div>';
   modal.innerHTML = `<div class="modal-header"><h3 id="settingsTitle">⚙️ 设置</h3><button class="modal-close" data-action="close-overlay" aria-label="关闭">×</button></div>
     <div class="modal-body">
+    ${settingsVersionSwitchMarkup()}
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="account">
       <div style="font-size:14px;font-weight:600;margin-bottom:10px">👤 账户</div>
       <div id="giftQuotaStatus" role="status" style="font-size:12px;margin-bottom:8px">正在读取赠送额度...</div>
@@ -80,8 +210,35 @@ function openSettings() {
     </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="help">
-      <div style="font-size:14px;font-weight:600;margin-bottom:8px">❓ 帮助</div>
-      <button data-action="open-help-guide" style="padding:6px 14px;border-radius:6px;border:1px solid var(--border);background:#fff;font-size:12px;cursor:pointer">查看使用帮助</button><button data-action="open-feedback" style="margin-left:6px;padding:6px 14px;border-radius:6px;border:1px solid var(--border);background:#fff;font-size:12px;cursor:pointer">提交反馈</button>
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">❓ 帮助与反馈</div>
+      <a href="help.html" target="_blank" rel="noopener" class="settings-help-link">📘 打开帮助文档</a>
+      <button data-action="open-feedback" class="settings-help-link" style="margin-left:6px;cursor:pointer">💬 提交反馈</button>
+    </div>
+
+    <div class="settings-about" data-section="about">
+      <div class="settings-about-heading">
+        <span class="settings-about-mark" aria-hidden="true">EN</span>
+        <div><div class="settings-about-title">AI 英语对话教练</div><div class="settings-about-subtitle">让英语练习融入每天的学习</div></div>
+        <span class="settings-about-version">${new URLSearchParams(location.search).get('version')?.startsWith('beta') ? 'BETA' : '学习平台'}</span>
+      </div>
+      <section class="settings-about-block" aria-labelledby="settingsAboutUsTitle">
+        <h4 id="settingsAboutUsTitle">关于我们</h4>
+        <p>这是一个面向英语学习者的综合练习平台，围绕真实表达、持续练习和及时反馈，帮助你把英语学得更会用、记得更牢。</p>
+      </section>
+      <section class="settings-about-block" aria-labelledby="settingsAboutSoftwareTitle">
+        <h4 id="settingsAboutSoftwareTitle">软件说明</h4>
+        <p>平台提供 AI 对话、阅读与听说练习、翻译和写作反馈、词汇管理，以及基于 FSRS 的网页复习。你可以按需选择学习模块；账户数据和偏好会随登录账户同步，浏览器也会保留必要的本地缓存。</p>
+        <a href="help.html" target="_blank" rel="noopener" class="settings-help-link">查看完整使用指南 ↗</a>
+      </section>
+      <section class="settings-about-block" aria-labelledby="settingsAboutChangelogTitle">
+        <h4 id="settingsAboutChangelogTitle">更新日志</h4>
+        <ul class="settings-about-changelog">
+          <li><time datetime="2026-12-16">2026 年 12 月 16 日</time><span>改进 AI 服务异常时的备用提供商调用。</span></li>
+          <li><time datetime="2026-12-12">2026 年 12 月 12 日</time><span>完善上海高考听说全真模拟的题型阶段、计时、评分和报告回看。</span></li>
+          <li><time datetime="2026-12-12">2026 年 12 月 12 日</time><span>优化口语练习控制与可恢复作答流程，并让模拟考试报告关联练习记录。</span></li>
+        </ul>
+      </section>
+      <div class="settings-about-footer">感谢你使用 AI 英语对话教练。欢迎通过「帮助与反馈」告诉我们你的想法。</div>
     </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="characters">
@@ -137,6 +294,12 @@ function openSettings() {
         </select>
       </label>
     </div>
+    <div data-section="vocabulary">
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:8px 0;font-size:14px;line-height:1.6">
+        <input type="checkbox" id="setVocabAutoLemma" style="width:17px;height:17px;flex:none;margin-top:3px" ${getSetting('vocabAutoLemma', true) === false ? '' : 'checked'}>
+        <span>加入生词本时自动还原原形<br><small>例如 cuts down → cut down，interesting 保持原样。手动添加、编辑和导入保留原文。</small></span>
+      </label>
+    </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="music">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
@@ -149,6 +312,18 @@ function openSettings() {
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin-bottom:8px">
         <input type="checkbox" id="setMusicAutoNext" ${isMusicAutoNext ? 'checked' : ''} style="width:16px;height:16px"> 播放结束自动切换下一首
       </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">
+        <span style="white-space:nowrap">听歌清单</span>
+        <select id="setMusicFilter" data-action="music-set-filter" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12px">
+          <option value="all" ${musicFilter() === 'all' ? 'selected' : ''}>全部曲目</option>
+          <option value="focus" ${musicFilter() === 'focus' ? 'selected' : ''}>无歌词专注</option>
+          <option value="favorites" ${musicFilter() === 'favorites' ? 'selected' : ''}>我的收藏</option>
+        </select>
+      </label>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--text2);line-height:1.5;margin:0 0 8px">
+        <span>收藏和“不再推荐”只影响你的账户；专注清单只收录明确标注为纯音乐或伴奏的曲目。</span>
+        <button type="button" id="setMusicRestoreHidden" data-action="music-restore-hidden" class="a-btn small" ${((musicLibraryPrefs().hidden || []).length ? '' : 'hidden')}>恢复推荐</button>
+      </div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
         <span style="font-size:12px;white-space:nowrap">播放模式</span>
         <button type="button" class="a-btn small" id="setMusicModeBtn" data-action="music-cycle-mode" style="flex:1" title="循环切换：列表循环 / 单曲循环 / 随机播放">${musicModeLabel()}</button>
@@ -173,9 +348,16 @@ function openSettings() {
         <button type="button" class="a-btn primary small" id="setMusicPlayBtn" data-action="settings-music-toggle">${(typeof musicAudio !== 'undefined' && musicAudio && !musicAudio.paused) ? '⏸ 暂停' : '▶ 播放'}</button>
         <button type="button" class="a-btn small" data-action="music-next">下一首 ⏭</button>
       </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button type="button" class="a-btn small" id="setMusicFavoriteBtn" data-action="music-favorite" aria-pressed="${musicTrackFavorite(musicItems[musicIdx])}">${musicTrackFavorite(musicItems[musicIdx]) ? '♥ 已收藏' : '♡ 收藏'}</button>
+        <button type="button" class="a-btn small" id="setMusicHideBtn" data-action="music-hide" aria-pressed="${musicTrackHidden(musicItems[musicIdx])}">${musicTrackHidden(musicItems[musicIdx]) ? '↺ 恢复推荐' : '− 不再推荐'}</button>
+      </div>
     </div>
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="tts">
         <div style="font-size:13px;font-weight:600;margin-bottom:8px">🔊 TTS 设置</div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin-bottom:8px">
+          <input type="checkbox" id="setChatVoiceAutoTts" ${getSetting('chatVoiceAutoEnableTts', true) ? 'checked' : ''}> 进入 Chat 语音模式时自动开启朗读
+        </label>
         <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">语音速度
           <input id="setTtsRate" type="range" min="0.6" max="1.4" step="0.05" value="${getSetting('ttsRate', 1)}" style="flex:1">
           <span id="setTtsRateValue" style="width:40px;text-align:right">${Number(getSetting('ttsRate', 1)).toFixed(2)}x</span>
@@ -189,6 +371,53 @@ function openSettings() {
           <span id="setTtsDuckRatioValue" style="width:44px;text-align:right;font-size:12px;color:var(--text2)">${ttsDuckRatio === 0 ? '暂停' : ttsDuckRatio + '%'}</span>
         </div>
         <div style="font-size:11px;color:var(--text3)">朗读期间背景音乐压到该音量，结束后自动恢复；0 = 朗读时完全暂停音乐。</div>
+    </div>
+    <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="speaking">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px">🎙️ 口语练习与听说模拟</div>
+      <div style="font-size:11px;color:var(--text2);line-height:1.5;margin-bottom:8px">练习录音、麦克风及全真模拟考生信息设置。设备和音量偏好会随账户同步。</div>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin:8px 0">
+        <input type="checkbox" id="setSpeakingAllowPause" ${getSetting('speakingAllowPause', true) !== false ? 'checked' : ''}>
+        口语练习时允许暂停录音
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin:8px 0">
+        <input type="checkbox" id="setSpeakingAutoLimit" ${getSetting('speakingAutoLimit', false) ? 'checked' : ''}>
+        分项练习默认按原题时限自动结束
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">默认评分方式
+        <select id="setSpeakingScorer" style="flex:1;min-width:0;padding:7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)">
+          <option value="dual" ${getSetting('speakingScorer', 'dual') === 'dual' ? 'selected' : ''}>智能双评</option>
+          <option value="xfyun" ${getSetting('speakingScorer', 'dual') === 'xfyun' ? 'selected' : ''}>讯飞单评</option>
+          <option value="chivox" ${getSetting('speakingScorer', 'dual') === 'chivox' ? 'selected' : ''}>驰声单评</option>
+        </select>
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">录音设备
+        <select id="setSpeakingInputDevice" style="flex:1;min-width:0;padding:7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)"><option value="">系统默认麦克风</option></select>
+      </label>
+      <div style="display:flex;align-items:center;gap:8px;margin:8px 0">
+        <button type="button" class="dict-btn" data-action="speaking-settings-mic-test">试音麦克风</button>
+        <canvas id="speakingSettingsMicMeter" width="180" height="20" aria-label="麦克风输入电平" style="flex:1;max-width:220px;height:20px"></canvas>
+        <span id="speakingSettingsMicStatus" role="status" style="font-size:11px;color:var(--text2)">尚未试音</span>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">录音音量
+        <input type="range" id="setSpeakingRecordingVolume" min="0" max="200" step="5" value="${Math.max(0, Math.min(200, Number(getSetting('speakingRecordingVolume', 100)) || 0))}" style="flex:1;accent-color:var(--primary)">
+        <output id="setSpeakingRecordingVolumeValue" style="width:38px;text-align:right">${Math.max(0, Math.min(200, Number(getSetting('speakingRecordingVolume', 100)) || 0))}%</output>
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0 12px">回放音量
+        <input type="range" id="setSpeakingPlaybackVolume" min="0" max="100" step="5" value="${Math.max(0, Math.min(100, Number(getSetting('speakingPlaybackVolume', 75)) || 0))}" style="flex:1;accent-color:var(--primary)">
+        <output id="setSpeakingPlaybackVolumeValue" style="width:38px;text-align:right">${Math.max(0, Math.min(100, Number(getSetting('speakingPlaybackVolume', 75)) || 0))}%</output>
+      </label>
+      <label style="display:block;font-size:12px;margin:6px 0">模拟考试姓名
+        <input id="setSpeakingCandidateName" type="text" maxlength="60" autocomplete="off" value="${esc(String(getSetting('speakingCandidateName', '') || ''))}" placeholder="默认显示：模拟考生" style="width:100%;box-sizing:border-box;padding:7px;margin-top:3px">
+      </label>
+      <label style="display:block;font-size:12px;margin:6px 0 10px">模拟报名号
+        <input id="setSpeakingCandidateNumberId" type="text" maxlength="40" autocomplete="off" value="${esc(String(getSetting('speakingCandidateNumberId', '') || ''))}" placeholder="默认显示：未填写" style="width:100%;box-sizing:border-box;padding:7px;margin-top:3px">
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px">
+        <input type="checkbox" id="setSpeakingSyncRecordings" ${getSetting('speakingSyncRecordings', true) !== false ? 'checked' : ''}>
+        <span>录音同步上传服务器
+          <small style="display:block;color:var(--text3);line-height:1.5;margin-top:3px">开启后录音会在后台上传，练习可以继续进行；关闭后录音仅保存在当前浏览器。</small>
+        </span>
+      </label>
     </div>
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="quiz">
       <div style="font-size:14px;font-weight:600;margin-bottom:8px">📝 薄弱点出题策略</div>
@@ -215,7 +444,25 @@ function openSettings() {
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="reading-practice">
       <div style="font-size:14px;font-weight:600;margin-bottom:8px">📚 阅读练习</div>
-      <label>时文来源 <select id="setReadingRssSource"><option value="bbc" ${getSetting('readingRssSource', 'bbc') === 'bbc' ? 'selected' : ''}>BBC</option><option value="guardian" ${getSetting('readingRssSource', 'bbc') === 'guardian' ? 'selected' : ''}>The Guardian</option></select></label>
+      <label>时文来源 <select id="setReadingRssSource">
+        <optgroup label="全球新闻">
+          <option value="bbc" ${getSetting('readingRssSource', 'bbc') === 'bbc' ? 'selected' : ''}>BBC News · 世界</option>
+          <option value="guardian" ${getSetting('readingRssSource', 'bbc') === 'guardian' ? 'selected' : ''}>The Guardian · 世界</option>
+          <option value="aljazeera" ${getSetting('readingRssSource', 'bbc') === 'aljazeera' ? 'selected' : ''}>Al Jazeera English</option>
+          <option value="dw" ${getSetting('readingRssSource', 'bbc') === 'dw' ? 'selected' : ''}>DW</option>
+          <option value="france24" ${getSetting('readingRssSource', 'bbc') === 'france24' ? 'selected' : ''}>France 24</option>
+        </optgroup>
+        <optgroup label="美国新闻">
+          <option value="npr" ${getSetting('readingRssSource', 'bbc') === 'npr' ? 'selected' : ''}>NPR</option>
+          <option value="pbs" ${getSetting('readingRssSource', 'bbc') === 'pbs' ? 'selected' : ''}>PBS NewsHour</option>
+        </optgroup>
+        <optgroup label="科学与环境">
+          <option value="bbcScience" ${getSetting('readingRssSource', 'bbc') === 'bbcScience' ? 'selected' : ''}>BBC · 科学与环境</option>
+          <option value="scienceDaily" ${getSetting('readingRssSource', 'bbc') === 'scienceDaily' ? 'selected' : ''}>ScienceDaily</option>
+          <option value="nature" ${getSetting('readingRssSource', 'bbc') === 'nature' ? 'selected' : ''}>Nature</option>
+        </optgroup>
+      </select></label>
+      <div style="font-size:11px;color:var(--muted);margin:4px 0 8px">来源依据 Feeder RSS 清单；能否提取全文取决于媒体当前的文章页面。</div>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
         <input type="checkbox" id="setReadingGlossary" ${getSetting('readingShowGlossary', true) === false ? '' : 'checked'} style="width:16px;height:16px">
         为超纲难词显示中文释义
@@ -283,10 +530,10 @@ function openSettings() {
         <input type="radio" name="setTrRule" value="" ${!getSetting('translationRuleVersion', null) ? 'checked' : ''} style="margin-top:3px">
         <div>
           <div style="font-size:13px;font-weight:600">🤖 自动</div>
-          <div style="font-size:11px;color:var(--text2);line-height:1.5">选择题库自动判定（上海高考 → 高考版，其他 → 标准版）。这是默认行为。</div>
+          <div style="font-size:11px;color:var(--text2);line-height:1.5">选择题库自动判定（上海高考真题及一、二、三模 → 高考版，其他 → 标准版）。这是默认行为。</div>
         </div>
       </label>
-      <div style="font-size:11px;color:var(--text3);margin-top:6px">注：「必用词」来自题目 JSON 中的「词」字段。当前翻译题库（上海高考 2020-2024 一二三模）共 348 道已注入必用词。</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:6px">注：「必用词」来自题目中的指定词。当前模拟题库共 460 道，另有春/秋季高考真题 49 道；来源待核的试卷会单独标注。</div>
     </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="strategist">
@@ -307,7 +554,7 @@ function openSettings() {
       <div id="keysStatusBox" style="font-size:12px;color:var(--text2)">⏳ 正在读取密钥状态…</div>
       <div id="keysEditor" style="display:none;margin-top:10px">
         <div style="margin-bottom:10px">
-          <div style="font-size:12px;margin-bottom:4px">MiniMax（对话 / 评分 / 出题 / 联网搜索）</div>
+          <div style="font-size:12px;margin-bottom:4px">MiniMax（个人提供商 / 联网搜索）</div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <input id="setKeyMinimax" type="password" placeholder="粘贴新 key（留空不修改）" autocomplete="new-password"
               style="flex:1;min-width:180px;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;outline:none">
@@ -340,13 +587,14 @@ function openSettings() {
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="llm">
       <div style="font-size:14px;font-weight:600;margin-bottom:6px">🤖 大模型与搜索偏好</div>
-      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">默认使用 MiniMax M3。自定义提供商需在服务端配置对应密钥，浏览器不会保存 API key。</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">评分与赠送额度使用上方显示的平台模型。对话等其他功能可使用配有个人密钥的提供商。密钥由服务端保存。</div>
       <label style="display:block;font-size:12px;margin:6px 0">文本模型
         <select id="setLlmProvider" style="width:100%;padding:6px;margin-top:3px">
-          ${Object.entries(LLM_PROVIDER_OPTIONS).map(([id, def]) => `<option value="${id}">${def.label}${id === 'minimax' ? '（默认）' : ''}</option>`).join('')}
+          ${Object.entries(LLM_PROVIDER_OPTIONS).map(([id, def]) => `<option value="${id}">${def.label}${id === 'aihub8' ? '（默认）' : ''}</option>`).join('')}
         </select>
       </label>
-      <input id="setLlmTextModel" type="text" placeholder="文本模型，例如 MiniMax-M3" style="width:100%;box-sizing:border-box;padding:7px;margin-top:4px">
+      <input id="setLlmTextModel" list="minimaxModelOptions" type="text" placeholder="文本模型，例如 gpt-6.1-terra" style="width:100%;box-sizing:border-box;padding:7px;margin-top:4px">
+      <datalist id="minimaxModelOptions"><option value="MiniMax-M3"></option><option value="MiniMax-M3.1"></option></datalist>
       <label style="display:block;font-size:12px;margin-top:8px">多模态提供商
         <select id="setLlmVisionProvider" style="width:100%;padding:6px;margin-top:3px">
           <option value="same">与文本提供商相同</option>
@@ -413,9 +661,9 @@ function openSettings() {
   const llmVisionEl = document.getElementById('setLlmVisionModel');
   const llmVisionProviderEl = document.getElementById('setLlmVisionProvider');
   const searchProviderEl = document.getElementById('setSearchProvider');
-  if (llmProviderEl) llmProviderEl.value = getSetting('llmProvider', 'minimax');
+  if (llmProviderEl) llmProviderEl.value = getSetting('llmProvider', 'aihub8');
   if (llmVisionProviderEl) llmVisionProviderEl.value = getSetting('llmVisionProvider', 'same');
-  if (llmTextEl) llmTextEl.value = getSetting('llmTextModel', 'MiniMax-M3');
+  if (llmTextEl) llmTextEl.value = getSetting('llmTextModel', 'gpt-6.1-terra');
   if (llmVisionEl) llmVisionEl.value = getSetting('llmVisionModel', '');
   if (llmProviderEl && llmTextEl) {
     let previousProvider = validLlmProvider(llmProviderEl.value);
@@ -438,12 +686,15 @@ function openSettings() {
     const cd = document.getElementById('setChatDebateSide'); if (cd) cd.value = cv.side;
   }
   // Check backend status
-  fetch(BACKEND_URL + '/api/health').then(r => r.json()).then(d => {
-    const label = (d && d.status === 'ok') ? '✅ 在线' : ('⚠️ ' + ((d && d.status) || '未知'));
-    document.getElementById('backendStatus').textContent = label + ((d && d.minimax !== undefined) ? (' · MiniMax ' + (d.minimax ? '✓' : '✗')) : '');
-  }).catch(() => {
-    document.getElementById('backendStatus').textContent = '❌ 离线 (需运行 node server.js)';
-  });
+  const backendStatus = modal.querySelector('#backendStatus');
+  if (backendStatus) {
+    fetch(BACKEND_URL + '/api/health').then(r => r.json()).then(d => {
+      const label = (d && d.status === 'ok') ? '✅ 在线' : ('⚠️ ' + ((d && d.status) || '未知'));
+      backendStatus.textContent = label + ((d && d.minimax !== undefined) ? (' · MiniMax ' + (d.minimax ? '✓' : '✗')) : '');
+    }).catch(() => {
+      backendStatus.textContent = '❌ 离线 (需运行 node server.js)';
+    });
+  }
   // 服务与密钥：读取当前状态（掩码 + 来源）
   loadKeysStatus();
   // Auto-check AnkiConnect on settings open
@@ -477,6 +728,7 @@ function openSettings() {
 
   // 将设置内容按组折叠（DOM 重组，不破坏逻辑，只改视觉层级）
   restructureSettingsModal(modal);
+  void initSpeakingSettings(modal, targetSection);
 }
 
 /* 把平铺的设置项按分组折叠到 <details> 里（首次打开设置时调用） */
@@ -485,15 +737,19 @@ function restructureSettingsModal(modal) {
     const body = modal.querySelector('.modal-body');
     if (!body) return;
     const sections = [
+      { title: '🧭 版本切换', key: 'version-switch' },
       { title: '👤 账户', matchText: '当前账户' },
       { title: '📝 作答设置', matchText: '作答设置' },
+      { title: '📖 生词本', key: 'vocabulary' },
       { title: '🎭 角色卡', matchText: '新建角色' },
       { title: '🌐 翻译规则', matchText: '翻译规则版本' },
       { title: '💬 聊天偏好', matchText: '自动添加到 Anki' },
       { title: '🎵 背景音乐', matchText: '背景音乐' },
       { title: '🔊 TTS 设置', key: 'tts' },
+      { title: '🎙️ 口语练习与听说模拟', key: 'speaking' },
       { title: '📚 阅读练习', key: 'reading-practice' },
       { title: '❓ 帮助与反馈', key: 'help' },
+      { title: 'ℹ️ 关于我们', key: 'about' },
       { title: '🤖 模型与搜索', key: 'llm' },
       { title: '🃏 薄弱点出题策略', matchText: '薄弱点出题策略' },
       { title: '🎯 主题与长度', matchText: '你想谈论的主题' },
@@ -729,6 +985,8 @@ async function reconnectAnkiConnect() {
 /* ---------- 退出登录 ---------- */
 async function logoutUser() {
   if (!confirm('退出登录？本机缓存将被清空，数据仍在服务器数据库中。')) return;
+  if (typeof stopChatVoiceInput === 'function') stopChatVoiceInput();
+  if (typeof stopChatSpeech === 'function') stopChatSpeech();
   try { await apiLogout(); } catch (e) {}
   // 退出前停掉所有后台任务，避免旧账户的分析结果写入下一个账户
   if (currentAbort) { try { currentAbort.abort(); } catch (e) {} }
@@ -761,18 +1019,30 @@ function saveSettings() {
   const strategist = document.getElementById('setStrategist').checked;
   const executor = document.getElementById('setExecutor').checked;
   const dictProvider = document.getElementById('setDictProvider')?.value || 'ai';
-  const llmProvider = document.getElementById('setLlmProvider')?.value || 'minimax';
+  const llmProvider = document.getElementById('setLlmProvider')?.value || 'aihub8';
   const llmTextModel = (document.getElementById('setLlmTextModel')?.value || '').trim().slice(0, 120) || LLM_PROVIDER_OPTIONS[validLlmProvider(llmProvider)].model;
   const llmVisionProvider = document.getElementById('setLlmVisionProvider')?.value || 'same';
   const llmVisionModel = (document.getElementById('setLlmVisionModel')?.value || '').trim().slice(0, 120);
   const searchProvider = document.getElementById('setSearchProvider')?.value || 'minimax';
   const readingShowGlossary = document.getElementById('setReadingGlossary')?.checked !== false;
-  const readingRssSource = document.getElementById('setReadingRssSource')?.value === 'guardian' ? 'guardian' : 'bbc';
+  const readingRssSourceOptions = ['bbc', 'guardian', 'aljazeera', 'npr', 'pbs', 'dw', 'france24', 'bbcScience', 'scienceDaily', 'nature'];
+  const selectedReadingRssSource = document.getElementById('setReadingRssSource')?.value || 'bbc';
+  const readingRssSource = readingRssSourceOptions.includes(selectedReadingRssSource) ? selectedReadingRssSource : 'bbc';
   const musicEnabledSetting = !!document.getElementById('setMusicEnabled')?.checked;
   const musicAutoNextSetting = !!document.getElementById('setMusicAutoNext')?.checked;
   const ttsDuckSetting = document.getElementById('setTtsDuck') ? !!document.getElementById('setTtsDuck').checked : true;
   const ttsDuckRatioSetting = Math.max(0, Math.min(100, parseInt(document.getElementById('setTtsDuckRatio')?.value, 10) || 0));
   const ttsRateSetting = Math.max(0.6, Math.min(1.4, parseFloat(document.getElementById('setTtsRate')?.value) || 1));
+  const speakingSyncRecordings = document.getElementById('setSpeakingSyncRecordings')?.checked !== false;
+  const speakingAllowPause = document.getElementById('setSpeakingAllowPause')?.checked !== false;
+  const speakingAutoLimit = Boolean(document.getElementById('setSpeakingAutoLimit')?.checked);
+  const speakingScorer = ['dual', 'xfyun', 'chivox'].includes(document.getElementById('setSpeakingScorer')?.value)
+    ? document.getElementById('setSpeakingScorer').value : getSetting('speakingScorer', 'dual');
+  const speakingInputDevice = String(document.getElementById('setSpeakingInputDevice')?.value || '').slice(0, 512);
+  const speakingRecordingVolume = Math.max(0, Math.min(200, Number(document.getElementById('setSpeakingRecordingVolume')?.value) || 0));
+  const speakingPlaybackVolume = Math.max(0, Math.min(100, Number(document.getElementById('setSpeakingPlaybackVolume')?.value) || 0));
+  const speakingCandidateName = (document.getElementById('setSpeakingCandidateName')?.value || '').trim().slice(0, 60);
+  const speakingCandidateNumberId = (document.getElementById('setSpeakingCandidateNumberId')?.value || '').trim().slice(0, 40);
   const musicTrackSetting = parseInt(document.getElementById('setMusicTrack')?.value, 10);
   const musicVolumeSetting = parseInt(document.getElementById('setMusicVol')?.value, 10) || 0;
   const userTopic = (document.getElementById('setUserTopic').value || '').trim();
@@ -791,6 +1061,7 @@ function saveSettings() {
   const quizMultiWp = !!document.getElementById('setQuizMultiWp')?.checked;
   const quizAutoSync = !!document.getElementById('setAnkiAutoSync')?.checked;
   const quizAudio = !!document.getElementById('setAnkiAudio')?.checked;
+  const vocabAutoLemma = document.getElementById('setVocabAutoLemma')?.checked !== false;
   const ankiPreference = document.getElementById('setAnkiPreference')?.value || 'public';
   const ankiNeverPublic = !!document.getElementById('setAnkiNeverPublic')?.checked;
   const ankiPrivateUrl = document.getElementById('setAnkiPrivateUrl')?.value.trim() || 'http://127.0.0.1:8765';
@@ -799,7 +1070,6 @@ function saveSettings() {
   const translationRuleVersion = trRuleEl ? (trRuleEl.value || '') : '';
   if (typeof saveChatModeSettings === 'function') saveChatModeSettings();
   ankiAutoAdd = anki;
-  autoReadAloud = autoRead;
   streamChatEnabled = stream;
   strategistEnabled = strategist;
   executorEnabled = executor;
@@ -814,10 +1084,13 @@ function saveSettings() {
   setSetting('ankiQuizMultiWp', quizMultiWp);
   setSetting('ankiAutoSync', quizAutoSync);
   setSetting('ankiAutoAudio', quizAudio);
+  setSetting('vocabAutoLemma', vocabAutoLemma);
   setSetting('ankiPreference', ankiPreference);
   setSetting('ankiNeverPublic', ankiNeverPublic && ankiPreference === 'private');
   setSetting('ankiPrivateUrl', /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(ankiPrivateUrl) ? ankiPrivateUrl : 'http://127.0.0.1:8765');
-  setSetting('autoRead', autoRead);
+  setChatAutoRead(autoRead);
+  const chatVoiceAutoEnableTts = document.getElementById('setChatVoiceAutoTts')?.checked ?? getSetting('chatVoiceAutoEnableTts', true);
+  setSetting('chatVoiceAutoEnableTts', chatVoiceAutoEnableTts);
   setSetting('streamChat', stream);
   setSetting('strategistEnabled', strategist);
   setSetting('executorEnabled', executor);
@@ -834,6 +1107,18 @@ function saveSettings() {
   setSetting('ttsDuckMusic', ttsDuckSetting);
   setSetting('ttsDuckRatio', ttsDuckRatioSetting);
   setSetting('ttsRate', ttsRateSetting);
+  setSetting('speakingSyncRecordings', speakingSyncRecordings);
+  setSetting('speakingAllowPause', speakingAllowPause);
+  setSetting('speakingAutoLimit', speakingAutoLimit);
+  setSetting('speakingScorer', speakingScorer);
+  setSetting('speakingInputDevice', speakingInputDevice);
+  setSetting('speakingRecordingVolume', speakingRecordingVolume);
+  setSetting('speakingPlaybackVolume', speakingPlaybackVolume);
+  document.querySelectorAll('#speakingPreview').forEach(audio => { audio.volume = speakingPlaybackVolume / 100; });
+  // Identity labels for full simulation intentionally stay in ai_en_setting_*
+  // only; these keys are not in SYNCED_SETTING_KEYS or the server settings DTO.
+  setSetting('speakingCandidateName', speakingCandidateName);
+  setSetting('speakingCandidateNumberId', speakingCandidateNumberId);
   setMusicVol(musicVolumeSetting);
   if (Number.isInteger(musicTrackSetting) && musicTrackSetting >= 0) {
     localStorage.setItem('ai_en_music_idx', String(musicTrackSetting));
@@ -862,7 +1147,9 @@ function saveSettings() {
     ankiQuizMultiWp: quizMultiWp,
     ankiAutoSync: quizAutoSync,
     ankiAutoAudio: quizAudio,
+    vocabAutoLemma,
     autoRead: autoRead,
+    chatVoiceAutoEnableTts,
     streamChat: stream,
     strategistEnabled: strategist,
     executorEnabled: executor,
@@ -880,18 +1167,30 @@ function saveSettings() {
     answerFontSize,
     answerFontFamily,
     activeCharacter: activeCharacterId,
-    translationRuleVersion: translationRuleVersion || null
+    translationRuleVersion: translationRuleVersion || null,
+    speakingSyncRecordings,
+    speakingAllowPause,
+    speakingAutoLimit,
+    speakingScorer,
+    speakingInputDevice,
+    speakingRecordingVolume,
+    speakingPlaybackVolume
     ,llmProvider, llmTextModel, llmVisionModel, llmVisionProvider, searchProvider
   };
   // 本地快照与服务端保持一致，避免后续 setCurrentConvId 用旧快照覆盖这次保存
   saveSettingsBackup(mergedSettings);
   apiSave('settings', mergedSettings);
   const aBtn = document.getElementById('ankiToggle');
-  const rBtn = document.getElementById('autoReadToggle');
   if (aBtn) aBtn.classList.toggle('active', anki);
-  if (rBtn) rBtn.classList.toggle('active', autoRead);
   applyMusicEnabledUI();
-  document.getElementById('settingsModal').parentElement.remove();
+  const settingsOverlay = document.getElementById('settingsModal')?.parentElement;
+  if (document.documentElement.dataset.betaLayout === 'book' && settingsOverlay) {
+    settingsOverlay.querySelector('#settingsModal').insertAdjacentHTML('beforeend', '<span class="beta-wax-seal" aria-hidden="true">✦</span>');
+    settingsOverlay.classList.add('beta-wax-closing');
+    setTimeout(() => settingsOverlay.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 460);
+  } else {
+    settingsOverlay?.remove();
+  }
   applyAnswerFontSettings();
   if (anki) { syncAnkiReviewData({ force: true }).catch(() => {}); renderAnkiSidebar().catch(() => {}); }
 }

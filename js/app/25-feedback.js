@@ -20,3 +20,4 @@ async function renderFeedbackHistory() {
   const res = await fetch((BACKEND_URL || '') + '/api/feedback', { headers: authHeaders() }); if (!res.ok) return;
   const data = await res.json(); el.innerHTML = '<div style="font-size:12px;font-weight:600;margin-bottom:6px">历史反馈</div>' + (data.feedback || []).map(x => '<div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:12px"><b>' + esc(x.title || x.type) + '</b><span style="float:right">' + esc(x.status) + '</span><div>' + esc(x.body).slice(0,160) + '</div>' + (x.admin_note ? '<div style="color:var(--primary)">回复：' + esc(x.admin_note) + '</div>' : '') + '</div>').join('');
 }
+

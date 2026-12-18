@@ -2,18 +2,25 @@
   "name": "ai-english-chat",
   "version": "1.0.0",
   "private": true,
-  "description": "AI 英语对话教练（副应用）—— 零依赖 Node 后端 + 无构建前端",
+  "description": "AI 英语对话教练（副应用）—— Node 后端 + 渐进式 Vue 前端",
   "engines": {
     "node": ">=22.5"
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test \"test/*.test.js\"",
-    "check": "node scripts/check-syntax.js"
+    "test": "node --test \"test/*.test.js\" apps/web/src/features/translation/tests/*.test.js apps/web/src/features/reading/tests/*.test.js",
+    "check": "node scripts/check-syntax.js",
+    "verify": "pnpm run check && pnpm run check:game && pnpm run check:workspace && pnpm --filter @english/web test && pnpm run test:scheduler && pnpm test",
+    "release:status": "node scripts/release-status.cjs",
+    "check:workspace": "pnpm --filter @english/web build",
+    "check:game": "npm --prefix game run check",
+    "test:scheduler": "pnpm --filter @english/scheduler test"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
     "fast-xml-parser": "^5.11.2",
-    "linkedom": "^0.18.13"
+    "linkedom": "^0.18.13",
+    "wink-lexicon": "2.2.0"
   }
 }
+
