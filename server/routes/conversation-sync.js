@@ -38,3 +38,4 @@ async function remove(req, res) {
 }
 
 module.exports = { peer, remove };
+

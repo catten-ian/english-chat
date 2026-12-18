@@ -134,3 +134,4 @@ function startBackupScheduler(intervalMin) {
 }
 
 module.exports = { doBackup, pruneBackups, verifyBackup, startBackupScheduler };
+

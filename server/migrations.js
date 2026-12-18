@@ -247,3 +247,4 @@ function runMigrations(db) {
 }
 
 module.exports = { SCHEMA_VERSION, runMigrations };
+

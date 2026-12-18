@@ -41,6 +41,7 @@ function saveAnkiTasks(list) {
   }
   try { localStorage.setItem(ANKI_TASK_KEY, JSON.stringify(arr)); } catch (e) {}
   if (typeof apiSave === 'function') apiSave('anki_tasks', arr);
+  if (typeof asyncTaskNotify === 'function') asyncTaskNotify();
   return arr;
 }
 
@@ -95,16 +96,18 @@ function ankiTaskCounts() {
 async function runAnkiTask(task) {
   if (!task) return false;
   updateAnkiTask(task.id, { status: 'running', error: null });
+  const setProgress = progress => updateAnkiTask(task.id, { progress, stage: progress < 30 ? '准备推送' : progress < 90 ? '正在推送' : '整理结果' });
   try {
     if (task.kind === 'notes') {
       const notes = (task.payload && task.payload.notes) || [];
       if (!notes.length) { updateAnkiTask(task.id, { status: 'done', result: { added: 0, skipped: 0 } }); return true; }
+      setProgress(12);
       const r = await ankiAddNotesBatch(notes);
       // ankiAddNotesBatch 内部吞了异常，added=0 且 skipped=全部 视为失败（Anki 不可用）
       if (r.added === 0 && r.skipped === notes.length && !r.noteIds.length) {
         throw new Error('Anki 未响应或全部被拒绝');
       }
-      updateAnkiTask(task.id, { status: 'done', result: { added: r.added, skipped: r.skipped } });
+      updateAnkiTask(task.id, { status: 'done', progress: 100, stage: '已完成', result: { added: r.added, skipped: r.skipped } });
       return true;
     }
     if (task.kind === 'quiz') {
@@ -112,9 +115,10 @@ async function runAnkiTask(task) {
       const w = getWeak();
       const wpList = ids.map(id => w[id]).filter(Boolean);
       if (!wpList.length) { updateAnkiTask(task.id, { status: 'done', result: { added: 0, note: '薄弱点已不存在' } }); return true; }
+      setProgress(18);
       const r = await autoGenerateQuizQuestions(wpList);
       if (!r) throw new Error('AI 出题失败或无需新增');
-      updateAnkiTask(task.id, { status: 'done', result: { added: r.added || 0, skipped: r.skipped || 0 } });
+      updateAnkiTask(task.id, { status: 'done', progress: 100, stage: '已完成', result: { added: r.added || 0, skipped: r.skipped || 0 } });
       return true;
     }
     throw new Error('未知任务类型: ' + task.kind);
@@ -216,7 +220,7 @@ function ankiTaskStatusMeta(status) {
     running: { icon: '🔄', text: '推送中', color: 'var(--primary)' },
     done: { icon: '✅', text: '已完成', color: 'var(--green)' },
     failed: { icon: '⚠️', text: '失败', color: 'var(--amber)' },
-    dead: { icon: '❌', text: '需处理', color: 'var(--red)' }
+    dead: { icon: '❌', text: '失败', color: 'var(--red)' }
   }[status] || { icon: '·', text: status, color: 'var(--text3)' };
 }
 
@@ -230,7 +234,7 @@ function renderAnkiTaskCenter() {
     c.pending ? `<span class="at-chip pending">⏳ 排队 ${c.pending}</span>` : '',
     c.running ? `<span class="at-chip running">🔄 推送中 ${c.running}</span>` : '',
     c.failed ? `<span class="at-chip failed">⚠️ 失败 ${c.failed}</span>` : '',
-    c.dead ? `<span class="at-chip dead">❌ 需处理 ${c.dead}</span>` : '',
+    c.dead ? `<span class="at-chip dead">❌ 失败 ${c.dead}</span>` : '',
     c.done ? `<span class="at-chip done">✅ 完成 ${c.done}</span>` : ''
   ].filter(Boolean).join('');
 
@@ -274,3 +278,4 @@ function renderAnkiTaskCenter() {
   if (list.length > 40) html += `<div class="at-more">仅显示最近 40 条（共 ${list.length}）</div>`;
   el.innerHTML = html;
 }
+

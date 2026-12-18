@@ -9,6 +9,135 @@ const assert = require('node:assert');
 const { APP_DIR } = require('./helpers');
 
 const SRC = fs.readFileSync(path.join(APP_DIR, 'js', 'app', '15-modes.js'), 'utf8');
+const INDEX = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
+const STYLE = fs.readFileSync(path.join(APP_DIR, 'css', 'style.css'), 'utf8');
+const REVIEW_SRC = ['22-web-review.js', '34-review-fsrs.js']
+  .map(file => fs.readFileSync(path.join(APP_DIR, 'js', 'app', file), 'utf8'))
+  .join('\n');
+
+test('essay scoring and its follow-up revision survive mode changes and update one practice record', async () => {
+  const writing = fs.readFileSync(path.join(APP_DIR, 'js/app/17-practice.js'), 'utf8');
+  const revisions = fs.readFileSync(path.join(APP_DIR, 'js/app/43-beta-revisions.js'), 'utf8');
+  const submission = 'This is the original submitted essay for the scoring flow. It contains enough words to let us check that the page restores feedback correctly.';
+  const topic = 'Directions: Write an English composition in 120﹣150 words.';
+  const elements = {
+    wText: { value: submission }, wExamType: { value: '高考英语' }, wTopicInput: { value: topic }, wWordCount: {}
+  };
+  const button = {};
+  const settings = new Map();
+  const requests = [];
+  const actions = {};
+  let historyOpen = null;
+  const feedback = [];
+  const annotations = [];
+  const app = vm.createContext({
+    currentMode: 'writing', currentUser: () => 'test', saveAnswerDraft() {},
+    crypto: { randomUUID: () => 'essay-1' },
+    getSetting(key, fallback) { return settings.get(key) ?? fallback; },
+    setSetting(key, value) { settings.set(key, value); },
+    restoreImportedWritingPrompt: text => text,
+    importedExamImageUrls: async () => [],
+    renderImportedExamText: text => text,
+    registerAction(name, fn) { actions[name] = fn; },
+    document: {
+      addEventListener() {},
+      getElementById: id => elements[id],
+      querySelector: selector => selector.includes('submit-writing') ? button :
+        selector.includes('[data-beta-writing-version]') ? historyOpen : null
+    },
+    streamAndParseJSON: (messages, options, validate) => new Promise((resolve, reject) => {
+      requests.push({ messages, options, validate, resolve, reject });
+    }),
+    esc: value => String(value).replace(/</g, '&lt;')
+  });
+  vm.runInContext(writing + '\n' + revisions, app);
+  app.showModuleFeedback = (...args) => feedback.push(args);
+  app.renderSegments = (...args) => annotations.push(args);
+  app.updateWordCount();
+  assert.match(elements.wWordCount.textContent, /练习参考约 200 词/);
+  assert.equal(app.writingLengthGuide(topic, '雅思').practice, '');
+  assert.equal(app.writingLengthGuide('Write 80–100 words.', '高考英语').practice, '');
+  const job = app.submitWriting();
+  assert.equal(button.disabled, true);
+  assert.match(feedback.at(-1)[2], /可以先去做其他练习/);
+  await new Promise(setImmediate); // Allow the grading request to load the prompt attachments.
+  assert.equal(requests.length, 1);
+  assert.doesNotMatch(requests[0].messages[0].content, /sample_sentence/);
+  assert.match(requests[0].messages[0].content, /approximately 200 English words/);
+  app.currentMode = 'translation';
+  const grade = { score: '86/100', segments: [{ text: submission, type: 'correct' }], sample_sentence: 'old example' };
+  requests[0].resolve({ obj: grade });
+  await job;
+  assert.equal(requests.length, 2);
+  const input = JSON.parse(requests[1].messages[1].content);
+  assert.equal(input.originalEssay, submission);
+  assert.equal(input.topic, topic);
+  assert.deepStrictEqual(input.gradingFeedback, grade);
+  assert.match(requests[1].messages[0].content, /comparable sophistication/);
+  assert.match(requests[1].messages[0].content, /approximately 200 English words/);
+  assert.equal(settings.get('betaWritingVersions')[0].grade.score, '86/100');
+  assert.equal(feedback.length, 1);
+  assert.equal(annotations.length, 0);
+  app.currentMode = 'writing';
+  elements.wText.value += ' New draft edit.';
+  app.renderWritingGradeAttempt();
+  assert.match(feedback.at(-1)[2], /查看本次提交的作文/);
+  assert.match(feedback.at(-1)[2], /86\/100/);
+  assert.match(feedback.at(-1)[2], /改进稿生成中/);
+  assert.doesNotMatch(feedback.at(-1)[2], /old example|示范句/);
+  assert.equal(feedback.at(-1)[4], false);
+  assert.equal(annotations.length, 0);
+  elements.wText.value = submission;
+  app.renderWritingGradeAttempt();
+  assert.equal(annotations[0][0][0].text, submission);
+  assert.equal(button.disabled, false);
+  requests[1].reject(new Error('upstream unavailable'));
+  await new Promise(setImmediate);
+  assert.match(feedback.at(-1)[2], /86\/100[\s\S]*重试生成改进稿/);
+  const entry = settings.get('betaWritingVersions')[0];
+  historyOpen = { dataset: { betaWritingVersion: entry.id } };
+  actions['beta-writing-improve'].call({ dataset: { arg1: entry.id } });
+  await new Promise(setImmediate);
+  assert.equal(requests.length, 3);
+  assert.match(feedback.at(-1)[2], /该版原文与批注[\s\S]*改进稿生成中/);
+  const improved = 'The original idea merits further consideration.\n\n<Second paragraph> makes the argument more precise.';
+  assert.ok(requests[2].validate({ improved_essay: improved }));
+  assert.ok(!requests[2].validate({ improved_essay: ' ' }));
+  historyOpen.dataset.betaWritingVersion = 'different-record';
+  const previousFeedback = feedback.at(-1);
+  requests[2].resolve({ obj: { improved_essay: improved } });
+  await new Promise(setImmediate);
+  assert.equal(feedback.at(-1), previousFeedback);
+  assert.equal(settings.get('betaWritingVersions').length, 1);
+  assert.equal(settings.get('betaWritingVersions')[0].improvedEssay, improved);
+  app.openBetaWritingVersion(entry.id);
+  assert.match(feedback.at(-1)[2], /原题[\s\S]*该版原文与批注[\s\S]*86\/100[\s\S]*完整改进稿/);
+  assert.match(feedback.at(-1)[2], /<\/p><p>&lt;Second paragraph>/);
+
+  // Editing the selector must not reassign the current answer to the new topic.
+  elements.wText.style = {};
+  elements.wText.value = 'An unfinished revision of the original essay.';
+  app.updateAnswerPadding = () => {};
+  app.resetAnalysisForMode = () => {};
+  app.beginWritingTopic(app.selectedWritingTopic());
+  app.beginWritingTopic(app.selectedWritingTopic());
+  assert.equal(elements.wText.value, 'An unfinished revision of the original essay.');
+  let annotationsVisible = true;
+  elements.wAnnOverlay = {
+    dataset: { segments: JSON.stringify(grade.segments) },
+    classList: { remove: name => { if (name === 'visible') annotationsVisible = false; } }
+  };
+  elements.wText.style.display = 'none';
+  elements.wTopicInput.value = 'An unrelated essay question';
+  app.beginWritingTopic(app.selectedWritingTopic());
+  assert.equal(elements.wText.value, '');
+  assert.equal(elements.wText.style.display, '');
+  assert.equal(annotationsVisible, false);
+  assert.equal(elements.wAnnOverlay.dataset.segments, undefined);
+  assert.equal(settings.get('betaWritingVersions')[0].topic, topic);
+  assert.equal(settings.get('betaWritingVersions')[0].text, 'An unfinished revision of the original essay.');
+  assert.equal(settings.get('betaWritingVersions')[0].grade.score, '草稿');
+});
 
 test('首页点击当前模式 Chat 仍会进入聊天区', () => {
   const elements = {
@@ -44,6 +173,42 @@ test('首页点击当前模式 Chat 仍会进入聊天区', () => {
   assert.strictEqual(stored.get('ai_en_mode'), 'chat');
 });
 
+test('Game 内共用题型面板在每种题型切换后保持可见', () => {
+  const panel = { style: { display: 'none' } };
+  const buttons = ['reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking']
+    .map(game => ({ dataset: { game }, classList: { toggle() {} } }));
+  const elements = { questionGameArea: panel };
+  const sandbox = {
+    localStorage: { setItem() {} }, location: { href: 'https://www.catten.cyou/english/?version=beta', pathname: '/english/' },
+    document: {
+      body: { classList: { remove() {} } },
+      querySelectorAll(selector) { return selector === '.game-tab' ? buttons : selector === '.game-module' ? [panel] : []; },
+      getElementById(id) { return elements[id] || null; }
+    },
+    setTimeout, clearTimeout,
+    switchMode() {},
+    renderQuestionGame() {},
+    startFocusedReadingGame() {},
+    summaryPracticeInit() {}
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(SRC, sandbox, { filename: '15-modes.js' });
+
+  for (const game of ['reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking']) {
+    sandbox.switchGameTab(game);
+    assert.strictEqual(panel.style.display, 'flex', `${game} should show the shared question panel`);
+  }
+});
+
+test('Game 题型导航在横向空间不足时切换为下拉栏', () => {
+  assert.match(INDEX, /id="gameTabSelect"/);
+  assert.match(SRC, /function updateGameTabOverflow\(\)/);
+  assert.match(INDEX, /data-action="switch-game-select"/);
+  assert.match(STYLE, /\.game-tabs\.game-tabs-overflow \.game-tab-select-wrap/);
+  assert.match(STYLE, /\.game-tabs\.game-tabs-overflow \.game-tab \{ display: none; \}/);
+});
+
 test('填空输入框 Enter 提交后不会冒泡为下一题', () => {
   const listeners = {};
   const input = {
@@ -65,7 +230,7 @@ test('填空输入框 Enter 提交后不会冒泡为下一题', () => {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const source = fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8');
+  const source = REVIEW_SRC;
   vm.runInContext(source, sandbox, { filename: '22-web-review.js' });
   vm.runInContext("webReviewState = { quiz: { type: 'fill' }, locked: false };", sandbox);
 
@@ -93,7 +258,7 @@ test('网页复习拒绝接管其他账户的 Anki 牌组', () => {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const source = `function ankiBaseDeck() { return ANKI_DECK_PREFIX + '::' + currentUser(); }\n` + fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8');
+  const source = `function ankiBaseDeck() { return ANKI_DECK_PREFIX + '::' + currentUser(); }\n` + REVIEW_SRC;
   vm.runInContext(source, sandbox, { filename: '22-web-review.js' });
 
   assert.strictEqual(sandbox.webReviewDeckMatches({ deckName: '英语学习::test::薄弱点' }), true);
@@ -106,7 +271,9 @@ test('AI 不应把合法句子生成成自相矛盾的纠错题', () => {
   const sandbox = {};
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const source = fs.readFileSync(path.join(APP_DIR, 'js', 'app', '06-anki.js'), 'utf8');
+  const source = ['06-anki.js', '36-anki-quality.js']
+    .map(file => fs.readFileSync(path.join(APP_DIR, 'js', 'app', file), 'utf8'))
+    .join('\n');
   vm.runInContext(source, sandbox, { filename: '06-anki.js' });
 
   assert.strictEqual(sandbox.isQuizQuestionUsable({
@@ -120,14 +287,49 @@ test('AI 不应把合法句子生成成自相矛盾的纠错题', () => {
     question: 'She have enough experience to handle it.',
     answer: 'She has enough experience to handle it.',
     explanation: '第三人称单数主语后使用 has。'
+  }), false);
+  assert.strictEqual(sandbox.isQuizQuestionUsable({
+    type: 'error_correction',
+    question: 'Correct the error in this sentence:\nShe have enough experience to handle it.',
+    answer: 'She has enough experience to handle it.',
+    explanation: '第三人称单数主语后使用 has。'
   }), true);
+  assert.strictEqual(sandbox.isQuizQuestionUsable({
+    type: 'multiple_choice', question: 'Choose the correct form.', answer: 'A',
+    options: ['A. goes', 'B. Goes!', 'C. go', 'D. going'], explanation: 'Choose the third-person singular form.'
+  }), false, 'duplicate choices with different punctuation are rejected');
+  assert.strictEqual(sandbox.isQuizQuestionUsable({
+    type: 'multiple_choice', question: 'Choose the correct form.', answer: 'A',
+    options: ['A. goes', 'B. go', 'C. went', 'D. going'], explanation: 'The subject is third-person singular.'
+  }), true);
+  assert.strictEqual(sandbox.isQuizQuestionUsable({
+    type: 'multiple_choice', question: 'Which sentence best expresses shared adaptation?', answer: 'A',
+    options: [
+      'A. Residents identify needs while institutions use that knowledge to plan support.',
+      'B. Institutions plan alone because local knowledge is unreliable.',
+      'C. Residents refuse support and manage every difficulty independently.',
+      'D. Adaptation succeeds only when one group assumes all responsibility.'
+    ], explanation: 'Shared adaptation combines local knowledge and institutional planning.'
+  }), false, 'several extreme distractors must not give away the answer');
+  assert.strictEqual(sandbox.isQuizQuestionUsable({
+    type: 'multiple_choice', question: 'Which sentence best expresses shared adaptation?', answer: 'A',
+    options: [
+      'A. Residents identify needs while institutions use that knowledge to plan support.',
+      'B. Residents contribute local knowledge, but institutions set priorities without consultation.',
+      'C. Institutions coordinate resources while residents help adapt them to local needs.',
+      'D. Residents and institutions share planning, though neither group controls every decision.'
+    ], explanation: 'Shared adaptation combines local knowledge and institutional planning.'
+  }), true, 'plausible parallel distractors remain acceptable');
+  assert.strictEqual(sandbox.isQuizQuestionUsable({
+    type: 'fill_blank', question: 'They ___ (complete) the work by Friday.', answer: 'will complete'
+  }), false, 'a new quiz must include an explanation');
 });
 
 test('网页复习头部显示三类队列并标记当前类别', () => {
   const sandbox = { esc: s => String(s) };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const source = fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8');
+  const source = REVIEW_SRC;
   vm.runInContext(source, sandbox, { filename: '22-web-review.js' });
   vm.runInContext("webReviewState = { queueStats: { new: 4, learn: 2, review: 7 }, currentQueue: 'learn', correct: 1, current: 3 };", sandbox);
   const html = sandbox.webReviewQueueHeader('生词 · 看英文想中文');
@@ -152,7 +354,7 @@ test('网页复习队列统计按用户牌组请求并汇总三色数量', async
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8'), sandbox, { filename: '22-web-review.js' });
+  vm.runInContext(REVIEW_SRC, sandbox, { filename: 'web-review.js' });
   vm.runInContext("webReviewState = { currentQueue: null };", sandbox);
   await sandbox.webReviewRefreshQueueStats(card);
   assert.strictEqual(requests.find(r => r.action === 'getDeckStats').params.decks.join('|'), '英语学习::test');
@@ -167,7 +369,7 @@ test('生词释义解析多词性、变形和多条释义', () => {
   const sandbox = {};
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const source = fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8');
+  const source = REVIEW_SRC;
   vm.runInContext(source, sandbox, { filename: '22-web-review.js' });
   const raw = 'adrift/əˈdrɪft/adj./adv.变形: more adrift · most adrift•（人）漂泊的；漫无目的的•（船）漂浮着，漂流着';
   const parsed = sandbox.webReviewParseVocabMeaning(raw, 'adrift');
@@ -225,6 +427,39 @@ test('网页复习解析题目时隐藏内部测试点标识', () => {
   assert.strictEqual(quiz.type, 'mc');
   assert.strictEqual(quiz.explanation, '这里应选 two');
   assert.doesNotMatch(quiz.explanation, /wp_example|测试点/);
+});
+
+test('网页 FSRS 兼容 FAME 返回的 snake_case 牌组字段并正确识别生词卡', () => {
+  const sandbox = {
+    getSetting: () => null,
+    document: {
+      createElement: () => ({
+        set innerHTML(value) { this.textContent = value; },
+        get innerHTML() { return this.textContent || ''; },
+        querySelectorAll: () => [],
+        textContent: ''
+      })
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8'), sandbox, { filename: '22-web-review.js' });
+  vm.runInContext(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '34-review-fsrs.js'), 'utf8'), sandbox, { filename: '34-review-fsrs.js' });
+
+  const card = sandbox.webReviewNativeCardData({
+    id: 'fame-card-1',
+    model: 'Basic',
+    deck_name: '英语学习::test::词汇',
+    fields: { Front: '遭遇困难', Back: 'encounter difficulties' },
+    state_name: 'new',
+    version: 1
+  });
+  const quiz = sandbox.webReviewQuizType(card);
+
+  assert.strictEqual(card.deckName, '英语学习::test::词汇');
+  assert.strictEqual(quiz.type, 'recall');
+  assert.strictEqual(quiz.word, 'encounter difficulties');
+  assert.strictEqual(quiz.meaning, '遭遇困难');
 });
 
 test('网页复习语法填空保留括号根词提示', () => {

@@ -97,11 +97,12 @@ async function renderCostCenter() {
   </div>`;
   html += `<div class="cc-note">统计区间：${esc(summary.since)} 起，共 ${summary.days} 天</div>`;
   html += '<div class="cc-stats">' + cards + '</div>';
+  const platformModel = esc(summary.platformModel || '平台模型');
   if (quota && !quota.unlimited) {
     const used = Number(quota.used || 0), daily = Number(quota.daily || 0);
-    html += `<div class="cc-note" style="margin-top:8px">🎁 MiniMax M3 今日赠送额度：<b>${fmtNum(Math.max(0, daily - used))}</b> / ${fmtNum(daily)} 次 · RPM ${fmtNum(quota.rpm || 0)}</div>`;
+    html += `<div class="cc-note" style="margin-top:8px">🎁 ${platformModel} 今日赠送额度：<b>${fmtNum(Math.max(0, daily - used))}</b> / ${fmtNum(daily)} 次 · RPM ${fmtNum(quota.rpm || 0)}</div>`;
   } else if (quota && quota.unlimited) {
-    html += '<div class="cc-note" style="margin-top:8px">🎁 MiniMax M3：当前账户为无限额度</div>';
+    html += `<div class="cc-note" style="margin-top:8px">🎁 ${platformModel}：当前账户为无限额度</div>`;
   }
 
   html += '<div class="cc-grid">';
@@ -226,3 +227,4 @@ async function clearUsageRecords() {
     toastMsg('❌ 清除失败');
   }
 }
+
