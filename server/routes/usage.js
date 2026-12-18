@@ -73,3 +73,4 @@ function privacyGet(req, res) {
 }
 
 module.exports = { usageGet, usageClear, privacyGet };
+

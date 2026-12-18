@@ -254,25 +254,24 @@ function renderBetaToday() {
   if (!root || !currentUser()) return;
   const request = ++betaTodayRequest;
   const owner = currentUser();
+  const resume = betaHomeResumeExam();
   const recentType = ['reading', 'six-four', 'listening', 'grammar', 'cloze']
     .map(type => ({ type, record: [...betaLatestAttempts(type).values()].find(row => betaOutstandingMistakes(row).length) }))
     .filter(({ record }) => record)
     .sort((a, b) => b.record.createdAt - a.record.createdAt)[0];
-  let translation;
-  for (const [category, bank] of Object.entries(TRANSLATION_BANK)) {
-    const index = bank.items.findIndex((_, i) => !trGetStat(category, i)?.answered);
-    if (index >= 0) { translation = { category, index, label: bank.label }; break; }
-  }
-  root.innerHTML = '<header><h2>今日练习</h2><span>约 10–15 分钟</span></header><div class="beta-today-items">' +
-    (recentType ? '<button class="qb-item" data-action="beta-practice-start" data-arg1="' + recentType.type +
+  const translation = typeof trPickBankItem === 'function' ? trPickBankItem() : undefined;
+  const todayAction = recentType ? '<button type="button" class="beta-home-primary" data-action="beta-practice-start" data-arg1="' + recentType.type +
     '" data-arg2="mistakes" data-arg3="' + esc(recentType.record.exerciseId) + '" data-limit="2"><b>复做 · ' +
-    esc(GAME_PRACTICE_TITLES[recentType.type]) + '</b><small>' +
+    esc(GAME_PRACTICE_TITLES[recentType.type]) + '错题</b><small>' +
     Math.min(2, betaOutstandingMistakes(recentType.record).length) + ' 道未订正的错题</small></button>' :
-    '<button class="qb-item" data-action="beta-today-reading"><b>做一组阅读理解</b><small>完成一组后，这里会推荐你的错题</small></button>') +
-    (translation ? '<button class="qb-item" data-action="beta-today-translation" data-arg1="' + esc(translation.category) +
-    '" data-arg2="' + translation.index + '"><b>一道新翻译</b><small>' + esc(translation.label || '') +
-    ' · 暂无作答记录</small></button>' : '') +
-    '<button class="qb-item" data-action="beta-today-review"><b>网页复习</b><small data-beta-today-due>查看 FSRS 到期卡片…</small></button></div>';
+    '<button type="button" class="beta-home-primary" data-action="beta-today-reading"><b>开始今日练习</b><small>做一组阅读理解</small></button>';
+  root.innerHTML = (resume ? '<a class="beta-home-primary" href="' + esc(resume.href) +
+    '"><b>继续 · ' + esc(resume.title) + '</b><small>' + esc(resume.detail) + '</small></a>' : todayAction) +
+    '<div class="beta-home-quick">' + (resume
+      ? '<button type="button" data-action="beta-today-reading">开始今日练习</button>' : '') +
+    (translation ? '<button type="button" data-action="beta-today-translation" data-arg1="' + esc(translation.catKey) +
+      '" data-arg2="' + translation.catIdx + '">做一道新翻译</button>' : '') +
+    '<button type="button" data-action="beta-today-review" data-beta-today-due>网页复习</button></div>';
   const dueCards = async () => {
     if (!isNativeSchedulerMode() && !(await restoreNativeSchedulerMode())) return null;
     return nativeSchedulerDueCards({ limit: 5 });
@@ -280,13 +279,43 @@ function renderBetaToday() {
   dueCards().then(result => {
     if (request !== betaTodayRequest || currentUser() !== owner) return;
     const count = result?.data?.length || 0;
-    root.querySelector('[data-beta-today-due]').textContent = !result ? '打开复习查看队列' :
-      count ? '先复习 ' + count + ' 张到期卡片' : '目前没有到期卡片';
+    root.querySelector('[data-beta-today-due]').textContent =
+      count ? '复习 ' + count + ' 张到期卡片' : '网页复习';
   }).catch(() => {
-    if (request === betaTodayRequest && currentUser() === owner) root.querySelector('[data-beta-today-due]').textContent = '打开复习查看队列';
+    if (request === betaTodayRequest && currentUser() === owner) root.querySelector('[data-beta-today-due]').textContent = '网页复习';
   });
 }
 
+function betaHomeResumeExam() {
+  const groups = window.SHANGHAI_PRACTICE_BANK?.speaking;
+  if (!groups?.length) return null;
+  const papers = new Map(speakingPaperGroups(groups).map(paper => [paper.id, paper]));
+  const unfinished = betaRevisionRows('fullSpeakingExamRuns')
+    .filter(run => run?.checkpoint?.version === 1 && !run.complete && !run.abandonedAt && !run.discardedAt)
+    .sort((a, b) => (b.updatedAt || b.timestamp || 0) - (a.updatedAt || a.timestamp || 0));
+  for (const run of unfinished) {
+    const paper = papers.get(run.paperId);
+    if (!paper) continue;
+    const tasks = speakingPaperTasks(groups, paper.id);
+    const { nextListening, nextOral, nextOralTaskId } = run.checkpoint;
+    if (!Number.isInteger(nextListening) || nextListening < 0 || nextListening > 20 ||
+        !Number.isInteger(nextOral) || nextOral < 0 || nextOral > tasks.length ||
+        (tasks[nextOral]?.id || null) !== nextOralTaskId) continue;
+    const mode = run.mode || 'full';
+    const query = new URLSearchParams({ version: 'beta', paper: paper.id });
+    if (mode !== 'full') query.set('part', mode);
+    const detail = mode !== 'speaking' && !run.listeningComplete
+      ? (nextListening < 20 ? '听力第 ' + (nextListening + 1) + ' 题' : '听力检查')
+      : tasks[nextOral] ? '口语 ' + (tasks[nextOral].title || '第 ' + (nextOral + 1) + ' 题') : '继续查看作答';
+    return { href: 'speaking-exam.html?' + query, title: paper.title, detail };
+  }
+  return null;
+}
+
 registerAction('beta-today-reading', () => { switchMode('game'); switchGameTab('reading'); });
-registerAction('beta-today-translation', function () { trSelectQuestion(this.dataset.arg1, Number(this.dataset.arg2)); });
+registerAction('beta-today-translation', function () {
+  const next = trPickBankItem();
+  if (!next) { toastMsg('当前翻译筛选条件下没有可做的题'); return; }
+  trSelectQuestion(next.catKey, next.catIdx);
+});
 registerAction('beta-today-review', () => { switchMode('practice'); startWebReview(5); });

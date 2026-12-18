@@ -34,9 +34,30 @@
   let snapshot, active, timer, disposed = false, loading = false, transient = false;
   let generation = 0;
   const normalVisibility = new Map(); let sessionOwner;
-  function enterGame() {
+  function worldDestination() {
     const current = new URL(location.href); const version = current.searchParams.get('version') || '';
-    const destination = /^(www\.)?catten\.cyou$/.test(current.hostname) ? '/english?version=' + (version.startsWith('beta') || current.pathname.startsWith('/english-beta/') ? 'beta' : 'dev') + '/world-game' : '/world-game/';
+    if (!/^(www\.)?catten\.cyou$/.test(current.hostname)) return '/world-game/';
+    if (version.startsWith('beta') || current.pathname.startsWith('/english-beta/')) return '/english-beta/world-game/';
+    if (version.startsWith('dev') || current.pathname.startsWith('/english-dev/')) return '/english-dev/world-game/';
+    return '/english/world-game/';
+  }
+  const warmed = new Set();
+  function prefetchEntry(event) {
+    if (navigator.connection?.saveData || navigator.connection?.effectiveType?.includes('2g')) return;
+    const target = event.target.closest?.('a[href*="speaking-exam.html"], .beta-home-world, .beta-world-enter, [data-game="world"]');
+    if (!target) return;
+    const href = target.href || worldDestination();
+    if (warmed.has(href) || new URL(href, location.href).origin !== location.origin) return;
+    warmed.add(href);
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.as = 'document';
+    link.href = href;
+    document.head.appendChild(link);
+  }
+  for (const event of ['pointerover', 'focusin']) document.addEventListener(event, prefetchEntry, { passive:true });
+  function enterGame() {
+    const destination = worldDestination();
     if (document.dispatchEvent(new CustomEvent('beta-open-world', { detail: destination, cancelable: true }))) {
       location.assign(destination);
     }
@@ -158,3 +179,4 @@
   window.addEventListener('storage', event => { if (!event.key || ['ai_en_token', 'ai_en_user'].includes(event.key)) { resetResident(); void refresh(); } });
   window.addEventListener('pagehide', () => { disposed = true; resetResident(); observer?.disconnect(); });
 })();
+

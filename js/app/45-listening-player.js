@@ -192,8 +192,12 @@ function renderListeningExercise(root, exercise) {
     controller: new AbortController(),
     loading: false, error: '', url: '', started: false, flagged: new Set()
   };
+  if (typeof beginLearningTiming === 'function') beginLearningTiming(session, exercise.questions.length);
   listeningSession = session;
   bindListeningControls(session);
+  root.querySelectorAll('input[name^="listen-"]').forEach(control => control.addEventListener('change', () => {
+    if (control.checked) markLearningResponse(session, Number(control.name.slice('listen-'.length)));
+  }));
   if (session.waveform && typeof ResizeObserver === 'function') {
     session.waveformObserver = new ResizeObserver(() => drawListeningWaveform(session));
     session.waveformObserver.observe(session.waveform);
@@ -471,3 +475,4 @@ function syncListeningPlayer(session) {
     : playing ? (audio.readyState < 3 ? '缓冲中…' : '播放中') : session.started ? '已暂停'
       : session.original ? '配套录音 · 题干随录音播放' : 'ElevenLabs 合成 · 播放对话和短文');
 }
+

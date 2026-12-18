@@ -240,10 +240,15 @@ function initBetaPracticeNavigation() {
   }
   const home = document.querySelector('#homePage .home-grid');
   if (home) {
+    home.closest('.home-inner').classList.add('beta-home-priorities');
     const today = document.createElement('section');
     today.id = 'betaToday';
     today.className = 'beta-today';
     home.before(today);
+    const exam = home.querySelector('#beta-full-exam-home');
+    if (exam) home.before(exam);
+    home.setAttribute('role', 'navigation');
+    home.setAttribute('aria-label', '练习模块');
   }
 }
 

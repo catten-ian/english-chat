@@ -436,3 +436,4 @@ async function readingPracticeSubmit(){
   if (wrong.length && typeof addWeakPoint === 'function') wrong.forEach(w => addWeakPoint('阅读练习', w.type+'：'+w.question, w.explanation||'复习该题型并核对答案'));
 }
 function readingPracticeAddWord(word){ if(typeof quickAddVocab==='function') quickAddVocab(String(word||''),'阅读练习错题'); }
+

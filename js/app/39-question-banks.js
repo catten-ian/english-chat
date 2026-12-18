@@ -108,12 +108,11 @@ function focusedBankGroups(type) {
   }));
 }
 
-function questionGameBankControls(type, selectedId, custom = false) {
-  const entries = questionBankEntries(type);
-  const selected = entries.find(item => item.id === selectedId) || (custom ? null : entries[0]);
-  const category = selected?.category || '';
+function questionGameBankSelects(type, entries, selectedId, custom) {
+  const selected = entries.find(item => item.id === selectedId) || (custom || type === 'six-four' ? null : entries[0]);
+  const category = selected?.category || (!custom ? entries[0]?.category : '') || '';
   const categories = [...new Set(entries.map(item => item.category))];
-  const group = entries.filter(item => item.category === selected?.category);
+  const group = entries.filter(item => item.category === category);
   const titleCounts = new Map();
   for (const item of group) titleCounts.set(item.title, (titleCounts.get(item.title) || 0) + 1);
   const titleIndexes = new Map();
@@ -127,14 +126,58 @@ function questionGameBankControls(type, selectedId, custom = false) {
     (options.length ? options.map(([key, title]) => '<option value="' + esc(key) + '"' +
       (key === value ? ' selected' : '') + '>' + esc(title) + '</option>').join('') : '<option>暂无题目</option>') + '</select></label>';
   if (custom) titles.unshift(['', '自定义题目']);
+  else if (type === 'six-four' && !selected && group.length) titles.unshift(['', '选择一题']);
   const sources = categories.map(category => [category, category]);
   if (custom) sources.unshift(['', '自定义题目']);
-  const controls = '<div class="qg-bank-controls">' +
-    select('题库来源', 'question-game-bank-source', sources, category) +
-    select('选择题目', 'question-game-bank-item', titles, selected?.id || '') + '</div>';
+  return select('题库来源', 'question-game-bank-source', sources, category) +
+    select('选择题目', 'question-game-bank-item', titles, selected?.id || '');
+}
+
+function questionGamePracticeEntries(type, source = questionBankEntries(type)) {
+  let entries = type === 'six-four' ? sixFourBankCandidates(source) : source;
+  const query = String(getSetting('qgBankRegex:' + type, '') || '');
+  const terms = typeof questionBankSearchTerms === 'function' ? questionBankSearchTerms(query) : [];
+  if (terms.error) return [];
+  if (terms.length && typeof questionBankMatches === 'function') entries = entries.filter(item => questionBankMatches(terms,
+    item.title, item.category, item.detail, item.paperTitle, item.sourceLabel, item.year,
+    item.prompt, item.taskPrompt, item.passage, item.paragraphs, item.script, item.options,
+    ...(Array.isArray(item.questions) ? item.questions.flatMap(q => [q?.q, q?.question, q?.sentence]) : [])));
+  if (type === 'six-four' || type === 'writing' || typeof gamePracticeHistory !== 'function') return entries;
+  const mode = getSetting('qgBankRange:' + type, 'all');
+  if (!['new', 'old'].includes(mode)) return entries;
+  const seen = new Set(gamePracticeHistory().filter(row => row.type === type && row.exerciseId).map(row => row.exerciseId));
+  return entries.filter(item => mode === 'old' ? seen.has(item.id) : !seen.has(item.id));
+}
+
+function questionGameOrder(type) {
+  const saved = getSetting('qgQuestionOrder:' + type, null);
+  if (saved === 'random' || saved === 'sequential') return saved;
+  if (type === 'six-four' && getSetting('qgSixRandom', false)) return 'random';
+  return 'random';
+}
+
+function questionGameSelectionTools(type) {
+  if (typeof betaPracticeEnabled !== 'function' || !betaPracticeEnabled() || type === 'speaking') return '';
+  const order = questionGameOrder(type);
+  const ranges = ['reading', 'cloze', 'grammar', 'eleven-ten', 'listening'].includes(type)
+    ? '<label>题目范围 <select data-action="question-game-range" data-qg-bank-type="' + type + '" aria-label="题目范围">' +
+      [['all', '全部题目'], ['new', '只做未做过'], ['old', '只做做过的']].map(([value, label]) => '<option value="' + value + '"' + (getSetting('qgBankRange:' + type, 'all') === value ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>' : '';
+  const error = typeof questionBankSearchTerms === 'function'
+    ? questionBankSearchTerms(getSetting('qgBankRegex:' + type, '')).error : '';
+  return '<div class="qg-selection-tools" data-qg-tools="' + type + '">' +
+    '<label>题目筛选 <input type="search" maxlength="200" data-action="question-game-filter" data-qg-bank-type="' + type + '" value="' + esc(getSetting('qgBankRegex:' + type, '')) + '" placeholder="关键词或 /正则/i" aria-label="题目筛选"></label>' +
+    (error ? '<span role="status" class="qg-filter-error">' + esc(error) + '</span>' : '') + ranges +
+    '<label>抽题顺序 <select data-action="question-game-order" data-qg-bank-type="' + type + '" aria-label="抽题顺序"><option value="random"' + (order === 'random' ? ' selected' : '') + '>随机</option><option value="sequential"' + (order === 'sequential' ? ' selected' : '') + '>按题库顺序</option></select></label>' +
+    '<button type="button" class="dict-btn" data-action="question-game-next" data-arg1="' + type + '">下一题</button></div>';
+}
+
+function questionGameBankControls(type, selectedId, custom = false) {
+  const entries = questionGamePracticeEntries(type);
+  const controls = '<div class="qg-bank-controls">' + questionGameBankSelects(type, entries, selectedId, custom) + '</div>';
   const sixTools = type === 'six-four' ? sixFourBankToolsMarkup() : '';
   const tools = typeof betaPracticeTools === 'function' ? betaPracticeTools(type) : '';
-  const wrapped = tools ? '<details class="beta-bank-picker" data-beta-bank' + (type === 'six-four' ? '' : ' open') + '><summary>选择题目</summary>' + controls + sixTools + tools + '</details>'
+  const selectionTools = questionGameSelectionTools(type);
+  const wrapped = tools || selectionTools ? '<details class="beta-bank-picker" data-beta-bank' + (type === 'six-four' ? '' : ' open') + '><summary>选择题目</summary>' + controls + sixTools + selectionTools + tools + '</details>'
     : type === 'six-four' ? '<details class="beta-bank-picker" data-beta-bank><summary>选择题目</summary>' + controls + sixTools + '</details>'
     : type === 'speaking' ? '<details class="beta-bank-picker qg-speaking-picker" data-beta-bank><summary>选择口语题目</summary>' + controls + '</details>' : controls;
   return wrapped +
@@ -145,49 +188,41 @@ function sixFourBankToolsMarkup() {
   const modeValue = getSetting('qgSixQuestionMode', 'all');
   const mode = ['new', 'old', 'all'].includes(modeValue) ? modeValue : 'all';
   const source = getSetting('qgSixSource', 'bank') === 'ai' ? 'ai' : 'bank';
-  const random = getSetting('qgSixRandom', false) === true || String(getSetting('qgSixRandom', false)).toLowerCase() === 'true';
   return '<div class="qg-six-bank-tools" aria-label="六选四出题设置">' +
     '<label>出题来源 <select data-action="six-four-settings" data-qg-setting="source" aria-label="六选四出题来源"><option value="bank"' + (source === 'bank' ? ' selected' : '') + '>现有题库</option><option value="ai"' + (source === 'ai' ? ' selected' : '') + '>AI 新题</option></select></label>' +
     '<label>题目范围 <select data-action="six-four-settings" data-qg-setting="mode" aria-label="六选四题目范围"><option value="new"' + (mode === 'new' ? ' selected' : '') + '>只做未做过</option><option value="old"' + (mode === 'old' ? ' selected' : '') + '>只做做过的</option><option value="all"' + (mode === 'all' ? ' selected' : '') + '>全部题目</option></select></label>' +
-    '<label class="qg-six-random"><input type="checkbox" data-action="six-four-settings" data-qg-setting="random"' + (random ? ' checked' : '') + '> 随机换题</label>' +
     '</div>';
 }
 
-function sixFourBankCandidates() {
-  if (getSetting('qgSixSource', 'bank') === 'ai') return [];
+function sixFourBankCandidates(entries = questionBankEntries('six-four')) {
+  const ai = getSetting('qgSixSource', 'bank') === 'ai';
   const modeValue = getSetting('qgSixQuestionMode', 'all');
   const mode = ['new', 'old', 'all'].includes(modeValue) ? modeValue : 'all';
-  const rows = questionBankEntries('six-four').filter(item => !/AI 生成/.test(String(item.category || '')));
+  const rows = entries.filter(item => /AI 生成/.test(String(item.category || '')) === ai);
   if (mode === 'all' || typeof gamePracticeHistory !== 'function') return rows;
   const answered = new Set(gamePracticeHistory().filter(row => row.type === 'six-four' && row.exerciseId).map(row => row.exerciseId));
   return rows.filter(item => mode === 'new' ? !answered.has(item.id) : answered.has(item.id));
 }
 
 function sixFourNextFromBank() {
-  const root = document.getElementById('questionGameContent');
-  const rows = sixFourBankCandidates();
-  if (!rows.length) { toastMsg('当前范围没有可做的六选四题目'); return; }
-  const currentId = root?.sixFourExercise?.id || (getSetting('questionGameSixFour', {}) || {}).id;
-  const random = getSetting('qgSixRandom', false) === true || String(getSetting('qgSixRandom', false)).toLowerCase() === 'true';
-  let item;
-  if (random) {
-    const choices = rows.filter(row => row.id !== currentId);
-    const pool = choices.length ? choices : rows;
-    item = pool[Math.floor(Math.random() * pool.length)];
-  } else {
-    const index = rows.findIndex(row => row.id === currentId);
-    item = rows[(index + 1 + rows.length) % rows.length];
-  }
-  selectQuestionGameBankItem('six-four', item);
+  questionGameNext('six-four');
+}
+
+function refreshSixFourBankSelects(root) {
+  const controls = root?.querySelector('[data-beta-bank] .qg-bank-controls');
+  if (!controls) return;
+  controls.innerHTML = questionGameBankSelects('six-four', sixFourBankCandidates(), root.sixFourExercise?.id, false);
 }
 
 function sixFourSettingsChanged(input) {
   const key = input?.dataset?.qgSetting;
   if (key === 'source') setSetting('qgSixSource', input.value === 'ai' ? 'ai' : 'bank');
-  if (key === 'mode') setSetting('qgSixQuestionMode', ['new', 'old', 'all'].includes(input.value) ? input.value : 'all');
-  if (key === 'random') setSetting('qgSixRandom', !!input.checked);
+  else if (key === 'mode') setSetting('qgSixQuestionMode', ['new', 'old', 'all'].includes(input.value) ? input.value : 'all');
+  else return;
   const root = document.getElementById('questionGameContent');
-  if (root?.sixFourExercise) renderSixFourExercise(root, root.sixFourExercise);
+  refreshSixFourBankSelects(root);
+  const next = root?.querySelector('[data-action="question-game-new"][data-arg1="six-four"]');
+  if (next && !next.disabled) next.textContent = getSetting('qgSixSource', 'bank') === 'ai' ? 'AI 出题' : '换一题';
 }
 
 function renderElevenTenBankControls() {
@@ -206,7 +241,19 @@ function nextElevenTenBankItem() {
 function questionBankEntries(type) {
   if (type === 'translate') return Object.entries(TRANSLATION_BANK || {}).flatMap(([key, bank]) => (bank.items || []).map((item, index) => ({ id: key + ':' + index, category: bank.label || key, title: item.zh, detail: item.ref || '' })));
   const imported = importedShanghaiExercises(type);
-  if (type === 'writing') return [...imported, ...(WRITING_TOPICS || []).map((title, index) => ({ id: 'writing:' + index, category: title.match(/^\[([^\]]+)\]/)?.[1] || '作文话题精选', title, detail: '点击后带入作文练习' }))];
+  if (type === 'writing') {
+    const seen = new Set(imported.map(item => String(item.prompt || '').normalize('NFKC').replace(/\s+/g, ' ').trim()));
+    const curated = (WRITING_TOPICS || []).flatMap(title => {
+      const prompt = String(title || '').replace(/^\[[^\]]+\]\s*/, '').trim();
+      const key = prompt.normalize('NFKC').replace(/\s+/g, ' ');
+      if (!key || seen.has(key)) return [];
+      seen.add(key);
+      let hash = 2166136261;
+      for (const char of key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+      return [{ id: 'writing:curated:' + (hash >>> 0).toString(16), category: String(title).match(/^\[([^\]]+)\]/)?.[1] || '作文话题精选', title: prompt, prompt, detail: '自选作文话题' }];
+    });
+    return [...imported, ...curated];
+  }
   if (type === 'reading') return [...imported.map(item => ({ ...item, category: item.category + ' · ' + item.readingType + ' 篇' })),
     ...(typeof READING_PREPARED_ARTICLES === 'undefined' ? [] : READING_PREPARED_ARTICLES).map((article, index) => {
     const group = Object.keys(READING_TYPE_GROUPS).find(key => READING_TYPE_GROUPS[key].includes(article.title)) || 'C';
@@ -275,7 +322,12 @@ function renderGenericQuestionBank(type) {
   const root = document.getElementById('gaokaoList');
   if (!root) return;
   const terms = questionBankSearchTerms(document.getElementById('bankSearch')?.value);
+  updateQuestionBankSearchStatus(document.getElementById('bankSearch')?.value);
   const chosenCategory = document.getElementById('bankCatSel')?.value || 'all';
+  if (terms.error) {
+    root.innerHTML = '<div class="empty qb-empty" role="status">' + esc(terms.error) + '</div>';
+    return;
+  }
   const entries = questionBankEntries(type).filter(item => {
     if (chosenCategory !== 'all' && item.category !== chosenCategory) return false;
     if (!terms.length) return true;
@@ -366,8 +418,69 @@ function selectQuestionGameBankItem(type, item) {
 function changeQuestionGameBank(select, bySource) {
   const type = select.dataset.qgBankType;
   if (type === 'writing' && !select.value) return;
-  const item = questionBankEntries(type).find(entry => (bySource ? entry.category : entry.id) === select.value);
+  const entries = questionGamePracticeEntries(type);
+  const item = entries.find(entry => (bySource ? entry.category : entry.id) === select.value);
   if (item) selectQuestionGameBankItem(type, item);
+}
+
+function questionGameCurrentId(type) {
+  if (type === 'writing') {
+    const topic = document.getElementById('wTopicInput')?.value?.trim();
+    return questionBankEntries('writing').find(item => (item.prompt || item.title) === topic)?.id || getSetting('questionGameWritingSelection', '');
+  }
+  if (type === 'six-four') {
+    const saved = getSetting('questionGameSixFour', null);
+    return typeof saved === 'string' ? saved : saved?.id || '';
+  }
+  const key = { reading: 'questionGameReadingSelection', cloze: 'questionGameFocused:cloze', grammar: 'questionGameFocused:grammar',
+    'eleven-ten': 'questionGameElevenTenSelection', listening: 'questionGameListeningSelection' }[type];
+  const saved = key ? getSetting(key, '') : '';
+  return typeof saved === 'string' ? saved : saved?.id || '';
+}
+
+function questionGameNext(type, forceFirst = false) {
+  const rows = questionGamePracticeEntries(type);
+  if (!rows.length) { toastMsg('当前筛选条件下没有可做的题目'); return; }
+  const currentId = questionGameCurrentId(type);
+  const currentIndex = rows.findIndex(item => item.id === currentId);
+  let item;
+  if (questionGameOrder(type) === 'sequential') {
+    item = rows[(forceFirst || currentIndex < 0 ? 0 : currentIndex + 1) % rows.length];
+  } else {
+    const alternatives = rows.filter(row => row.id !== currentId);
+    const pool = alternatives.length ? alternatives : rows;
+    item = forceFirst ? rows[0] : pool[Math.floor(Math.random() * pool.length)];
+  }
+  selectQuestionGameBankItem(type, item);
+}
+
+function refreshQuestionGamePicker(type) {
+  const root = type === 'eleven-ten' ? document.getElementById('clozeBankControls')
+    : type === 'writing' ? document.getElementById('writingBankControls') : document.getElementById('questionGameContent');
+  const picker = type === 'writing' ? root : root?.querySelector('[data-beta-bank] .qg-bank-controls') || root?.querySelector('.qg-bank-controls');
+  if (!picker) return;
+  const entries = questionGamePracticeEntries(type);
+  picker.innerHTML = questionGameBankSelects(type, entries, questionGameCurrentId(type), type === 'writing' && !questionGameCurrentId(type));
+}
+
+function questionGameFilterChanged(input, event) {
+  const type = input.dataset.qgBankType;
+  const save = () => {
+    setSetting('qgBankRegex:' + type, input.value.trim());
+    refreshQuestionGamePicker(type);
+    const tools = input.closest('[data-qg-tools]');
+    if (tools) {
+      const old = tools.querySelector('.qg-filter-error');
+      const error = questionBankSearchTerms(input.value).error;
+      if (old) old.remove();
+      if (error) tools.insertAdjacentHTML('afterbegin', '<span role="status" class="qg-filter-error">' + esc(error) + '</span>');
+    }
+  };
+  if (event.type === 'change' || event.type === 'search') save();
+  else {
+    clearTimeout(input._qgFilterTimer);
+    input._qgFilterTimer = setTimeout(save, 180);
+  }
 }
 
 function startFocusedReadingGame(game, generate = false) {
@@ -376,7 +489,7 @@ function startFocusedReadingGame(game, generate = false) {
   resetAnalysisForMode('game');
   const type = game === 'reading' ? 'reading' : game === 'cloze-practice' ? 'cloze' : 'grammar';
   const renderId = ++questionGameRenderId;
-  const entries = questionBankEntries(type);
+  const entries = questionGamePracticeEntries(type);
   const selectedId = type === 'reading'
     ? getSetting('questionGameReadingSelection', '') || (getSetting('questionGameReadingIndex', null) == null ? '' : 'reading:' + getSetting('questionGameReadingIndex', 0))
     : getSetting('questionGameFocused:' + type, '');
@@ -487,6 +600,11 @@ function renderFocusedQuestions(root, header, questions, type, title, passage = 
   root.innerHTML = header + (inline ? '<article class="qg-passage reading-inline-copy">' + body + '</article>' : body) +
     '<button class="send-btn" data-action="focused-reading-submit">提交答案</button><div id="qgFeedback" class="qg-feedback" aria-live="polite"></div>';
   root.focusedQuestions = { questions, type, title, passage, id };
+  if (typeof beginLearningTiming === 'function') beginLearningTiming(root.focusedQuestions, questions.length);
+  (root.querySelectorAll?.('[name^="focused-answer-"]') || []).forEach(control => control.addEventListener('input', () => {
+    const index = Number(control.name.slice('focused-answer-'.length));
+    if (control.value) markLearningResponse(root.focusedQuestions, index);
+  }));
   if (typeof bindBetaPracticeAttempt === 'function') bindBetaPracticeAttempt(root, root.focusedQuestions, type,
     questionBankEntries(type).find(item => item.id === id) || { id, title }, questions.length);
 }
@@ -509,7 +627,8 @@ function submitFocusedReading() {
     return [{
       number: index + 1, question: item.q, options: item.options, correct, note: item.explanation,
       response: type === 'grammar' ? String(value || '').trim().slice(0, 1000) : gamePracticeAnswer(item.options, value ? Number(value) : -1),
-      expected: type === 'grammar' ? item.answer : gamePracticeAnswer(item.options, item.answer)
+      expected: type === 'grammar' ? item.answer : gamePracticeAnswer(item.options, item.answer),
+      responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(exercise, index) : null
     }];
   });
   saveGamePracticeAttempt(exercise, { type, title, exerciseId: exercise.id, passage: exercise.passage, score, maxScore: rows.length, rows });
@@ -527,7 +646,7 @@ async function questionGameNew(game) {
   }
   if (game === 'six-four') {
     if (getSetting('qgSixSource', 'bank') === 'ai') await renderQuestionGame(game, true);
-    else sixFourNextFromBank();
+    else questionGameNext('six-four');
     return;
   }
   if (game === 'speaking') {
@@ -536,6 +655,10 @@ async function questionGameNew(game) {
     selectQuestionGameBankItem('speaking', rows[(current + 1) % rows.length]);
     return;
   }
+  if (game === 'cloze-practice') { questionGameNext('cloze'); return; }
+  if (game === 'grammar-practice') { questionGameNext('grammar'); return; }
+  if (game === 'listening') { questionGameNext('listening'); return; }
+  if (game === 'cloze') { questionGameNext('eleven-ten'); return; }
   switchGameTab(game || currentGameTab);
 }
 
@@ -544,6 +667,7 @@ function loadElevenTenBankItem(item) {
   clState = { questions: item.questions.map((question, index) => ({ ...question, sentence: question.sentence || '第 ' + (index + 1) + ' 空', showCorrect: false })),
     id: item.id, title: item.title, passage: item.passage, options: item.options, distractor: item.distractor,
     answers: item.answers || item.questions.map(question => question.answer) };
+  if (typeof beginLearningTiming === 'function') beginLearningTiming(clState, clState.questions.length);
   clChoices = {};
   clRenderCandidates();
   clRenderQuestions();
@@ -574,17 +698,21 @@ async function renderQuestionGame(game, generate = false) {
   const stored = getSetting('questionGameSixFour', null);
   const bank = questionBankEntries(game);
   const storedId = typeof stored === 'string' ? stored : stored?.id;
-  const preferred = getSetting('qgSixSource', 'bank') === 'ai' ? bank : (sixFourBankCandidates().length ? sixFourBankCandidates() : bank);
-  const saved = preferred.find(item => item.id === storedId) || preferred[0];
+  // A previously opened question or a retry remains selectable. Filters
+  // apply when picking the next question.
+  const saved = bank.find(item => item.id === storedId) || sixFourBankCandidates(bank)[0];
   if (!generate && saved) {
     setSetting('questionGameSixFour', saved.id?.startsWith('sh-exam:') ? { id: saved.id } : saved);
     renderSixFourExercise(root, saved);
     return;
   }
+  root.sixFourExercise = null;
+  root.sixFourAttempt = null;
+  const nextLabel = getSetting('qgSixSource', 'bank') === 'ai' ? 'AI 出题' : '换一题';
   root.innerHTML = '<div class="qg-head"><div><h2>' + title + '</h2><p>上海高考专项训练</p></div>' +
     '<button class="send-btn" data-action="question-game-new" data-arg1="six-four"' + (generate ? ' disabled' : '') +
-    '>AI 出题</button></div>' + questionGameBankControls(game, saved?.id) +
-    '<div class="qg-status" role="status">' + (generate ? '正在生成题目…' : '题库暂无保存题组。') + '</div>';
+    '>' + nextLabel + '</button></div>' + questionGameBankControls(game, saved?.id) +
+    '<div class="qg-status" role="status">' + (generate ? '正在生成题目…' : '当前范围暂无可选题目。可调整范围或选用 AI 出题。') + '</div>';
   if (!generate) return;
   const isCurrent = () => renderId === questionGameRenderId && currentMode === 'game' && currentGameTab === game;
   try {
@@ -653,6 +781,7 @@ function listeningSpeechText(exercise) {
 function renderSixFourExercise(root, exercise) {
   root.sixFourExercise = exercise;
   root.sixFourAttempt = {};
+  if (typeof beginLearningTiming === 'function') beginLearningTiming(root.sixFourAttempt, exercise.answers.length);
   const letter = index => String.fromCharCode(65 + index);
   const gapOptions = exercise.options.map((_, index) =>
     '<option value="' + index + '">' + letter(index) + '</option>').join('');
@@ -662,7 +791,7 @@ function renderSixFourExercise(root, exercise) {
   const options = exercise.options.map((option, index) =>
     '<li><b>' + letter(index) + '</b><span>' + esc(option) + '</span></li>').join('');
   root.innerHTML = '<div class="qg-head"><div><h2>🔀 六选四</h2><p>选出四个能衔接上下文的完整句子</p></div>' +
-    '<button class="send-btn" data-action="question-game-new" data-arg1="six-four">换一题</button></div>' +
+    (getSetting('qgSixSource', 'bank') === 'ai' ? '<button class="send-btn" data-action="question-game-new" data-arg1="six-four">AI 出题</button>' : '') + '</div>' +
     questionGameBankControls('six-four', exercise.id) +
     '<div class="qg-six-layout"><div class="qg-six-columns">' +
     '<aside class="qg-six-options" aria-label="候选句子"><h3>候选句子</h3>' +
@@ -673,6 +802,9 @@ function renderSixFourExercise(root, exercise) {
     '<button class="send-btn" data-action="six-four-submit">提交答案</button>' +
     '<div id="qgFeedback" class="qg-feedback"></div></div></div></div>';
   if (typeof bindBetaPracticeAttempt === 'function') bindBetaPracticeAttempt(root, root.sixFourAttempt, 'six-four', exercise, exercise.answers.length);
+  (root.querySelectorAll?.('[data-six-gap]') || []).forEach(control => control.addEventListener('change', () => {
+    if (control.value) markLearningResponse(root.sixFourAttempt, Number(control.dataset.sixGap) - 1);
+  }));
 }
 
 function submitSixFour() {
@@ -686,7 +818,7 @@ function submitSixFour() {
     return [{
       number: index + 1, question: '第 ' + (index + 1) + ' 空', correct: selected === answer,
       response: gamePracticeAnswer(exercise.options, selected), expected: gamePracticeAnswer(exercise.options, answer),
-      note: exercise.explanations?.[index]
+      note: exercise.explanations?.[index], responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(root.sixFourAttempt, index) : null
     }];
   });
   const score = rows.filter(row => row.correct).length;
@@ -694,6 +826,7 @@ function submitSixFour() {
     type: 'six-four', title: exercise.title, exerciseId: exercise.id, passage: exercise.passage, options: exercise.options,
     score, maxScore: rows.length, rows
   });
+  refreshSixFourBankSelects(root);
   root.querySelector('#qgFeedback').textContent = '得分 ' + score + '/' + rows.length;
   if (!root.sixFourAttempt.graded && score < rows.length && typeof addWeakPoint === 'function') {
     addWeakPoint('六选四', exercise.passage.slice(0, 100), '分析空前空后的指代、逻辑关系和段落功能。');
@@ -752,7 +885,8 @@ function submitListening() {
       number: index + 1, question: question.question, options: question.options, correct: ok, note: question.explanation,
       flagged: Boolean(session.flagged?.has(index)),
       response: gamePracticeAnswer(question.options, Number(selected[index].value)),
-      expected: gamePracticeAnswer(question.options, question.answer)
+      expected: gamePracticeAnswer(question.options, question.answer),
+      responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(session, index) : null
     }];
   });
   const maxPoints = exercise.questions.reduce((total, question, index) => total + (included(index) ? question.points || 1 : 0), 0);
@@ -776,7 +910,26 @@ registerAction('open-bank-item', function () { openBankItem(this.getAttribute('d
 registerAction('question-game-bank-source', function (event) { if (event.type === 'change') changeQuestionGameBank(this, true); });
 registerAction('question-game-bank-item', function (event) { if (event.type === 'change') changeQuestionGameBank(this, false); });
 registerAction('question-game-new', function () { questionGameNew(this.getAttribute('data-arg1')); });
-registerAction('six-four-settings', function (event) { if (event.type === 'change' || event.type === 'input') sixFourSettingsChanged(this); });
+registerAction('question-game-next', function () { questionGameNext(this.getAttribute('data-arg1')); });
+registerAction('question-game-order', function (event) {
+  if (event.type !== 'change') return;
+  const type = this.dataset.qgBankType;
+  setSetting('qgQuestionOrder:' + type, this.value === 'sequential' ? 'sequential' : 'random');
+  if (type === 'six-four') setSetting('qgSixRandom', this.value !== 'sequential');
+});
+registerAction('question-game-range', function (event) {
+  if (event.type !== 'change') return;
+  const type = this.dataset.qgBankType;
+  setSetting('qgBankRange:' + type, ['new', 'old'].includes(this.value) ? this.value : 'all');
+  questionGameNext(type, true);
+});
+registerAction('question-game-filter', function (event) { questionGameFilterChanged(this, event); });
+registerAction('pick-writing-bank-topic', function () {
+  const item = questionBankEntries('writing').find(row => row.id === this.dataset.arg1);
+  if (!item) { toastMsg('没有找到这道作文题'); return; }
+  applyQuestionGameWritingItem(item);
+});
+registerAction('six-four-settings', function (event) { if (event.type === 'change') sixFourSettingsChanged(this); });
 registerAction('six-four-options', function () {
   const panel = this.closest('.qg-six-options');
   const expanded = panel.classList.toggle('is-expanded');

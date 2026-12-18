@@ -15,3 +15,4 @@ function validateLocalSchedulerConfig(config) {
 }
 
 module.exports = { validateLocalSchedulerConfig };
+

@@ -64,12 +64,14 @@ async function score(req, res) {
         encoded.length > Math.ceil(maxAudio / 3) * 4) return fail(400, '口语题目或录音格式有误');
     const task = { kind, references: references.map(ref => ref.trim()),
       prompt: typeof body.prompt === 'string' ? body.prompt.slice(0, 1500) : '' };
-    if (kind === 'retell' && body.iseReference !== undefined) {
+    if ((kind === 'retell' || kind === 'picture') && body.iseReference !== undefined) {
       const { topic, references: variants, keypoints } = body.iseReference || {};
       const validLines = lines => Array.isArray(lines) && lines.length > 0 && lines.length <= 12 &&
         lines.every(line => typeof line === 'string' && line.trim() && line.length <= 1500);
-      if (!validLines([topic]) || !validLines(variants) || !validLines(keypoints)) return fail(400, '讯飞复述参考格式有误');
-      task.iseReference = { topic, references: variants, keypoints };
+      if (!validLines(keypoints) || (kind === 'retell' && (!validLines([topic]) || !validLines(variants)))) {
+        return fail(400, '讯飞口语参考格式有误');
+      }
+      task.iseReference = kind === 'retell' ? { topic, references: variants, keypoints } : { keypoints };
     }
     const wav = Buffer.from(encoded, 'base64');
     if (!validRecording(wav)) return fail(422, '录音太短、格式不符或声音太小，请试听后重录');
@@ -136,3 +138,4 @@ async function downloadRecording(req, res, id) {
 }
 
 module.exports = { score, uploadRecording, downloadRecording, validRecording, normalizeSpeakingResult: normalizeChivox };
+

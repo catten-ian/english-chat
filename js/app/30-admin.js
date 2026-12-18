@@ -84,11 +84,31 @@ function adminDashboardMarkup(data) {
   const failures = (data.failures || []).slice(0, 8).map(row => '<tr><td>' + Number(row.status) + '</td><td>' + esc(row.provider + ' / ' + row.kind) + '</td><td>' + Number(row.requests || 0) + '</td><td>' + esc(row.last_day || '') + '</td></tr>').join('') || '<tr><td colspan="4" class="admin-muted">暂无失败请求</td></tr>';
   const timeouts = (data.timeouts || []).map(row => '<li>' + esc(row.provider + ' / ' + row.kind) + ' · ' + Number(row.requests || 0) + ' 次</li>').join('') || '<li class="admin-muted">暂无超时请求</li>';
   const backups = (data.backups || []).map(row => '<li><span>' + esc(row.file) + '</span><b class="' + (row.ok ? 'admin-ok' : 'admin-bad') + '">' + (row.ok ? '校验通过' : '校验失败') + '</b></li>').join('') || '<li class="admin-muted">暂无备份记录</li>';
-  const media = Object.values(data.media || {}).map(row => '<li><span>' + esc(row.label || '') + (row.model ? ' · ' + esc(row.model) : '') + '</span><b class="' + (row.configured ? 'admin-ok' : 'admin-bad') + '">' + (row.configured ? '可用' : '未配置') + '</b></li>').join('');
+  const media = Object.values(data.media || {}).map(row => {
+    const hasConfiguration = Object.prototype.hasOwnProperty.call(row, 'configured');
+    const health = row.availability === 'available' ? { label: '可用', className: 'admin-ok' }
+      : row.availability === 'unavailable' ? { label: '不可用', className: 'admin-bad' }
+        : hasConfiguration && row.configured ? { label: '已配置 · 未探测', className: 'admin-muted' }
+          : hasConfiguration ? { label: '未配置', className: 'admin-bad' }
+            : row.status === 'ok' ? { label: '完整', className: 'admin-ok' }
+              : row.status === 'error' ? { label: '异常', className: 'admin-bad' }
+                : row.status === 'warning' ? { label: '需检查', className: 'admin-muted' }
+                  : { label: '未知', className: 'admin-muted' };
+    const detail = row.model ? ' · ' + esc(row.model) : '';
+    const inventory = Number.isFinite(Number(row.files)) ? ' · 文件 ' + Number(row.files) : '';
+    const empty = Number.isFinite(Number(row.zeroByte)) ? ' · 零字节 ' + Number(row.zeroByte) : '';
+    const missing = Number.isFinite(Number(row.missingMedia)) ? ' · 缺失 ' + Number(row.missingMedia) : '';
+    return '<li><span>' + esc(row.label || '') + detail + inventory + empty + missing + '</span><b class="' + health.className + '" title="' + esc(row.probeNote || '') + '">' + health.label + '</b></li>';
+  }).join('');
   const releases = (data.release?.history || []).map(row => '<li><span>' + esc(row.action === 'rollback' ? '回滚 · ' : '发布 · ') + esc(row.version) + '</span><small>' + esc(row.releasedAt || '') + '</small><b class="' + (row.status === 'active' ? 'admin-ok' : 'admin-muted') + '">' + esc(row.status) + '</b></li>').join('') || '<li class="admin-muted">暂无记录</li>';
+  const speaking = data.importReport?.speaking;
+  const speakingStatus = status(speaking?.status);
+  const speakingSections = Object.entries(speaking?.bySection || {}).sort(([a], [b]) => a.localeCompare(b)).map(([section, count]) => section + ' ' + Number(count)).join(' · ') || '暂无分节数据';
+  const speakingReport = '<section class="admin-panel"><h5>口语题库与媒体校验</h5><div class="admin-kpi"><b>' + Number(speaking?.total || 0) + '</b><span>题目</span></div><p class="admin-status-' + esc(speaking?.status || 'unavailable') + '">' + speakingStatus + ' · 缺题面 ' + Number(speaking?.missingPrompt || 0) + ' · 媒体引用 ' + Number(speaking?.mediaReferences || 0) + '</p><p class="admin-muted">缺失资源 ' + Number(speaking?.missingMedia || 0) + ' · 零字节资源 ' + Number(speaking?.zeroByteMedia || 0) + '</p><p class="admin-muted">' + esc(speakingSections) + '</p></section>';
   return '<section class="admin-dashboard"><div class="admin-dashboard-head"><div><h4>运行总览</h4><p>过去 14 天的调用、失败、配置与数据完整性。</p></div><span class="admin-muted">' + esc(data.generatedAt || '') + '</span></div>' +
     '<div class="admin-dashboard-grid"><section class="admin-panel admin-panel-wide"><h5>API 调用趋势</h5><div class="admin-trend">' + trendBars + '</div></section>' +
     '<section class="admin-panel"><h5>题库导入校验</h5><div class="admin-kpi"><b>' + Number(data.importReport?.total || 0) + '</b><span>题目</span></div><p class="admin-status-' + esc(data.importReport?.status || '') + '">' + status(data.importReport?.status) + ' · 缺题干 ' + Number(data.importReport?.missingPrompt || 0) + ' · 缺答案 ' + Number(data.importReport?.missingAnswer || 0) + '</p></section>' +
+    speakingReport +
     '<section class="admin-panel"><h5>音频、图片、模型</h5><ul class="admin-list">' + media + '</ul></section>' +
     '<section class="admin-panel admin-panel-wide"><h5>失败请求</h5><table class="admin-table"><thead><tr><th>状态</th><th>来源</th><th>次数</th><th>最近</th></tr></thead><tbody>' + failures + '</tbody></table></section>' +
     '<section class="admin-panel"><h5>超时请求</h5><ul class="admin-list">' + timeouts + '</ul></section>' +

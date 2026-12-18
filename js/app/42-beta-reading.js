@@ -275,6 +275,7 @@ function betaReadingRender(session) {
   questionRoot.innerHTML = seven + (reading.length ? '<section class="reading-comprehension"><h3>阅读理解</h3>' + reading.join('') + '</section>' : '') +
     '<button type="button" class="send-btn" data-action="reading-practice-submit">提交答案</button>' + gamePracticeHistoryMarkup('super-reading');
   session.points = points;
+  if (typeof beginLearningTiming === 'function') beginLearningTiming(session, points.length);
   const update = () => {
     const count = points.filter(point => betaReadingValue(point.number)).length;
     document.getElementById('grSettingsSummary').textContent = source + ' · ' + article.title + ' · 已答 ' + count + '/' + points.length;
@@ -285,7 +286,16 @@ function betaReadingRender(session) {
     });
   };
   articleRoot.oninput = update;
-  questionRoot.oninput = update;
+  articleRoot.onchange = event => {
+    const control = event.target.closest?.('[data-beta-gr]');
+    if (control && (control.value || control.checked)) markLearningResponse(session, Number(control.dataset.betaGr) - 1);
+    update();
+  };
+  questionRoot.oninput = event => {
+    const control = event.target.closest?.('[data-beta-gr]');
+    if (control && (control.value || control.checked)) markLearningResponse(session, Number(control.dataset.betaGr) - 1);
+    update();
+  };
   document.getElementById('grShowChoice').onchange = update;
   document.getElementById('grSettings').open = false;
   document.getElementById('gameReadingResult').textContent = '';
@@ -309,6 +319,7 @@ function betaReadingSubmit() {
       question: original ? original.slice(Math.max(0, start - 100), start) + '____' + original.slice(end, end + 100) : q.q,
       options: q.options, response: q.options ? gamePracticeAnswer(q.options, value === '' ? -1 : Number(value)) : value,
       expected: q.options ? gamePracticeAnswer(q.options, expected) : expected,
+      responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(session, number - 1) : null,
       note: [q.explanation, q.evidence].filter(Boolean).join('\n')
     };
   });
@@ -338,3 +349,4 @@ registerAction('beta-article-questions', function (event) {
   betaReadingPreparedSelect();
   document.getElementById('gameReadingStatus').textContent = '调整题型和题数后，点击开始。';
 });
+

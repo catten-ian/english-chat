@@ -45,3 +45,4 @@ function resolveSearchProvider(input, uid) {
 }
 
 module.exports = { ALLOWED, resolveProvider, platformProvider, sanitizeModel, resolveSearchProvider, normalizeProviderBase };
+

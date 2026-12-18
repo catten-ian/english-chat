@@ -8,7 +8,7 @@ test('fallback keeps model name and converts Responses stream incrementally', as
   let calls = 0;
   try {
     global.fetch = async (url, options) => {
-      if (++calls === 1) return new Response('', {status:429});
+      if (++calls === 1) return new Response('', {status:404});
       assert.equal(url, 'https://api.gpt.ge/v1/responses');
       const body = JSON.parse(options.body);
       assert.equal(body.model, 'future-model'); assert.equal(body.stream, true);
@@ -24,7 +24,7 @@ test('non-stream fallback keeps the requested model and returns completion text'
   process.env.RESPONSES_FALLBACK_KEY = 'fake';
   try {
     global.fetch = async (url, options) => { assert.equal(JSON.parse(options.body).model, 'future-model'); return new Response(JSON.stringify({output:[{content:[{type:'output_text',text:'ok'}]}]}), {status:200}); };
-    const result = await gateway.chat({base:'https://primary.example',key:'fake'}, {model:'future-model',messages:[{role:'user',content:'test'}],stream:false}, async () => ({status:429,data:Buffer.from('{}')}));
+    const result = await gateway.chat({base:'https://primary.example',key:'fake'}, {model:'future-model',messages:[{role:'user',content:'test'}],stream:false}, async () => ({status:404,data:Buffer.from('{}')}));
     assert.equal(JSON.parse(result.response.data).choices[0].message.content, 'ok');
   } finally { global.fetch = oldFetch; if (previousKey === undefined) delete process.env.RESPONSES_FALLBACK_KEY; else process.env.RESPONSES_FALLBACK_KEY = previousKey; }
 });

@@ -76,3 +76,4 @@ function removeProviderConfig(uid, id) {
 }
 
 module.exports = { readProviderConfig, saveProviderConfig, removeProviderConfig, validateBase, SEARCH_BASES };
+

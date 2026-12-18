@@ -118,3 +118,4 @@ window.addEventListener('pagehide', () => {
   stopChatVoiceInput();
   stopChatSpeech();
 });
+

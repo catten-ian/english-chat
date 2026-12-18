@@ -206,3 +206,4 @@ async function changePassword(req, res) {
 }
 
 module.exports = { login, register, issueRegisterChallenge, me, logout, sessions, revokeOthers, changePassword, deleteAccount };
+

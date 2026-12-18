@@ -1,0 +1,113 @@
+diff --git a/scheduler/service.py b/scheduler/service.py
+--- a/scheduler/service.py
++++ b/scheduler/service.py
+@@ -462,13 +462,15 @@ class SchedulerService:
+ 
+             now = format_time(utc_now())
+             snapshot_cards = snapshot.get("cards", [])
+-            cards_by_note = {str(card["note_id"]): card for card in snapshot_cards}
+-            target_cards: dict[str, str] = {}
++            cards_by_note: dict[str, list[dict[str, Any]]] = {}
++            for card in snapshot_cards:
++                cards_by_note.setdefault(str(card["note_id"]), []).append(card)
++            deck_names = {str(deck["id"]): deck["name"] for deck in snapshot.get("decks", [])}
++            source_to_target: dict[str, str] = {}
++            target_cards: list[str] = []
+             imported = 0
+             for item in notes:
+                 note_id = str(item["id"])
+-                source_card = cards_by_note.get(note_id)
+-                card_id = str(source_card["id"]) if source_card else str(uuid.uuid4())
+                 deck_name = str(item.get("deck_name") or item.get("deck") or "").strip()
+                 deck = self._ensure_deck_in_transaction(db, user_id, deck_name, now)
+                 if db.execute("SELECT 1 FROM notes WHERE user_id=? AND id=?", (user_id, note_id)).fetchone():
+@@ -482,17 +484,24 @@ class SchedulerService:
+                     (note_id, user_id, deck["id"], str(item.get("model") or "Basic"),
+                      json.dumps(fields, ensure_ascii=False), json.dumps(tags, ensure_ascii=False), now, now),
+                 )
+-                db.execute(
+-                    "INSERT INTO cards(id,user_id,note_id,deck_id,due_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+-                    (card_id, user_id, note_id, deck["id"], now, now, now),
+-                )
+-                target_cards[note_id] = card_id
++                for source_card in cards_by_note.get(note_id) or [{}]:
++                    card_id = str(source_card["id"]) if source_card else str(uuid.uuid4())
++                    card_deck = self._ensure_deck_in_transaction(
++                        db, user_id, deck_names[str(source_card["deck_id"])], now
++                    ) if source_card and str(source_card["deck_id"]) != str(item["deck_id"]) else deck
++                    db.execute(
++                        "INSERT INTO cards(id,user_id,note_id,deck_id,ordinal,due_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
++                        (card_id, user_id, note_id, card_deck["id"], source_card.get("ordinal", 0),
++                         now, source_card.get("created_at") or now, now),
++                    )
++                    target_cards.append(card_id)
++                    if source_card:
++                        source_to_target[str(source_card["id"])] = card_id
+                 imported += 1
+ 
+             # A snapshot restore is one transaction: content, schedule state,
+             # review history, and the idempotency record either all commit or
+             # all roll back.
+-            source_to_target = {str(card.get("id")): target_cards.get(str(card.get("note_id"))) for card in snapshot_cards}
+             for source in snapshot_cards:
+                 card_id = source_to_target.get(str(source.get("id")))
+                 if not card_id:
+@@ -504,7 +513,7 @@ class SchedulerService:
+                 db.execute("INSERT INTO revlog(user_id,card_id,event_id,rating,state_before,state_after,scheduled_days,elapsed_days,reviewed_at,old_version,new_version,response_time_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (user_id, target_card_id, entry["event_id"], entry["rating"], entry["state_before"], entry["state_after"], entry["scheduled_days"], entry["elapsed_days"], entry["reviewed_at"], entry["old_version"], entry["new_version"], entry.get("response_time_ms")))
+             restored = self._response({"imported": imported, "count": imported,
+-                                       "created_card_ids": list(target_cards.values())})
++                                       "created_card_ids": target_cards})
+             db.execute("UPDATE scheduler_events SET response_json=? WHERE user_id=? AND event_id=?",
+                        (json.dumps(restored, ensure_ascii=False), user_id, event_id))
+             db.execute("COMMIT")
+@@ -561,9 +570,17 @@ class SchedulerService:
+         missing_cards = [item.get("card_id") for item in revlog if str(item.get("card_id")) not in card_ids]
+         missing_card_decks = [item.get("deck_id") for item in cards
+                               if str(item.get("deck_id")) not in deck_ids]
+-        card_note_ids = [item.get("note_id") for item in cards]
+-        duplicate_card_note_ids = sorted({value for value in card_note_ids
+-                                          if value is not None and card_note_ids.count(value) > 1})
++        seen_card_templates = set()
++        duplicate_card_note_ids = set()
++        for card in cards:
++            note_id = card.get("note_id")
++            ordinal = card.get("ordinal", 0)
++            if not isinstance(ordinal, int) or isinstance(ordinal, bool) or ordinal < 0:
++                raise SchedulerError("card ordinal must be a non-negative integer")
++            template = (note_id, ordinal)
++            if template in seen_card_templates and note_id is not None:
++                duplicate_card_note_ids.add(note_id)
++            seen_card_templates.add(template)
+         missing_revlog_fields = [entry.get("event_id") for entry in revlog
+                                  if self.validate_external_id(entry.get("event_id"), "revlog.event_id") is None]
+         return self._response({"valid": not any((missing_decks, missing_notes, missing_cards, duplicate_event_ids, missing_card_decks, duplicate_card_note_ids, missing_revlog_fields)),
+@@ -576,7 +593,7 @@ class SchedulerService:
+                                "orphan_card_note_ids": [],
+                                "missing_note_deck_ids": missing_decks,
+                                "missing_card_deck_ids": missing_card_decks,
+-                               "duplicate_card_note_ids": duplicate_card_note_ids,
++                               "duplicate_card_note_ids": sorted(duplicate_card_note_ids),
+                                "missing_revlog_event_ids": missing_revlog_fields})
+ 
+     def _card_payload(self, user_id: str, card_id: str) -> dict[str, Any]:
+diff --git a/scheduler/official_apkg.py b/scheduler/official_apkg.py
+--- a/scheduler/official_apkg.py
++++ b/scheduler/official_apkg.py
+@@ -410,7 +410,7 @@ def import_package(raw: bytes, user_id: str) -> dict[str, Any]:
+                         due = datetime.fromtimestamp(due_timestamp, tz=timezone.utc).isoformat().replace("+00:00", "Z")
+                         card_type = int(row["type"])
+                         state = {0: 0, 1: 1, 2: 2, 3: 3}.get(card_type, 0 if queue == 0 else 2)
+-                        cards.append({"id": str(row["id"]), "note_id": str(row["nid"]), "deck_id": str(row["did"]), "due_at": due, "state": state, "scheduled_days": int(row["ivl"]), "reps": int(row["reps"]), "lapses": int(row["lapses"]), "version": 0})
++                        cards.append({"id": str(row["id"]), "note_id": str(row["nid"]), "deck_id": str(row["did"]), "ordinal": int(row["ord"]), "due_at": due, "state": state, "scheduled_days": int(row["ivl"]), "reps": int(row["reps"]), "lapses": int(row["lapses"]), "version": 0})
+                     if "revlog" in tables:
+                         valid_card_ids = {card["id"] for card in cards}
+                         for row in source.execute("SELECT * FROM revlog ORDER BY id"):
+@@ -422,6 +422,7 @@ def import_package(raw: bytes, user_id: str) -> dict[str, Any]:
+                                 "rating": int(row["ease"]), "state_before": 0, "state_after": 0,
+                                 "scheduled_days": int(row["ivl"]), "elapsed_days": int(row["lastIvl"]),
+                                 "reviewed_at": reviewed_at, "old_version": 0, "new_version": 0,
++                                "response_time_ms": max(0, int(row["time"])),
+                             })
+                     for note in notes:
+                         matching = next((card for card in cards if card["note_id"] == note["id"]), None)

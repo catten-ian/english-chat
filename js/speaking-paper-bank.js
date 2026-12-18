@@ -184,9 +184,9 @@ const BAOSHAN_MEMORY_RETELL_ISE = {
     'Remembering information lets us focus on more important things. The knowledge stays with us. It helps us adapt to new problems.'
   ],
   keypoints: [
-    'Memory practice lets us focus on and achieve more important goals.',
-    'It helps us retain knowledge for a longer time.',
-    'It trains our brains to handle new challenges.'
+    'Practicing memory frees the mind to focus on higher goals.',
+    'It helps knowledge stay longer.',
+    'Recalling information builds mental strength and flexibility.'
   ]
 };
 // Reference answers from the accompanying 2026 mock-exam answer sheets.
@@ -302,7 +302,7 @@ function speakingTasks(group) {
     const references = [].concat(reference?.length ? reference : original?.refs?.[index] ||
       (sentence || paragraph ? prompt.replace(SPEAKING_EXAM_IMAGE_MARKER, '').trim() : [])).filter(Boolean);
     return {
-      id: list.length > 1 ? group.id + ':' + (index + 1) : group.id,
+      id: group.taskIds?.[index] || (list.length > 1 ? group.id + ':' + (index + 1) : group.id),
       groupId: group.id,
       source: group.paperTitle || group.category,
       label: list.length > 1 ? '第 ' + (index + 1) + ' 小题' : '整题',
@@ -311,6 +311,7 @@ function speakingTasks(group) {
       part: group.speakingPart, section: group.speakingSection,
       intro: index === 0 ? speakingClip(original?.intro, originalFile) : null,
       ...(transcript ? { transcript } : {}),
+      sourcePassageMissing: passage && index === 0 && group.sourceType === 'speaking-pdf' && !transcript,
       references,
       iseReference: sourceId === 'acd0b2f2d3f32506' && kind === 'retell' ? BAOSHAN_MEMORY_RETELL_ISE : undefined,
       hidePrompt: quick,
@@ -334,6 +335,95 @@ function speakingPaperGroups(groups) {
     map.get(key).groups.push(group);
   }
   return [...map.values()].filter(item => item.groups.some(group => group.speakingSection));
+}
+
+function speakingPracticeControls(view) {
+  const { sections, section, sources, source, paper, tasks, task, filterError } = view.picker;
+  const range = ['new', 'old', 'all'].includes(getSetting('qgSpeakingRange', 'all')) ? getSetting('qgSpeakingRange', 'all') : 'all';
+  const random = getSetting('qgSpeakingRandom', false) === true || String(getSetting('qgSpeakingRandom', false)).toLowerCase() === 'true';
+  const option = (value, label, selected) => '<option value="' + esc(value) + '"' + (selected ? ' selected' : '') + '>' + esc(label) + '</option>';
+  const taskLabel = item => paper.tasks.some(other => other.id !== item.id && other.label === item.label)
+    ? item.part + ' · ' + item.label : item.label;
+  return '<div class="qg-speaking-picker-controls" role="group" aria-label="口语分项题库选择">' +
+    '<label>题库类型 <select data-action="speaking-section" aria-label="口语题库类型">' +
+    sections.map(item => option(item, 'Section ' + item, item === section)).join('') + '</select></label>' +
+    '<label>题库来源 <select data-action="speaking-source" aria-label="口语题库来源">' +
+    sources.map(item => option(item.id, item.label, item === source)).join('') + '</select></label>' +
+    '<label>试卷 <select data-action="speaking-practice-paper" aria-label="口语专项试卷">' +
+    (source?.papers || []).map(item => option(item.id, item.title, item === paper)).join('') + '</select></label>' +
+    '<label>选择题目 <select data-action="speaking-task" aria-label="口语题目"' + (tasks.length ? '' : ' disabled') + '>' +
+    (tasks.length ? tasks.map(item => option(item.id, taskLabel(item), item === task)).join('') : option('', '没有符合条件的题目', true)) + '</select></label>' +
+    '<label>题目范围 <select data-action="speaking-range" aria-label="口语题目范围"><option value="new"' + (range === 'new' ? ' selected' : '') + '>只做未做过</option><option value="old"' + (range === 'old' ? ' selected' : '') + '>只做做过的</option><option value="all"' + (range === 'all' ? ' selected' : '') + '>全部题目</option></select></label>' +
+    '<label>正则筛选 <input type="search" maxlength="150" data-speaking-regex value="' + esc(getSetting('qgSpeakingRegex', '')) + '" aria-label="口语题目正则筛选"></label>' +
+    '<button type="button" class="dict-btn" data-action="speaking-regex">应用筛选</button>' +
+    '<label class="qg-speaking-random"><input type="checkbox" data-action="speaking-random"' + (random ? ' checked' : '') + '> 随机换题</label>' +
+    '<button type="button" class="dict-btn" data-action="speaking-next-task">下一题</button>' +
+    (filterError ? '<span role="status">' + esc(filterError) + '</span>' : '') + '</div>';
+}
+
+function speakingPracticeSources(groups, section) {
+  const sources = new Map();
+  for (const paper of speakingPaperGroups(groups)) {
+    const sectionGroups = paper.groups.filter(group => group.speakingSection === section);
+    for (const group of sectionGroups) {
+      const category = group.category || String(group.year || '其他题库');
+      const id = [group.year || '', group.sourceType || '', category].join(':');
+      const label = group.sourceType === 'official-simulation' ? group.year + ' 年 · ' + category : category;
+      if (!sources.has(id)) sources.set(id, { id, label, papers: [] });
+      const source = sources.get(id);
+      let entry = source.papers.find(item => item.id === paper.id);
+      if (!entry) {
+        entry = { id: paper.id, title: paper.title, groups: [], tasks: [] };
+        source.papers.push(entry);
+      }
+      entry.groups.push(group);
+      entry.tasks.push(...speakingTasks(group));
+    }
+  }
+  return [...sources.values()];
+}
+
+function speakingQuestionFilter(tasks, history, range, expression) {
+  let pattern;
+  try {
+    if (expression) pattern = new RegExp(expression, 'iu');
+  } catch (error) {
+    return { tasks: [], error: '正则表达式无效' };
+  }
+  const answered = new Set(history.map(row => row.exerciseId));
+  return { tasks: tasks.filter(task => {
+    const done = answered.has(task.id) || (task.id.endsWith(':1') && answered.has(task.groupId));
+    return (range !== 'new' || !done) && (range !== 'old' || done) &&
+      (!pattern || pattern.test([task.title, task.scenario].join('\n')));
+  }), error: '' };
+}
+
+function speakingPracticeSelection(groups, history) {
+  const sections = [...new Set(groups.map(group => group.speakingSection).filter(Boolean))].sort();
+  const savedSection = getSetting('questionGameSpeakingSection', 'A');
+  const section = sections.includes(savedSection) ? savedSection : sections[0];
+  const sources = speakingPracticeSources(groups, section);
+  const legacyGroup = getSetting('questionGameSpeakingSelection', '');
+  const legacyPaper = source => source.papers.find(paper => paper.groups.some(group => group.id === legacyGroup));
+  const source = sources.find(item => item.id === getSetting('qgSpeakingSource', '')) || sources.find(legacyPaper) || sources[0];
+  const paper = source?.papers.find(item => item.id === getSetting('qgSpeakingPracticePaper', '')) || (source && legacyPaper(source)) || source?.papers[0];
+  const { tasks, error: filterError } = speakingQuestionFilter(paper?.tasks || [], history,
+    getSetting('qgSpeakingRange', 'all'), getSetting('qgSpeakingRegex', ''));
+  const task = tasks.find(item => item.id === getSetting('questionGameSpeakingTask', '')) || tasks[0];
+  return { sections, section, sources, source, paper, tasks, task, filterError };
+}
+
+function speakingNextQuestion(source, currentId, history) {
+  if (!source) return {};
+  const all = source.papers.flatMap(paper => paper.tasks);
+  const { tasks, error } = speakingQuestionFilter(all, history, getSetting('qgSpeakingRange', 'all'), getSetting('qgSpeakingRegex', ''));
+  if (!tasks.length) return { error };
+  const random = String(getSetting('qgSpeakingRandom', false)).toLowerCase() === 'true';
+  const currentIndex = all.findIndex(task => task.id === currentId);
+  const other = tasks.filter(task => task.id !== currentId);
+  const task = random && other.length ? other[Math.floor(Math.random() * other.length)] :
+    tasks.find(task => all.indexOf(task) > currentIndex) || tasks[0];
+  return { task, paper: source.papers.find(paper => paper.tasks.includes(task)) };
 }
 
 function speakingPaperRecordGroup(groups, paperId) {
@@ -362,8 +452,162 @@ function speakingPaperTasks(groups, paperId = '') {
 function speakingPaperSelectMarkup(groups, selectedId, action = 'speaking-paper-selection') {
   const papers = speakingPaperGroups(groups);
   return '<label>整套试卷 <select data-action="' + action + '" aria-label="整套试卷"' +
-    (papers.length ? '' : ' disabled') + '>' + papers.map(paper =>
-      '<option value="' + esc(paper.id) + '"' + (paper.id === selectedId ? ' selected' : '') + '>' +
-      esc(paper.title + ' · ' + paper.groups.length + ' 个部分') + '</option>').join('') +
+    (papers.length ? '' : ' disabled') + '>' + papers.map(paper => {
+      const available = speakingPaperTasks(groups, paper.id).length > 0;
+      return '<option value="' + esc(paper.id) + '"' + (paper.id === selectedId ? ' selected' : '') +
+        (available ? '' : ' disabled') + '>' + esc(paper.title + ' · ' + paper.groups.length + ' 个部分' +
+          (available ? '' : ' · 缺少原题音频')) + '</option>';
+    }).join('') +
     '</select></label>';
+}
+
+const speakingEngineNames = { xfyun: '讯飞', chivox: '驰声' };
+const speakingNativeScoreNames = {
+  total_score: '总分', accuracy_score: '准确度', fluency_score: '流利度', integrity_score: '完整度',
+  standard_score: '标准度', phone_score: '发音准确度', content_score: '内容', grammar_score: '语法', vocabulary_score: '词汇'
+};
+
+function speakingScoreTranscript(provider, result) {
+  return (result?.transcriptSource === provider || provider === 'chivox') &&
+    typeof result?.transcript === 'string' ? result.transcript.trim() : '';
+}
+
+function speakingClipBounds(item) {
+  const { startMs, endMs } = item || {};
+  return Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs
+    ? { start: startMs / 1000, end: endMs / 1000 } : null;
+}
+
+function speakingClipAttributes(item) {
+  const range = speakingClipBounds(item);
+  return range ? ' data-action="speaking-score-clip" data-score-start="' + range.start + '" data-score-end="' + range.end + '"' : '';
+}
+
+// Offsets are trustworthy only if they select the exact word. When the engine
+// supplies no text offsets, align an unambiguous sequence of whole words.
+function speakingAlignedWords(text, words) {
+  if (!text || text.includes('[[exam-image:') || !words?.length) return [];
+  const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[’‘]/g, "'").trim();
+  const tokens = [...text.matchAll(/[\p{L}\p{N}]+(?:['’‘-][\p{L}\p{N}]+)*/gu)].map(match => ({
+    start: match.index, end: match.index + match[0].length, token: normalize(match[0])
+  }));
+  const direct = words.flatMap(word => {
+    if (!Number.isInteger(word.textStartIndex) || !Number.isInteger(word.textEndIndex)) return [];
+    const token = tokens.find(item => item.start === word.textStartIndex &&
+      (item.end === word.textEndIndex || item.end === word.textEndIndex + 1) && item.token === normalize(word.text));
+    return token ? [{ ...token, word }] : [];
+  });
+  if (direct.length) {
+    const unique = new Map(direct.map(range => [range.start, range]));
+    return [...unique.values()].sort((a, b) => a.start - b.start);
+  }
+  const spoken = words.filter(word => ![32, 64].includes(Number(word.flags?.dp_message)) &&
+    /^[\p{L}\p{N}]+(?:['’‘-][\p{L}\p{N}]+)*$/u.test(word.text || ''));
+  if (!spoken.length) return [];
+  const matchingStarts = tokens.map((_, start) => start).filter(start =>
+    spoken.every((word, offset) => tokens[start + offset]?.token === normalize(word.text)));
+  return matchingStarts.length === 1 ? spoken.map((word, offset) => ({ ...tokens[matchingStarts[0] + offset], word })) : [];
+}
+
+function speakingScoreText(item) {
+  return Number.isFinite(item?.score) ? String(item.score) + (Number.isFinite(item.scoreMax) ? '/' + item.scoreMax : '') : '';
+}
+
+// XFYUN ISE English result fields: https://www.xfyun.cn/doc/Ise/IseAPI.html
+function speakingReadingIssue(provider, item) {
+  if (provider !== 'xfyun') return '';
+  const { dp_message: alignment, serr_msg: syllable } = item.flags || {};
+  const issue = { 16: '漏读', 32: '增读', 64: '回读', 128: '错读（替换）' }[Number(alignment)];
+  return issue || ({ 1: '音节读错', 2049: '音节和重音读错' }[Number(syllable)] || '');
+}
+
+function speakingScoreWordMarkup(text, words, provider, escape, canPlay) {
+  const ranges = speakingAlignedWords(text, words);
+  let output = '', cursor = 0;
+  for (const { start, end, word } of ranges) {
+    const score = speakingScoreText(word);
+    const fraction = word.score / word.scoreMax;
+    const issue = speakingReadingIssue(provider, word);
+    const severity = issue ? 'low' : !score || !Number.isFinite(fraction) ? 'unknown' : fraction < .65 ? 'low' : fraction < .85 ? 'mid' : 'high';
+    const title = escape([speakingEngineNames[provider], text.slice(start, end), issue, score].filter(Boolean).join(' · '));
+    const clip = canPlay && issue !== '漏读' && speakingClipAttributes(word);
+    const content = escape(text.slice(start, end));
+    output += escape(text.slice(cursor, start)) + '<mark class="speaking-score-word report-word-mark report-word-mark-' + severity + '" title="' + title + '">' +
+      (clip ? '<button type="button"' + clip + ' aria-label="回听 ' + title + '">' + content + '</button>' : content) + '</mark>';
+    cursor = end;
+  }
+  return (output + escape(text.slice(cursor))).replace(/\r?\n/g, '<br>');
+}
+
+function speakingEngineEvidenceMarkup(provider, result, escape, canPlay) {
+  const native = Object.entries(result?.nativeScores || {}).filter(([, value]) => Number.isFinite(value));
+  const nativeRows = native.map(([field, value]) => '<span>' + escape(speakingNativeScoreNames[field] || field) +
+    ' <code title="' + escape(field) + '">' + value + '</code></span>').join('');
+  const evidence = (item, type) => {
+    const range = speakingClipBounds(item);
+    const issue = speakingReadingIssue(provider, item);
+    const clip = canPlay && issue !== '漏读' && speakingClipAttributes(item);
+    const text = escape(item.text || type);
+    const score = speakingScoreText(item);
+    const flags = Object.entries(item.flags || {}).map(([key, value]) => escape(key) + '=' + escape(String(value))).join(' · ');
+    return (clip ? '<button type="button"' + clip + ' aria-label="回听' + type + ' ' + text + '">' + text + '</button>' : '<b>' + text + '</b>') +
+      (score ? '<span>' + escape(score) + '</span>' : '') +
+      (issue ? '<strong>' + issue + '</strong>' : '') +
+      (range ? '<small>' + range.start.toFixed(2) + '–' + range.end.toFixed(2) + ' 秒</small>' : '') +
+      (flags ? '<small class="speaking-engine-flags">引擎标记 ' + flags + '</small>' : '') +
+      Object.entries(item.nativeScores || {}).filter(([key, value]) => key !== 'score' && Number.isFinite(value) &&
+        (!score || !['total_score', 'syll_score'].includes(key))).map(([key, value]) => '<small>' + escape(key) + ' ' + value + '</small>').join('');
+  };
+  const words = Array.isArray(result?.words) ? result.words : [];
+  const wordRows = words.map(word => '<li>' + evidence(word, '词') + (word.syllables?.length ? '<ul aria-label="音节明细">' +
+    word.syllables.map(syllable => '<li><span>音节</span> ' + evidence(syllable, '音节') +
+      (syllable.phones?.length ? '<ul aria-label="音素明细">' + syllable.phones.map(phone =>
+        '<li><span>音素</span> ' + evidence(phone, '音素') + '</li>').join('') + '</ul>' : '') + '</li>').join('') + '</ul>' : '') + '</li>').join('');
+  const transcript = speakingScoreTranscript(provider, result);
+  return (nativeRows ? '<div class="speaking-native-scores" aria-label="引擎原始评分">' + nativeRows + '</div>' : '') +
+    (wordRows ? '<div class="speaking-word-evidence"><h4>词级明细</h4><ul>' + wordRows + '</ul></div>' : '') +
+    (transcript ? '<details><summary>识别到的作答</summary><p>' + escape(transcript) + '</p></details>' : '');
+}
+
+const speakingClipPlayback = new WeakMap();
+
+function stopSpeakingScoreClip(audio) {
+  speakingClipPlayback.get(audio)?.();
+}
+
+async function playSpeakingScoreClip(audio, start, end) {
+  if (!audio || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) return false;
+  stopSpeakingScoreClip(audio);
+  if (Number.isFinite(audio.duration)) end = Math.min(end, audio.duration);
+  if (end <= start) return false;
+  let frame;
+  const clear = () => {
+    if (frame != null) cancelAnimationFrame(frame);
+    audio.removeEventListener('timeupdate', stopAtEnd);
+    for (const event of ['pause', 'ended', 'emptied', 'error']) audio.removeEventListener(event, clear);
+    speakingClipPlayback.delete(audio);
+  };
+  const stopAtEnd = () => {
+    if (audio.currentTime < end) return;
+    audio.pause();
+    audio.currentTime = end;
+    clear();
+  };
+  const watch = () => {
+    stopAtEnd();
+    if (speakingClipPlayback.get(audio) === clear) frame = requestAnimationFrame(watch);
+  };
+  speakingClipPlayback.set(audio, clear);
+  audio.addEventListener('timeupdate', stopAtEnd);
+  for (const event of ['pause', 'ended', 'emptied', 'error']) audio.addEventListener(event, clear);
+  try {
+    audio.currentTime = start;
+    await audio.play();
+    if (speakingClipPlayback.get(audio) === clear && typeof requestAnimationFrame === 'function') watch();
+    return true;
+  }
+  catch (_) {
+    if (speakingClipPlayback.get(audio) === clear) clear();
+    return false;
+  }
 }

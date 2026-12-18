@@ -12,11 +12,13 @@ export type Renderer = {
 };
 
 // A separate canvas is necessary: a canvas cannot change from a 2D context to WebGL.
-// Keep a live WebGL surface so scene assets load while the player uses the map.
+// Keep the map usable while loading WebGL on demand.
 export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   const map = createMapRenderer(canvas);
   let mode: GameState['mode'] = '2d';
   let three: Renderer | undefined;
+  let threeLoad: Promise<void> | undefined;
+  let threeReady = false;
   let disposed = false;
   canvas.dataset.renderer = 'canvas2d';
   const surface = document.createElement('canvas');
@@ -32,22 +34,27 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     canvas.dataset.renderer = 'webgl3d';
     three.resize();
   };
-  void import('./three-renderer').then(({ createThreeRenderer }) => {
-    if (disposed) return;
-    three = createThreeRenderer(surface);
-    void three.ready?.then(showThree);
-    if (!three.ready) showThree();
-  }).catch(error => {
-    if (disposed) return;
-    surface.remove();
-    mode = '2d';
-    canvas.style.visibility = 'visible'; canvas.style.pointerEvents = 'auto';
-    canvas.dataset.renderer = 'canvas2d';
-    canvas.dispatchEvent(new CustomEvent('world-game-renderer-fallback', {
-      detail: { mode: '2d', reason: error instanceof Error ? error.message : '3D unavailable' }
-    }));
-    console.warn('3D unavailable; using the lightweight harbor map.', error);
-  });
+  function loadThree() {
+    threeLoad ??= import('./three-renderer').then(async ({ createThreeRenderer }) => {
+      if (disposed) return;
+      three = createThreeRenderer(surface);
+      await three.ready;
+      threeReady = true;
+      showThree();
+    }).catch(error => {
+      if (disposed) return;
+      three?.dispose();
+      three = undefined;
+      surface.remove();
+      mode = '2d';
+      canvas.style.visibility = 'visible'; canvas.style.pointerEvents = 'auto';
+      canvas.dataset.renderer = 'canvas2d';
+      canvas.dispatchEvent(new CustomEvent('world-game-renderer-fallback', {
+        detail: { mode: '2d', reason: error instanceof Error ? error.message : '3D unavailable' }
+      }));
+      console.warn('3D unavailable; using the lightweight harbor map.', error);
+    });
+  }
 
   return {
     rotateCamera(deltaX, deltaY) { three?.rotateCamera(deltaX, deltaY); },
@@ -55,23 +62,20 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     setMode(next) {
       if (disposed || mode === next) return;
       mode = next;
-      if (next === '2d' || !three || (three.ready && canvas.dataset.renderer !== 'webgl3d')) {
+      if (mode === '3d') loadThree();
+      if (next === '2d' || !threeReady) {
         surface.style.visibility = 'hidden'; surface.style.pointerEvents = 'none';
         canvas.style.visibility = 'visible'; canvas.style.pointerEvents = 'auto';
         canvas.dataset.renderer = next === '3d' && three ? 'loading3d' : 'canvas2d';
         map.resize();
-        if (next === '3d') void three?.ready?.then(showThree);
       } else {
-        canvas.dataset.renderer = 'webgl3d';
-        surface.style.visibility = 'visible'; surface.style.pointerEvents = 'auto';
-        canvas.style.visibility = 'hidden'; canvas.style.pointerEvents = 'none';
-        three.resize();
+        showThree();
       }
     },
     resize() { map.resize(); three?.resize(); },
     render(state, dt) {
       if (disposed) return;
-      if (mode === '3d' && three) three.render(state, dt);
+      if (mode === '3d' && three && threeReady) three.render(state, dt);
       else map.render(state, dt);
     },
     dispose() {

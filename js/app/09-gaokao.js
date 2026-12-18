@@ -64,14 +64,41 @@ function bindTrBankSearch() {
 }
 
 function questionBankSearchTerms(query) {
-  return String(query || '').normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const value = String(query || '').normalize('NFKC').trim();
+  const terms = value.toLowerCase().split(/\s+/).filter(Boolean);
+  terms.error = '';
+  terms.regex = null;
+  // Keep ordinary keyword search unchanged. A slash-delimited expression is
+  // opt-in so punctuation in a literal query never unexpectedly becomes regex.
+  const match = /^\/((?:\\.|[^/])*)\/([a-z]*)$/isu.exec(value);
+  if (match && typeof betaPracticeEnabled === 'function' && betaPracticeEnabled()) {
+    if (/[^imsu]/i.test(match[2]) || new Set(match[2].toLowerCase()).size !== match[2].length) terms.error = '正则仅支持不重复的 i、m、s、u 标志';
+    else {
+      try { terms.regex = new RegExp(match[1], match[2]); }
+      catch (error) { terms.error = '正则表达式无效：' + error.message; }
+    }
+  }
+  return terms;
 }
 
 function questionBankMatches(terms, ...values) {
+  if (terms.error) return false;
   if (!terms.length) return true;
   const content = values.flat(2).filter(value => typeof value === 'string' || typeof value === 'number')
     .join(' ').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
+  if (terms.regex) {
+    terms.regex.lastIndex = 0;
+    return terms.regex.test(content);
+  }
   return terms.every(term => content.includes(term));
+}
+
+function updateQuestionBankSearchStatus(query) {
+  const status = document.getElementById('bankSearchStatus');
+  if (!status) return;
+  const terms = questionBankSearchTerms(query);
+  status.textContent = terms.error || '';
+  status.hidden = !terms.error;
 }
 
 function gaokaoPromptWithoutHint(text) {
@@ -86,6 +113,8 @@ function renderGaokaoList() {
   if (detail) detail.style.display = 'none';
   if (!_gaokaoExams.length) { el.innerHTML = '<div class="empty" style="padding:18px 0">题库为空</div>'; return; }
   const terms = questionBankSearchTerms(document.getElementById('bankSearch')?.value);
+  updateQuestionBankSearchStatus(document.getElementById('bankSearch')?.value);
+  if (terms.error) { el.innerHTML = '<div class="empty" role="status">' + esc(terms.error) + '</div>'; return; }
   const filtered = _gaokaoExams.filter(e => questionBankMatches(terms, e.exam, e.year, e.category));
   if (!filtered.length) { el.innerHTML = '<div class="empty">无匹配结果</div>'; return; }
   // 按年份倒序、分组显示
@@ -246,4 +275,4 @@ function gaokaoMarkOpened() {
     apiGaokaoExam(_gaokaoCurrentExam).then(d => { if (d) renderGaokaoDetail(d); });
   }
 }
-
+

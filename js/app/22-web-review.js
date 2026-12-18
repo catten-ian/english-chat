@@ -20,18 +20,18 @@ let webReviewState = null;
 // 生词阶段：阶段 1 看英文想中文，连续 N 次「良好/简单」后升入阶段 2 默写
 const VOCAB_REC_STREAK = 3;
 
-function startWebReview(limit) {
+function startWebReview(limit, mode = 'full') {
+  if (webReviewState?.shell?.isConnected) return webReviewState.setMode(mode);
   const sessionLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 2000) : 2000;
-  removeAllModals();
+  if (mode === 'full') removeAllModals();
   if (webReviewState && webReviewState.keyHandler) document.removeEventListener('keydown', webReviewState.keyHandler);
   webReviewState = { cardId: null, total: 0, current: 0, correct: 0, queueStats: null, currentQueue: null, history: [], native: false, nativeCards: [], nativeIndex: -1, nativeReviewed: Object.create(null) };
   const session = webReviewState;
   const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay';
+  overlay.className = 'wr-shell';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', 'Anki 网页复习');
-  overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;';
   const modal = document.createElement('div');
   modal.id = 'ankiReviewModal';
   modal.className = 'wr-modal';
@@ -41,6 +41,7 @@ function startWebReview(limit) {
   </div>`;
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
+  if (typeof mountReviewWindow === 'function') mountReviewWindow(session, overlay, mode);
   // 异步启动复习
   setTimeout(async () => {
     try {
@@ -51,6 +52,7 @@ function startWebReview(limit) {
       if (webReviewState !== session) return;
       if (typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode()) {
         session.native = true;
+        if (typeof webReviewLoadInsights === 'function') webReviewLoadInsights(session, sessionLimit);
         modal.innerHTML = '<div style="text-align:center;padding:20px"><div style="font-size:16px;margin-bottom:12px">⏳ 正在读取网页 FSRS 队列…</div><div class="spinner" style="width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto"></div></div>';
         const response = await nativeSchedulerDueCards({ limit: sessionLimit });
         if (webReviewState !== session) return;
@@ -58,7 +60,7 @@ function startWebReview(limit) {
         session.queueStats = webReviewQueueCounts(session.nativeCards);
         session.total = session.nativeCards.length;
         if (!session.nativeCards.length) {
-          modal.innerHTML = '<div style="text-align:center;padding:24px"><div style="font-size:40px;margin-bottom:12px">🎉</div><div style="font-size:18px;font-weight:700;margin-bottom:8px">没有待复习卡片</div><div style="font-size:14px;color:var(--text2);margin-bottom:4px">网页 FSRS 队列目前为空</div><button data-action="close-overlay" style="margin-top:16px;padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">关闭</button></div>';
+          modal.innerHTML = '<div style="text-align:center;padding:24px"><div style="font-size:40px;margin-bottom:12px">🎉</div><div style="font-size:18px;font-weight:700;margin-bottom:8px">没有待复习卡片</div><div style="font-size:14px;color:var(--text2);margin-bottom:4px">网页 FSRS 队列目前为空</div><button data-action="close-web-review" style="margin-top:16px;padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">关闭</button></div>';
           return;
         }
         fetchNextWebReviewCard();
@@ -68,7 +70,7 @@ function startWebReview(limit) {
       const ver = await ankiPostCall({ action: 'version', version: 6 });
       if (webReviewState !== session) return;
       if (!ver || !ver.ok || !ver.result || !ver.result.result) {
-        modal.innerHTML = '<div style="text-align:center;padding:20px;color:var(--orange)">⚠️ Anki 未运行或 AnkiConnect 未连接<br><br>请先打开 Anki（可最小化），然后重新点击「✅ 复习」<br><br><button data-action="close-overlay" style="padding:8px 20px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button></div>';
+        modal.innerHTML = '<div style="text-align:center;padding:20px;color:var(--orange)">⚠️ Anki 未运行或 AnkiConnect 未连接<br><br>请先打开 Anki（可最小化），然后重新点击「✅ 复习」<br><br><button data-action="close-web-review" style="padding:8px 20px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button></div>';
         return;
       }
       await ensureQuizModelAndDeck();
@@ -83,9 +85,9 @@ function startWebReview(limit) {
         const cardIds = await ankiPostCall({ action: 'findCards', version: 6, params: { query: 'deck:' + ankiBaseDeck() + ' (is:due OR is:new OR is:learn)' } });
         const studyable = (cardIds && cardIds.result && cardIds.result.result) ? cardIds.result.result.length : 0;
         if (studyable === 0) {
-          modal.innerHTML = '<div style="text-align:center;padding:20px"><div style="font-size:40px;margin-bottom:12px">🎉</div><div style="font-size:18px;font-weight:700;margin-bottom:8px">没有待复习卡片</div><div style="font-size:14px;color:var(--text2);margin-bottom:4px">继续对话，新的薄弱点与生词会自动生成卡片</div><button data-action="close-overlay" style="margin-top:16px;padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">关闭</button></div>';
+          modal.innerHTML = '<div style="text-align:center;padding:20px"><div style="font-size:40px;margin-bottom:12px">🎉</div><div style="font-size:18px;font-weight:700;margin-bottom:8px">没有待复习卡片</div><div style="font-size:14px;color:var(--text2);margin-bottom:4px">继续对话，新的薄弱点与生词会自动生成卡片</div><button data-action="close-web-review" style="margin-top:16px;padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">关闭</button></div>';
         } else {
-          modal.innerHTML = '<div style="text-align:center;padding:20px;color:var(--orange)">⚠️ 无法启动复习会话（有 ' + studyable + ' 张可复习卡片，但 Anki 拒绝启动）<br>请确保 Anki 窗口已打开，然后重试<br><br><button data-action="close-overlay" style="padding:8px 20px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button></div>';
+          modal.innerHTML = '<div style="text-align:center;padding:20px;color:var(--orange)">⚠️ 无法启动复习会话（有 ' + studyable + ' 张可复习卡片，但 Anki 拒绝启动）<br>请确保 Anki 窗口已打开，然后重试<br><br><button data-action="close-web-review" style="padding:8px 20px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button></div>';
         }
         return;
       }
@@ -94,10 +96,9 @@ function startWebReview(limit) {
       await new Promise(r => setTimeout(r, 80));
       if (webReviewState === session) fetchNextWebReviewCard();
     } catch (e) {
-      modal.innerHTML = '<div style="text-align:center;padding:20px;color:var(--red)">❌ 启动复习失败：' + esc(e.message || e) + '<br><br>请确认 Anki 已运行且 AnkiConnect 插件已安装（默认端口 8765）<br><br><button data-action="close-overlay" style="padding:8px 20px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button></div>';
+      modal.innerHTML = '<div style="text-align:center;padding:20px;color:var(--red)">❌ 启动复习失败：' + esc(e.message || e) + '<br><br>请确认 Anki 已运行且 AnkiConnect 插件已安装（默认端口 8765）<br><br><button data-action="close-web-review" style="padding:8px 20px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button></div>';
     }
-  }, 300);
-  overlay.onclick = function(e) { if (e.target === overlay) { closeWebReview(); } };
+  }, 0);
 }
 
 function webReviewDeckMatches(cardData) {
@@ -151,10 +152,10 @@ function webReviewQueueHeader(typeLabel) {
       <div class="wr-queue-strip" aria-label="Anki 今日队列；待重来包含学习中和重新学习的卡片">
         ${item('new', '待新学')}${item('learn', '待重来')}${item('review', '待复习')}
       </div>
-      <span class="wr-review-type">📝 ${esc(typeLabel)}</span>
+      <span class="wr-review-type">${esc(typeLabel)}</span>
     </div>
     <span class="wr-review-score" id="wrScore">答对 ${webReviewState.correct} 次</span>
-  </div>`;
+  </div><div class="wr-study-insights">${typeof webReviewStudyInsights === 'function' ? webReviewStudyInsights(webReviewState) : ''}</div>`;
 }
 
 function showWebReviewDeckMismatch(cardData) {
@@ -170,7 +171,7 @@ function showWebReviewDeckMismatch(cardData) {
       Anki 当前牌组：<b>${esc(actual)}</b><br><br>
       请先在 Anki 中退出当前复习窗口，再重新点击网页复习。这样可以避免把其他账户的卡混入本次复习。
     </div>
-    <button data-action="close-overlay" style="margin-top:16px;padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button>
+    <button data-action="close-web-review" style="margin-top:16px;padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button>
   </div>`;
 }
 
@@ -178,7 +179,7 @@ function fetchNextWebReviewCard() {
   const st = webReviewState;
   if (!st) return;
   if (st.native) {
-    st.nativeIndex++;
+    do { st.nativeIndex++; } while (st.nativeCards[st.nativeIndex]?.suspended);
     if (st.nativeIndex >= st.nativeCards.length) {
       finishWebReview();
       return;
@@ -243,7 +244,7 @@ function showWebReviewEmptyWithCatchUp() {
 
   if (!needs.length || !hasQueueSupport) {
     // 真的没有可补的题（全部掌握/归档，或旧版本无队列）
-    modal.innerHTML = '<div style="text-align:center;padding:20px"><div style="font-size:40px;margin-bottom:12px">🎉</div><div style="font-size:18px;font-weight:700;margin-bottom:8px">没有待复习卡片</div><div style="font-size:14px;color:var(--text2);margin-bottom:4px">继续对话，新的薄弱点与生词会自动生成卡片</div><button data-action="close-overlay" style="margin-top:16px;padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">关闭</button></div>';
+    modal.innerHTML = '<div style="text-align:center;padding:20px"><div style="font-size:40px;margin-bottom:12px">🎉</div><div style="font-size:18px;font-weight:700;margin-bottom:8px">没有待复习卡片</div><div style="font-size:14px;color:var(--text2);margin-bottom:4px">继续对话，新的薄弱点与生词会自动生成卡片</div><button data-action="close-web-review" style="margin-top:16px;padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">关闭</button></div>';
     return;
   }
 
@@ -258,7 +259,7 @@ function showWebReviewEmptyWithCatchUp() {
     <div style="font-size:12px;color:var(--text3);margin-bottom:14px">补题会调用 AI 生成（约需几十秒），完成后自动开始复习。</div>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       <button data-action="web-review-catchup" style="padding:9px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">⚡ 立即补题并复习</button>
-      <button data-action="close-overlay" style="padding:9px 20px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:14px;cursor:pointer">以后再说</button>
+      <button data-action="close-web-review" style="padding:9px 20px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:14px;cursor:pointer">以后再说</button>
     </div>
   </div>`;
 }
@@ -293,7 +294,7 @@ async function webReviewCatchUp() {
         <div style="font-size:34px;margin-bottom:10px">😔</div>
         <div style="font-size:16px;font-weight:700;margin-bottom:8px">补题失败（AI 或 Anki 出错）</div>
         <div style="font-size:12px;color:var(--text2);margin-bottom:14px">任务已留在队列里，可在「学习中心 → 复习与 Anki」的任务中心重试</div>
-        <button data-action="close-overlay" style="padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">关闭</button>
+        <button data-action="close-web-review" style="padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">关闭</button>
       </div>`;
       return;
     }
@@ -310,7 +311,7 @@ async function webReviewCatchUp() {
       setTimeout(() => startWebReview(), 400);
     }, 800);
   } catch (e) {
-    modal.innerHTML = `<div style="text-align:center;padding:20px;color:var(--red)">❌ 补题出错：${esc(e.message || e)}<br><br><button data-action="close-overlay" style="padding:8px 20px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button></div>`;
+    modal.innerHTML = `<div style="text-align:center;padding:20px;color:var(--red)">❌ 补题出错：${esc(e.message || e)}<br><br><button data-action="close-web-review" style="padding:8px 20px;border-radius:8px;border:none;background:var(--primary);color:#fff;cursor:pointer">关闭</button></div>`;
   }
 }
 
@@ -329,7 +330,7 @@ function webReviewNormalizeEscapedText(value) {
 
 function webReviewTextFromHTML(raw) {
   const d = document.createElement('div');
-  d.innerHTML = String(raw || '');
+  d.innerHTML = typeof safeReviewHTML === 'function' ? safeReviewHTML(raw) : String(raw || '');
   d.querySelectorAll('script, style, template').forEach(el => el.remove());
   d.querySelectorAll('br').forEach(el => el.replaceWith('\n'));
   d.querySelectorAll('div, p, li, ul, ol, h1, h2, h3, h4, blockquote').forEach(el => {
@@ -451,9 +452,13 @@ function webReviewQuizType(cardData) {
     return webReviewVocabQuiz(word, meaning, example);
   }
   aText = webReviewTextFromHTML(answerRaw).trim();
-  exp = webReviewTextFromHTML(explanationRaw).replace(/[。.！!？?]?\s*(?:测试点|测试點)\s*[:：][\s\S]*$/, '').trim();
+  const explanationText = webReviewTextFromHTML(explanationRaw);
+  exp = explanationText.replace(/[。.！!？?]?\s*(?:测试点|测试點)\s*[:：][\s\S]*$/, '').trim();
+  const rich = typeof safeReviewHTML === 'function';
+  const feedback = { explanation: exp,
+    explanationHtml: rich && exp === explanationText ? safeReviewHTML(explanationRaw) : '' };
   if (structuredMc) {
-    return { type: 'mc', stem: structuredMc.stem, options: structuredMc.options, answer: webReviewAnswerLetter(aText), answerRaw: aText, explanation: exp };
+    return { type: 'mc', stem: structuredMc.stem, options: structuredMc.options, answer: webReviewAnswerLetter(aText), answerRaw: aText, ...feedback };
   }
   const lines = qText.split('\n').map(s => s.trim()).filter(Boolean);
   const optRe = /^([A-D])[\.、\)]\s*(.+)$/;
@@ -465,7 +470,7 @@ function webReviewQuizType(cardData) {
   });
   if (opts.length === 4 && opts.map(o => o.letter).join('') === 'ABCD') {
     const stem = lines.slice(0, optStart).join(' ').trim();
-    return { type: 'mc', stem, options: opts, answer: webReviewAnswerLetter(aText), answerRaw: aText, explanation: exp };
+    return { type: 'mc', stem, options: opts, answer: webReviewAnswerLetter(aText), answerRaw: aText, ...feedback };
   }
   const hasBlank = /_{2,}/.test(webReviewStripHTML(qRaw));
   const hasRootHint = /[（(]\s*[a-z][a-z' -]{1,40}\s*[）)]/i.test(answerRaw + '\n' + explanationRaw);
@@ -480,13 +485,19 @@ function webReviewQuizType(cardData) {
     }
     // Explanation is feedback, not a prompt: copying its first Chinese sentence
     // here can disclose the answer even when the question already has a root.
-    return { type: 'fill', stem, answer: aText.trim(), explanation: exp };
+    return { type: 'fill', stem, answer: aText.trim(), ...feedback,
+      questionHtml: rich && stem === qText.trim() ? safeReviewHTML(qRaw) : '',
+      answerHtml: rich ? safeReviewHTML(answerRaw) : '' };
   }
   const isWeakPointQuiz = (typeof ANKI_QUIZ_MODEL !== 'undefined' && model === ANKI_QUIZ_MODEL) || /::薄弱点\s*$/.test(deck);
   const stem = isWeakPointQuiz && aText && qText.trim() !== aText.trim()
     ? 'Correct the error in this sentence:\n' + qText.trim()
     : qText.trim();
-  return { type: 'manual', stem, answer: aText, explanation: exp, answerHtml: (cardData && cardData.answer) || '' };
+  // Use plain text for grading and the restricted HTML subset for display.
+  const prefix = stem === qText.trim() ? '' : 'Correct the error in this sentence:<br>';
+  const questionHtml = rich ? prefix + safeReviewHTML(qRaw || webReviewFieldRaw(cardData,'Front')) : '';
+  return { type: 'manual', stem, answer: aText, ...feedback, questionHtml,
+    answerHtml: rich ? safeReviewHTML(answerRaw) : '' };
 }
 
 function webReviewVocabMeaningText(raw) {
@@ -532,6 +543,10 @@ function webReviewVocabAnswer(backText, frontRaw) {
 function webReviewKeyHandler(ev) {
   const st = webReviewState;
   if (!st) return;
+  if (st.stage === 'question' && ev.target?.matches?.('input,textarea')) return;
+  if (st.browsing || ev.isComposing || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (st.shell && st.mode === 'window' && !st.shell.contains(ev.target)) return;
+  if (ev.target?.closest?.('.wr-bar, [contenteditable=true]')) return;
   const quiz = st.quiz;
   if (!quiz) return;
   const k = ev.key;
@@ -576,6 +591,18 @@ function showWebReviewQuestion(cardData) {
   webReviewBindKeys();
 
   const typeLabel = { mc: '选择题', fill: '填空题', manual: '问答题', recall: '生词 · 看英文想中文', dictation: '生词 · 看中文默写英文' }[quiz.type] || '';
+  const session = webReviewState;
+  session.cardTags = cardData.tags || [];
+  session.responseTimer = session.schedulePreview = session.scheduleRevision = null;
+  if (session.shell) {
+    const progress = session.shell.querySelector('.wr-progress');
+    if (progress) progress.textContent = session.native ? session.current + ' / ' + session.total : '';
+    modal.scrollTop = 0;
+    if (session.native && !quiz.invalidReason && !session.nativeReviewed[cardData.cardId]) {
+      webReviewStartResponseTimer(session);
+      webReviewLoadSchedulePreview(session, cardData.cardId);
+    }
+  }
   const head = webReviewQueueHeader(typeLabel);
 
   if (quiz.invalidReason) {
@@ -601,7 +628,7 @@ function showWebReviewQuestion(cardData) {
       webReviewFooter('点击选项，或按 1-4 / A-D');
     modal.querySelectorAll('[data-wr-opt]').forEach(b => b.addEventListener('click', () => webReviewChoose(b.getAttribute('data-wr-opt'))));
   } else if (quiz.type === 'fill') {
-    modal.innerHTML = head + webReviewFillBody(quiz) + `<div id="wrResult"></div>` + webReviewFooter('填空后回车或点「提交」');
+    modal.innerHTML = head + webReviewFillBody(quiz) + `<div id="wrResult"></div>` + webReviewFooter('填写后按回车提交');
     webReviewBindFillSubmit(modal);
   } else if (quiz.type === 'recall') {
     modal.innerHTML = head +
@@ -611,7 +638,7 @@ function showWebReviewQuestion(cardData) {
         <div class="wr-vocab-instruction">看到英文，先回想中文意思，再翻答案自评</div>
       </div>
       <div id="wrRecallBody" style="text-align:center;margin-bottom:10px">
-        <button id="wrReveal" style="padding:10px 28px;border-radius:10px;border:none;background:var(--primary);color:#fff;font-size:15px;cursor:pointer">👁 显示中文意思</button>
+        <button id="wrReveal" style="padding:10px 28px;border-radius:10px;border:none;background:var(--primary);color:#fff;font-size:15px;cursor:pointer">显示中文意思</button>
       </div>
       <div id="wrResult"></div>` + webReviewFooter('回想后按回车显示中文');
     modal.querySelector('#wrReveal').addEventListener('click', () => webReviewReveal());
@@ -626,15 +653,15 @@ function showWebReviewQuestion(cardData) {
         style="width:100%;padding:12px 14px;border:1.5px solid var(--primary);border-radius:10px;font-size:18px;margin-bottom:10px;box-sizing:border-box;text-align:center"
         placeholder="在这里输入英文单词，回车提交">
       <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-bottom:10px">
-        <button id="wrFillSubmit" style="padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">✅ 提交</button>
+        <button id="wrFillSubmit" style="padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">提交答案</button>
       </div>
       <div id="wrResult"></div>` + webReviewFooter('默写后回车或点「提交」');
     webReviewBindFillSubmit(modal);
   } else {
     modal.innerHTML = head +
-      `<div id="wrStem" style="font-size:15px;line-height:1.8;padding:16px;background:var(--bg);border-radius:10px;margin-bottom:14px;text-align:center;white-space:pre-wrap">${esc(quiz.stem)}</div>
+      `<div id="wrStem" class="wr-stem wr-manual">${quiz.questionHtml || esc(quiz.stem)}</div>
       <div id="wrRecallBody" style="text-align:center;margin-bottom:10px">
-        <button id="wrReveal" style="padding:10px 28px;border-radius:10px;border:none;background:var(--primary);color:#fff;font-size:15px;cursor:pointer">🤔 显示答案</button>
+        <button id="wrReveal" style="padding:10px 28px;border-radius:10px;border:none;background:var(--primary);color:#fff;font-size:15px;cursor:pointer">显示答案</button>
       </div>
       <div id="wrResult"></div>` + webReviewFooter('按回车显示答案');
     modal.querySelector('#wrReveal').addEventListener('click', () => webReviewReveal());
@@ -679,9 +706,10 @@ function webReviewFooter(hint) {
 /* 填空题正文：把题干按 ___ 拆成「文字段 + 输入框」交替，
    多空时保留空与空之间的原文（逗号/分号/空格），用户无需猜分隔符。 */
 function webReviewFillBody(quiz) {
-  const segs = String(quiz.stem || '').split(/(_{2,})/);
+  const rich = quiz.questionHtml && typeof webReviewBlankParts === 'function' && webReviewBlankParts(quiz);
+  const segs = rich || String(quiz.stem || '').split(/(_{2,})/);
   let blankIdx = 0;
-  let html = `<div style="font-size:16px;line-height:2.2;padding:16px;background:var(--bg);border-radius:10px;margin-bottom:14px">`;
+  let html = `<div class="wr-cloze">`;
   const blankCount = (quiz.stem.match(/_{2,}/g) || []).length;
   for (const seg of segs) {
     if (/^_{2,}$/.test(seg)) {
@@ -690,12 +718,12 @@ function webReviewFillBody(quiz) {
       html += `<input data-wr-blank="${blankIdx}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
         style="display:inline-block;min-width:90px;max-width:60%;padding:6px 10px;border:1.5px solid var(--primary);border-radius:8px;font-size:15px;font-family:inherit;margin:0 4px;box-sizing:border-box">`;
     } else {
-      html += `<span style="white-space:pre-wrap">${esc(seg)}</span>`;
+      html += rich ? seg : `<span style="white-space:pre-wrap">${esc(seg)}</span>`;
     }
   }
   html += `</div>
   <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-bottom:10px">
-    <button id="wrFillSubmit" style="padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">✅ 提交</button>
+    <button id="wrFillSubmit" style="padding:8px 24px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:14px;cursor:pointer">提交答案</button>
   </div>`;
   return html;
 }
@@ -714,7 +742,7 @@ function webReviewBindFillSubmit(modal) {
   if (submit) submit.addEventListener('click', doSubmit);
   inputs.forEach((inp, i) => {
     inp.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.isComposing && !inp.readOnly) {
         e.preventDefault();
         e.stopPropagation(); // 提交后阶段会同步变成 graded，不能让同一 Enter 再触发下一题
         if (i + 1 < inputs.length) inputs[i + 1].focus();
@@ -815,14 +843,15 @@ function webReviewGrade(correct, correctText, explanation) {
   const st = webReviewState;
   if (!st || st.locked) return;
   st.locked = true;
+  if (st.responseTimer) st.responseTimer.elapsed = webReviewResponseTimeMs(st);
   st.stage = 'graded';
   st.judgedCorrect = !!correct;
   const res = document.getElementById('wrResult');
   if (res) {
     res.innerHTML = `<div style="padding:12px 14px;border-radius:10px;margin-bottom:12px;background:${correct ? '#f0fdf4' : '#fef2f2'};border:1px solid ${correct ? '#22c55e' : '#ef4444'}">
       <div style="font-weight:700;color:${correct ? '#15803d' : '#dc2626'};margin-bottom:${correctText ? 6 : 0}px">${correct ? '✅ 回答正确' : '❌ 回答错误'}</div>
-      ${correctText ? `<div style="font-size:14px;color:var(--text)">✅ 正确答案：<b>${esc(correctText)}</b></div>` : ''}
-      ${explanation ? `<div style="font-size:13px;color:var(--text2);margin-top:6px;line-height:1.7;text-align:left;white-space:pre-wrap">💡 ${esc(explanation)}</div>` : ''}
+      ${correctText ? `<div style="font-size:14px;color:var(--text)">✅ 正确答案：${st.quiz?.answerHtml || esc(correctText)}</div>` : ''}
+      ${explanation ? `<div style="font-size:13px;color:var(--text2);margin-top:6px;line-height:1.7;text-align:left;white-space:pre-wrap">💡 ${st.quiz?.explanationHtml || esc(explanation)}</div>` : ''}
     </div>` + webReviewGradeBar(correct ? 3 : 1);
     webReviewBindGradeBar(res);
   }
@@ -835,6 +864,7 @@ function webReviewReveal() {
   const quiz = st.quiz;
   if (!quiz) return;
   st.locked = true;
+  if (st.responseTimer) st.responseTimer.elapsed = webReviewResponseTimeMs(st);
   st.stage = 'graded';
   st.judgedCorrect = null; // 自评，正确性由用户点击的档位决定
   const body = document.getElementById('wrRecallBody');
@@ -846,8 +876,8 @@ function webReviewReveal() {
       answerBlock = webReviewVocabMeaningBlock(quiz.meaning, quiz.word);
       if (quiz.example) answerBlock += `<div class="wr-vocab-example"><span>例句与语境</span>${esc(quiz.example)}</div>`;
     } else {
-      answerBlock = quiz.answer ? `<div style="font-size:16px;font-weight:700;color:#15803d;margin-bottom:6px;white-space:pre-wrap">✅ ${esc(quiz.answer)}</div>` : '';
-      if (quiz.explanation) answerBlock += `<div style="font-size:13px;color:var(--text2);line-height:1.7;text-align:left;white-space:pre-wrap">💡 ${esc(quiz.explanation)}</div>`;
+      answerBlock = quiz.answer ? `<div style="font-size:16px;font-weight:700;color:#15803d;margin-bottom:6px;white-space:pre-wrap">✅ ${quiz.answerHtml || esc(quiz.answer)}</div>` : '';
+      if (quiz.explanation) answerBlock += `<div style="font-size:13px;color:var(--text2);line-height:1.7;text-align:left;white-space:pre-wrap">💡 ${quiz.explanationHtml || esc(quiz.explanation)}</div>`;
     }
     res.innerHTML = `<div style="padding:12px 14px;border-radius:10px;margin-bottom:12px;background:#f8fafc;border:1px solid var(--border)">${answerBlock}</div>` + webReviewGradeBar(3);
     webReviewBindGradeBar(res);
@@ -864,13 +894,13 @@ function webReviewGradeBar(defaultEase) {
   ];
   const btns = grades.map(g => {
     const isDef = g.ease === defaultEase;
-    return `<button data-wr-grade="${g.ease}" style="flex:1;min-width:64px;padding:9px 6px;border-radius:9px;border:${isDef ? '2px solid ' + g.color : '1px solid ' + g.color};background:${g.bg};color:${g.color};font-size:13px;font-weight:${isDef ? 800 : 600};cursor:pointer">${g.icon} ${g.label}${isDef ? ' ⭐' : ''}</button>`;
+    return `<button data-wr-grade="${g.ease}" style="flex:1;min-width:64px;padding:9px 6px;border-radius:9px;border:${isDef ? '2px solid ' + g.color : '1px solid ' + g.color};background:${g.bg};color:${g.color};font-size:13px;font-weight:${isDef ? 800 : 600};cursor:pointer">${g.label}<small class="wr-grade-interval">${typeof webReviewGradeInterval === 'function' ? webReviewGradeInterval(webReviewState.schedulePreview, g.ease) : ''}</small></button>`;
   }).join('');
   return `<div style="text-align:center;font-size:12px;color:var(--text2);margin:6px 0 8px">
       这次答得怎么样？<span style="color:var(--text3)">（← 上一题 · 1-4 评分 · Enter/→ 下一题）</span>
     </div>
     <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;align-items:center">
-      <button id="wrPrev" title="上一题（撤销本次评分）" style="padding:9px 12px;border-radius:9px;border:1px solid var(--border);background:#fff;color:var(--text2);font-size:13px;cursor:pointer">◀</button>
+      <button id="wrPrev" title="上一题" style="padding:9px 12px;border-radius:9px;border:1px solid var(--border);background:#fff;color:var(--text2);font-size:13px;cursor:pointer">◀</button>
       ${btns}
       <button id="wrNext" style="padding:9px 14px;border-radius:9px;border:none;background:var(--primary);color:#fff;font-size:13px;font-weight:700;cursor:pointer">下一题 ▶</button>
     </div>
@@ -878,6 +908,12 @@ function webReviewGradeBar(defaultEase) {
 }
 
 function webReviewBindGradeBar(container) {
+  const modal = document.getElementById('ankiReviewModal');
+  const submit = modal?.querySelector('#wrFillSubmit');
+  if (submit) {
+    submit.hidden = true;
+    modal.querySelectorAll('input').forEach(input => { input.readOnly = true; });
+  }
   const foot = document.getElementById('wrFoot');
   if (foot) foot.style.display = 'none'; // 评分栏自带退出按钮，隐藏题目阶段的底部提示
   container.querySelectorAll('[data-wr-grade]').forEach(b => {
@@ -919,6 +955,7 @@ async function webReviewPrev() {
     if (!ok) { toastMsg('已经是第一张了'); return; }
     const graded = Array.isArray(st.history) ? st.history.pop() : null;
     if (graded && graded.correct) st.correct = Math.max(0, st.correct - 1);
+    syncAnkiReviewData().catch(() => {});
     await new Promise(res => setTimeout(res, 120));
     const card = await ankiPostCall({ action: 'guiCurrentCard', version: 6 });
     const cardData = card && card.result && card.result.result;
@@ -953,7 +990,8 @@ async function webReviewCommit(ease) {
     await ankiPostCall({ action: 'guiShowAnswer', version: 6 });
     await new Promise(r => setTimeout(r, 40));
     st.prevCardId = st.cardId;
-    await ankiPostCall({ action: 'guiAnswerCard', version: 6, params: { ease } });
+    const answered = await ankiPostCall({ action: 'guiAnswerCard', version: 6, params: { ease } });
+    if (answered?.result?.result !== true) throw new Error('Anki 未确认评分');
     if (!Array.isArray(st.history)) st.history = [];
     st.history.push({ cardId: st.cardId, correct: gradedCorrect });
     if (st.quiz && st.quiz.type === 'recall') {
@@ -996,11 +1034,13 @@ async function closeWebReview() {
   if (webReviewState && webReviewState.keyHandler) {
     document.removeEventListener('keydown', webReviewState.keyHandler);
   }
+  webReviewState?.dispose?.();
   webReviewState = null;
   const modal = document.getElementById('ankiReviewModal');
   if (modal) modal.parentElement.remove();
   await renderAnkiSidebar();
-  if (document.getElementById('pmAnkiDeck') && typeof renderPracticeAnkiDeck === 'function') {
-    await renderPracticeAnkiDeck();
+  if (document.getElementById('pmAnkiDeck') && typeof renderPracticeStats === 'function') {
+    await renderPracticeStats();
   }
 }
+

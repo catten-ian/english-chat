@@ -114,6 +114,37 @@
 .report-ai h4 { margin: 0 0 7px; color: #2868ac; }
 .report-ai p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .report-grade-detail { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 9px 0; font-size: 14px; }
+.report-summary-table { width: 100%; margin: 10px 0 18px; border-collapse: collapse; text-align: left; }
+.report-summary-table :is(th, td) { padding: 8px 10px; border: 1px solid #d5e3f2; }
+.report-summary-table th { color: #2868ac; background: #f2f7fd; font-weight: 600; }
+.report-radar-wrap { display: flex; flex-direction: column; align-items: center; margin: 12px auto 18px; }
+.report-radar-wrap h3 { align-self: stretch; }
+.report-radar { width: min(100%, 280px); overflow: visible; }
+.report-radar-grid { fill: none; stroke: #d3deea; stroke-width: 1; }
+.report-radar-axis { stroke: #d3deea; stroke-width: 1; }
+.report-radar-value { fill: rgb(68 133 207 / 18%); stroke: #4485cf; stroke-width: 2; }
+.report-radar text { fill: #41546b; font: 11px "Microsoft YaHei", sans-serif; }
+.report-word-mark { padding: 0 .04em; color: inherit; }
+.report-word-mark-low { background: #f9d1c9; border-bottom: 2px solid #c74430; }
+.report-word-mark-mid { background: #ffedbd; border-bottom: 2px solid #c08a00; }
+.report-word-mark-high { background: #d9eedf; border-bottom: 2px solid #398158; }
+.report-word-mark-unknown { background: #e9eef4; border-bottom: 2px dotted #66819b; }
+.report-word-mark > button { padding:0; color:inherit; font:inherit; background:transparent; border:0; cursor:pointer; }
+.speaking-native-scores { display:flex; flex-wrap:wrap; gap:6px 14px; margin:8px 0; font-size:13px; }
+.speaking-word-evidence ul { margin:0; padding:0; list-style:none; }
+.speaking-word-evidence ul ul { flex-basis:100%; padding-inline-start:1em; }
+.speaking-word-evidence li { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 10px; padding-block:5px; border-bottom:1px solid #e7edf3; overflow-wrap:anywhere; }
+.speaking-word-evidence li li { border-bottom:0; }
+.speaking-word-evidence button { background:#edf4ff; color:#1e5089; border:1px solid #c9daee; border-radius:2px; font:inherit; cursor:pointer; }
+.speaking-engine-flags { color:#52677c; }
+.speaking-native-scores code { color: #294f78; font: inherit; font-variant-numeric: tabular-nums; }
+.speaking-word-evidence { margin: 8px 0 12px; }
+.speaking-word-evidence h4 { margin: 0 0 5px; color: #2868ac; }
+.report-vocab-direction { width: 420px; max-width: calc(100% - 24px); }
+.report-vocab-direction [data-direction-word] { margin: 10px 0; color: #2868ac; font-weight: 700; overflow-wrap: anywhere; }
+.report-direction-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 10px; }
+.report-vocab-direction [data-direction-cancel] { display: block; margin: 0 auto; }
+.report-vocab-direction [data-direction-status]:empty { display: none; }
 .report-vocab-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
 .report-vocab, .report-weak-item { padding: 10px 0; border-bottom: 1px solid #efefef; }
 .report-vocab h3, .report-vocab p { margin: 0 0 5px; }

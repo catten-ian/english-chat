@@ -43,6 +43,10 @@ const providerSettings = () => {
 const releaseVersion = new URLSearchParams(location.search).get('version') || '';
 const apiBase = location.pathname.startsWith('/english-beta/') || releaseVersion.startsWith('beta') ? '/api-beta' : location.pathname.startsWith('/english-dev/') || releaseVersion.startsWith('dev') ? '/api-dev' : '';
 const backLink = root.querySelector<HTMLAnchorElement>('#wg-back')!;
+const grimoireCover = location.hash === '#grimoire' ? document.querySelector<HTMLElement>('#grimoire') : null;
+const grimoireStart = performance.now();
+let grimoireRevealed = false;
+const reduceGrimoireMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 backLink.href = apiBase === '/api-beta' ? '/english/?version=beta' : apiBase === '/api-dev' ? '/english/?version=dev' : '/';
 if (location.hash === '#grimoire') {
   let returnPath = '';
@@ -53,6 +57,21 @@ if (location.hash === '#grimoire') {
   }
   backLink.hash = 'grimoire-return';
   backLink.textContent = '返回魔法书';
+  if (grimoireCover) backLink.addEventListener('click', event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || reduceGrimoireMotion()) return;
+    event.preventDefault();
+    if (grimoireCover.dataset.state === 'return') return;
+    grimoireCover.querySelector('p')!.textContent = '墨迹正在收回…';
+    grimoireCover.dataset.state = 'return';
+    let target = backLink.href;
+    const navigate = () => {
+      if (!target) return;
+      location.assign(target);
+      target = '';
+    };
+    grimoireCover.addEventListener('animationend', navigate, { once: true });
+    setTimeout(navigate, 1100);
+  });
 }
 const api = createJourneyApi({ apiBase, headers, provider: providerSettings });
 const showFeedback = (feedback: Journey['feedback']) => {
@@ -398,12 +417,32 @@ function frame(now: number) {
   movePlayer(state, movement.x, movement.z, dt, token && journeyReady ? point => movementTrail.append(point) : undefined); syncElapsed += dt; saveElapsed += dt;
   if (syncElapsed >= .5) { syncElapsed = 0; if (!loadingJourney) void syncPosition(); }
   updateNearby(); renderer.render(state, dt);
+  if (grimoireCover && !grimoireRevealed) {
+    // First draw happens underneath the cover. Allow a live 2D map on a
+    // slow device rather than holding the user behind loading indefinitely.
+    const drawn = state.mode === '2d' || canvas.dataset.renderer === 'webgl3d' || now - grimoireStart > 2600;
+    if (drawn) {
+      grimoireRevealed = true;
+      requestAnimationFrame(() => {
+        if (grimoireCover.dataset.state === 'return') return;
+        grimoireCover.dataset.state = reduceGrimoireMotion() ? 'done' : 'reveal';
+        if (grimoireCover.dataset.state === 'reveal') {
+          const hide = () => { if (grimoireCover.dataset.state === 'reveal') grimoireCover.dataset.state = 'done'; };
+          grimoireCover.addEventListener('animationend', hide, { once: true });
+          setTimeout(hide, 700);
+        }
+      });
+    }
+  }
   if (saveElapsed >= .5) { saveElapsed = 0; saveState(state, accountId); }
   frameId = requestAnimationFrame(frame);
 }
 setMode(state.mode);
 if (token) { void refreshJourney(true); void pollFeedback(); }
 frameId = requestAnimationFrame(frame);
+window.addEventListener('pageshow', event => {
+  if (event.persisted && grimoireCover?.dataset.state === 'return') grimoireCover.dataset.state = 'done';
+});
 window.addEventListener('pagehide', event => {
   saveState(state, accountId); if (event.persisted) return;
   disposed = true; cancelAnimationFrame(frameId); conversationRequest?.abort(); api.dispose();

@@ -5,9 +5,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#152d32" />
     <title>Bellweather: The Quiet Tide</title>
+    <style>
+      @view-transition { navigation: auto; }
+      html { background: #102024; }
+      #grimoire { display: none; }
+      #grimoire:target, #grimoire[data-state] {
+        display: grid; position: fixed; inset: 0; z-index: 100; place-items: end center;
+        margin: 0; padding: 0 1rem max(1.5rem, env(safe-area-inset-bottom)); color: #ecd4a7;
+        background:
+          radial-gradient(ellipse at center, #0d141b32, #10161bd6 90%),
+          url('%BASE_URL%assets/portal/bellweather-plate.png') center / cover no-repeat #17252b;
+        font: 1rem Georgia, serif; text-shadow: 0 2px 9px #100c10;
+      }
+      #grimoire[data-state="done"] { display: none; }
+      #grimoire[data-state="reveal"] { animation: grimoire-reveal .52s ease both; pointer-events: none; }
+      #grimoire[data-state="return"] { animation: grimoire-reveal .92s ease reverse both; }
+      #grimoire p { margin: 0; }
+      @keyframes grimoire-reveal {
+        from { opacity: 1; clip-path: ellipse(76% 76% at 50% 50%); }
+        to { opacity: 0; clip-path: ellipse(0 0 at 50% 50%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #grimoire[data-state="reveal"], #grimoire[data-state="return"] { animation: none; }
+      }
+    </style>
   </head>
   <body>
     <main id="game-root" aria-label="Bellweather world game"></main>
+    <aside id="grimoire" aria-label="Bellweather" aria-live="polite"><p>正在打开港湾…</p></aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

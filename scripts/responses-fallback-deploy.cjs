@@ -16,7 +16,7 @@ function responsesPayload(payload) {
 async function fallback(payload, signal) {
   return fetch((process.env.RESPONSES_FALLBACK_BASE || 'https://api.gpt.ge').replace(/\/+$/, '') + '/v1/responses', {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + process.env.RESPONSES_FALLBACK_KEY}, body:JSON.stringify(responsesPayload(payload)), signal, redirect:'error'});
 }
-const eligible = status => status === 429 || status >= 500;
+const eligible = status => status === 404 || status === 429 || status >= 500;
 async function chat(primary, payload, proxyRequest, signal) {
   let response;
   try { response = await proxyRequest(primary.base + '/v1/chat/completions', Buffer.from(JSON.stringify(payload)), {'Content-Type':'application/json', Accept:'application/json', Authorization:'Bearer ' + primary.key}, undefined, 'POST', signal); }

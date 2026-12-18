@@ -48,10 +48,10 @@ function createClient(options) {
     }
     return data;
   };
-  const request = async (path, userId, payload, method) => {
+  const request = async (path, userId, payload, method, timeoutMs = timeout) => {
     if (!baseUrl || !secret) { const e = new Error('native scheduler is disabled'); e.code = 'scheduler_disabled'; throw e; }
     if (!userId) throw new Error('scheduler user context is required');
-    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), timeout);
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const body = payload === undefined ? undefined : JSON.stringify(payload);
       const headers = { 'X-Scheduler-Secret': secret, 'X-Scheduler-User': String(userId), Accept: 'application/json' };
@@ -66,7 +66,32 @@ function createClient(options) {
       return assertProtocol(await requestJson(baseUrl + '/health', { method: 'GET', headers: { Accept: 'application/json' }, signal: ctrl.signal }));
     } finally { clearTimeout(timer); }
   };
-  return { request, health, listDecks: u => request('/v1/decks', u, undefined, 'GET'), createNote: (u,p) => request('/v1/notes',u,p), dueCards: (u,p) => request('/v1/cards/query-due',u,p || {}), allCards: (u,p) => request('/v1/cards/query-all',u,p || {}), preview: (u,p) => request('/v1/cards/preview',u,p), answer: (u,id,p) => request('/v1/cards/'+encodeURIComponent(id)+'/answer',u,p), importPreview: (u,p) => request('/v1/import/preview',u,p), importCommit: (u,p) => request('/v1/import/commit',u,p), importSnapshot: (u,p) => request('/v1/import/snapshot',u,p), validateSnapshot: (u,p) => request('/v1/import/validate',u,p), exportPackage: u => request('/v1/export/apkg',u,undefined,'GET'), importPackage: (u,p) => request('/v1/import/apkg',u,p), exportOfficialPackage: u => request('/v1/export/official-apkg',u,undefined,'GET'), importOfficialPackage: (u,p) => request('/v1/import/official-apkg',u,p), exportSnapshot: u => request('/v1/export',u,undefined,'GET') };
+  return { request, health,
+    recordLearning: (u,p) => request('/v1/learning/events',u,p),
+    paceEstimate: (u,p) => request('/v1/pace/estimate',u,p || {}),
+    crossScenarioMastery: (u,p) => request('/v1/mastery/cross-scenario',u,p || {}),
+    browseCards: (u,p) => request('/v1/cards/browse',u,p || {}),
+    updateCard: (u,p) => request('/v1/cards/update',u,p || {}),
+    suspendCard: (u,p) => request('/v1/cards/suspend',u,p),
+    deckOptions: (u,p) => request('/v1/deck-options/get',u,p),
+    saveDeckOptions: (u,p) => request('/v1/deck-options/save',u,p),
+    optimizeDeckOptions: (u,p) => request('/v1/deck-options/optimize',u,p,'POST',60000),
+    listDecks: u => request('/v1/decks', u, undefined, 'GET'),
+    createNote: (u,p) => request('/v1/notes',u,p),
+    dueCards: (u,p) => request('/v1/cards/query-due',u,p || {}),
+    allCards: (u,p) => request('/v1/cards/query-all',u,p || {}),
+    preview: (u,p) => request('/v1/cards/preview',u,p),
+    answer: (u,id,p) => request('/v1/cards/'+encodeURIComponent(id)+'/answer',u,p),
+    importPreview: (u,p) => request('/v1/import/preview',u,p),
+    importCommit: (u,p) => request('/v1/import/commit',u,p),
+    importSnapshot: (u,p) => request('/v1/import/snapshot',u,p),
+    validateSnapshot: (u,p) => request('/v1/import/validate',u,p),
+    exportPackage: u => request('/v1/export/apkg',u,undefined,'GET'),
+    importPackage: (u,p) => request('/v1/import/apkg',u,p),
+    exportOfficialPackage: u => request('/v1/export/official-apkg',u,undefined,'GET'),
+    importOfficialPackage: (u,p) => request('/v1/import/official-apkg',u,p),
+    exportSnapshot: u => request('/v1/export',u,undefined,'GET') };
 }
 
 module.exports = { endpoint, createClient };
+

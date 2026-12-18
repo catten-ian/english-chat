@@ -227,3 +227,4 @@ async function clearUsageRecords() {
     toastMsg('❌ 清除失败');
   }
 }
+

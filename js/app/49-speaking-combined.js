@@ -143,11 +143,8 @@ async function openSpeakingReport(runId) {
         history.replaceState(history.state, '', url);
       },
       onLookup(word, rect, context) {
-        const count = word.split(/\s+/).length;
-        const sentence = count > 4 || /[,!?;:。！？\u4e00-\u9fff]/.test(word);
-        tipSelected = word;
-        showTip(rect, word);
-        void translateSelection(word, sentence, count > 1 && !sentence, '\n\n试卷语境：' + context);
+        showSelectionActions(rect, word, '\n\n试卷语境：' + context, context);
+        void translateTipSelection();
       },
       onVocabChange: renderVocab,
       openVocab() {
@@ -309,9 +306,9 @@ function renderCombinedSpeaking(view) {
     '<button type="button" class="dict-btn" data-action="speaking-combined-next">' + (view.index + 1 < view.tasks.length ? '下一题' : '完成口语') + '</button></div>' +
     speakingScorerMarkup(view) + speakingPromptMarkup(task, false) +
     '<div class="qg-record-row"><button type="button" class="dict-btn" data-action="speaking-record-answer"' + (task.needsAudio && !task.audio.length ? ' disabled' : '') + '>开始录音</button>' +
-    '<button type="button" class="send-btn" data-action="speaking-grade-answer" disabled>评分</button></div>' +
-    '<label class="qg-speaking-upload">使用已有录音 <input type="file" aria-label="使用已有录音" accept="audio/*,.webm,.m4a" data-action="speaking-upload"></label>' +
-    '<details class="beta-revision-list" data-speaking-versions></details><p role="status" data-speaking-status></p><audio id="speakingPreview" controls hidden></audio><div id="qgFeedback" class="qg-feedback"></div>';
+    '<button type="button" class="send-btn" data-action="speaking-grade-answer" disabled>评分</button></div>' + speakingCaptureMarkup(task) +
+    '<label class="qg-speaking-upload"><span class="qg-speaking-upload-label">使用已有录音</span><input type="file" aria-label="使用已有录音" accept="audio/*,.webm,.m4a" data-action="speaking-upload"></label>' +
+    '<details class="beta-revision-list" data-speaking-versions></details><p role="status" data-speaking-status></p>' + speakingPlayerMarkup(view) + '<div id="qgFeedback" class="qg-feedback"></div>';
   renderSpeakingVersions(view);
   const latest = speakingVersions(task).find(row => row.audio || row.grade);
   if (latest) void restoreSpeakingAnswer(view, latest);

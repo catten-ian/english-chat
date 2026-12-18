@@ -17,7 +17,7 @@
   };
   const root = document.documentElement;
   const compactToolbar = matchMedia('(768px <= width < 1400px)');
-  const tabletSidebar = matchMedia('(768px <= width < 1120px)');
+  const narrowWorkspace = matchMedia('(max-width: 767px)');
   const byId = id => document.getElementById(id);
   const wallpaperUrl = id => new URL(id + '.webp', assets).href;
 
@@ -72,6 +72,8 @@
   let placeDictionary;
   let placeDifficulty;
   let placeBookNavigation;
+  let placeWorkspace;
+  let dictionaryHistoryAnchor;
   const gameHistoryContent = new Map();
 
   function uploadUrl() {
@@ -87,6 +89,8 @@
     root.dataset.betaLayout = layout;
     root.dataset.betaTheme = theme;
     if (layoutChanged) {
+      if (layout === 'classic' && !placeWorkspace) initWorkspace(document.querySelector('.layout'), byId('sidebar'));
+      placeWorkspace?.(layout === 'classic');
       if (isMobile()) closeDrawers();
       else applySidebarPreference();
     }
@@ -119,21 +123,25 @@
       [sidebar.querySelector('.sidebar-header'), 'chat'], [byId('sidebarList'), 'chat'],
       [byId('rdHistoryList'), 'reading'], [byId('betaWritingVersions'), 'writing'],
       [document.querySelector('[data-action="toggle-tr-history"]'), 'translation'],
-      [byId('trHistoryList'), 'translation'], [byId('gsHistory')?.closest('.summary-history-card'), 'game'],
-      [byId('dictHistory'), preferences.layout === 'book' ? dictHistorySlip : recordPanels.dictionary]
+      [byId('trHistoryList'), 'translation'], [byId('gsHistory')?.closest('.summary-history-card'), 'game']
     ];
     for (const [element, destination] of panels) {
       const panel = recordPanels[destination] || destination;
       if (element && panel && element.parentNode !== panel) panel.append(element);
     }
+    const history = byId('dictHistory');
+    if (preferences.layout === 'book') {
+      if (history.parentNode !== dictHistorySlip) dictHistorySlip.append(history);
+    } else if (dictionaryHistoryAnchor.nextSibling !== history) dictionaryHistoryAnchor.after(history);
     const game = document.querySelector('.game-tab.active')?.dataset.game;
     records.dataset.game = game || '';
+    records.dataset.mode = mode;
     for (const [name, panel] of Object.entries(recordPanels)) {
-      panel.hidden = name !== mode && (name !== 'dictionary' || preferences.layout === 'book');
+      panel.hidden = name !== mode && (name !== 'chat' || preferences.layout === 'book');
     }
     if (recordMode !== mode) {
       recordMode = mode;
-      records.scrollTop = 0;
+      if (preferences.layout === 'book') records.scrollTop = 0;
       if (mode === 'reading') {
         const activeHistoryTab = document.querySelector('#rdSourceTabs [data-src="history"].active');
         if (activeHistoryTab) document.querySelector('#rdSourceTabs [data-src="presets"]')?.click();
@@ -185,18 +193,16 @@
       '<section data-record-panel="writing"></section><section data-record-panel="translation"></section>' +
       '<section data-record-panel="game"><details class="summary-history-card" data-record-list hidden></details>' +
       '<details class="beta-revision-list" data-record-list hidden></details></section>' +
-      '<details class="beta-dictionary-records" data-record-panel="dictionary"><summary>查词历史</summary></details></div>');
+      '<p class="beta-history-hint">进入练习、阅读、作文或翻译后可查看对应历史。</p></div>');
     records = sidebar.querySelector('.beta-records');
     root.classList.add('beta-records-ready');
     recordPanels = Object.fromEntries([...records.querySelectorAll('[data-record-panel]')]
       .map(panel => [panel.dataset.recordPanel, panel]));
     bindPaperFolios(records, '手账', () => recordPanels[recordMode]);
-    recordPanels.dictionary.addEventListener('toggle', () => {
-      if (recordPanels.dictionary.open && typeof renderDictHistory === 'function') renderDictHistory();
-    });
     records.addEventListener('click', event => {
       const action = event.target.closest('[data-action]')?.dataset.action;
-      if ((tabletSidebar.matches || (!isMobile() && preferences.layout === 'book')) && [
+      const closeAfterHistory = preferences.layout === 'book' ? !isMobile() : isMobile();
+      if (closeAfterHistory && [
         'resume-conv', 'start-reading-history', 'expand-tr-record', 'beta-writing-version',
         'game-practice-open', 'summary-history-open', 'beta-speaking-version', 'restore-dict-history'
       ].includes(action)) {
@@ -234,6 +240,553 @@
       const area = byId(id);
       if (area) update.observe(area, { childList: true, subtree: true });
     }
+  }
+
+  function workspaceNumber(key, min, max, fallback) {
+    const stored = read(key);
+    return stored !== null && Number.isFinite(Number(stored))
+      ? Math.min(max, Math.max(min, Number(stored))) : fallback;
+  }
+
+  function rememberWorkspace(key, value) {
+    try { localStorage.setItem(key, value); } catch { /* The current session still keeps the size. */ }
+  }
+
+  function bindWorkspaceOrder(scroll, modules) {
+    const key = 'ai_en_beta_module_order';
+    const byKey = new Map(modules.map(module => [module.dataset.module, module]));
+    let saved;
+    try { saved = JSON.parse(read(key)); } catch { /* Restore the default order. */ }
+    const order = new Set(Array.isArray(saved) ? saved.map(id => byKey.get(id)).filter(Boolean) : []);
+    modules.forEach(module => order.add(module));
+    order.forEach(module => scroll.append(module));
+
+    const ordered = () => [...scroll.children].filter(module => byKey.has(module.dataset.module));
+    const visible = module => !module.hidden && module.getClientRects().length > 0;
+    const move = (module, before, handle) => {
+      scroll.insertBefore(module, before);
+      rememberWorkspace(key, JSON.stringify(ordered().map(item => item.dataset.module)));
+      handle.focus({ preventScroll: true });
+      handle.scrollIntoView({ block: 'nearest' });
+    };
+
+    for (const module of modules) {
+      const handle = module.querySelector('.beta-module-move');
+      let drag, frame, target;
+      const clearIndicator = () => target?.classList.remove('beta-drop-before', 'beta-drop-after');
+      const update = () => {
+        clearIndicator();
+        const others = ordered().filter(item => item !== module && visible(item));
+        const before = others.find(item => {
+          const box = item.getBoundingClientRect();
+          return drag.y < box.top + box.height / 2;
+        });
+        drag.before = before || others.at(-1)?.nextElementSibling || null;
+        if (drag.before === module) drag.before = module.nextElementSibling;
+        target = before || others.at(-1);
+        target?.classList.add(before ? 'beta-drop-before' : 'beta-drop-after');
+      };
+      const autoScroll = () => {
+        if (!drag?.moved) return;
+        const box = scroll.getBoundingClientRect();
+        const edge = 35;
+        const delta = drag.y < box.top + edge ? -Math.min(14, (box.top + edge - drag.y) / 3) :
+          drag.y > box.bottom - edge ? Math.min(14, (drag.y - box.bottom + edge) / 3) : 0;
+        if (delta) {
+          scroll.scrollTop += delta;
+          update();
+        }
+        frame = requestAnimationFrame(autoScroll);
+      };
+      handle.addEventListener('click', event => event.preventDefault());
+      handle.addEventListener('keydown', event => {
+        if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        event.preventDefault();
+        const items = ordered().filter(visible);
+        const index = items.indexOf(module);
+        const adjacent = items[index + (event.key === 'ArrowUp' ? -1 : 1)];
+        if (adjacent) move(module, event.key === 'ArrowUp' ? adjacent : adjacent.nextElementSibling, handle);
+      });
+      handle.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        handle.setPointerCapture(event.pointerId);
+        drag = { id: event.pointerId, start: event.clientY, y: event.clientY };
+      });
+      handle.addEventListener('pointermove', event => {
+        if (event.pointerId !== drag?.id) return;
+        drag.y = event.clientY;
+        if (!drag.moved && Math.abs(drag.y - drag.start) >= 5) {
+          drag.moved = true;
+          module.classList.add('beta-module-dragging');
+          frame = requestAnimationFrame(autoScroll);
+        }
+        if (drag.moved) update();
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        handle.addEventListener(type, event => {
+          if (event.pointerId !== drag?.id) return;
+          const { moved, before } = drag;
+          drag = null;
+          cancelAnimationFrame(frame);
+          clearIndicator();
+          module.classList.remove('beta-module-dragging');
+          if (type === 'pointerup' && moved && before !== module.nextElementSibling) move(module, before, handle);
+        });
+      }
+    }
+  }
+
+  function bindWorkspaceResize(handle, controls) {
+    let drag;
+    const update = (value, range, commit) => {
+      controls.set(Math.round(Math.min(range.max, Math.max(range.min, value))), range, commit);
+    };
+    handle.addEventListener('keydown', event => {
+      const range = controls.range();
+      if (range.min >= range.max) return;
+      const backward = range.axis === 'x' ? 'ArrowLeft' : 'ArrowUp';
+      const forward = range.axis === 'x' ? 'ArrowRight' : 'ArrowDown';
+      if (![backward, forward, 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 32 : 8;
+      update(event.key === 'Home' ? range.min : event.key === 'End' ? range.max :
+        range.value + (event.key === backward ? -step : step), range, true);
+    });
+    const position = (event, range) => range.axis === 'x' ? event.clientX : event.clientY;
+    handle.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      const range = controls.range();
+      if (range.min >= range.max) return;
+      event.preventDefault();
+      handle.focus({ preventScroll: true });
+      handle.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, range, start: position(event, range), value: range.value };
+      handle.classList.add('is-resizing');
+    });
+    const onDrag = (event, commit) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (event.type !== 'lostpointercapture' && event.type !== 'pointercancel') {
+        drag.value = drag.range.value + position(event, drag.range) - drag.start;
+      }
+      update(drag.value, drag.range, commit);
+      if (commit) {
+        drag = null;
+        handle.classList.remove('is-resizing');
+      }
+    };
+    handle.addEventListener('pointermove', event => onDrag(event, false));
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      handle.addEventListener(type, event => onDrag(event, true));
+    }
+  }
+
+  function describeSeparator(handle, range) {
+    handle.setAttribute('aria-orientation', range.axis === 'x' ? 'vertical' : 'horizontal');
+    for (const [attribute, value] of Object.entries({ min: range.min, max: range.max, now: range.value })) {
+      handle.setAttribute('aria-value' + attribute, String(Math.round(value)));
+    }
+  }
+
+  function initWorkspace(layout, sidebar) {
+    const anki = byId('ankiSidebar');
+    const tasks = byId('asyncTaskSidebar');
+    const footer = sidebar.querySelector('.sidebar-footer');
+    const gameTabs = byId('gameArea').querySelector('.game-tabs');
+    const exercise = sidebar.querySelector('.beta-exercise-sidebar') || document.createElement('nav');
+    exercise.className = 'beta-exercise-sidebar';
+    exercise.setAttribute('aria-label', '练习类型');
+    sidebar.insertAdjacentHTML('afterbegin', '<header class="beta-workspace-header">' +
+      '<h2 id="betaWorkspaceHeading" tabindex="-1">学习侧栏</h2>' +
+      '<div class="beta-sidebar-mode-controls" aria-label="学习侧栏显示方式">' +
+      '<button type="button" data-beta-sidebar-mode="closed" aria-label="关闭学习侧栏" title="关闭">×</button>' +
+      '<button type="button" data-beta-sidebar-mode="float" aria-label="浮动显示学习侧栏" title="浮动显示">□</button>' +
+      '<button type="button" data-beta-sidebar-mode="fixed" aria-label="固定显示学习侧栏" title="固定显示">▣</button></div></header>');
+    const modeControls = sidebar.querySelector('.beta-sidebar-mode-controls');
+    const setSidebarMode = (mode, persist = true) => {
+      if (!['fixed', 'float', 'closed'].includes(mode)) mode = 'fixed';
+      root.dataset.betaSidebarMode = mode;
+      sidebar.classList.toggle('open', mode !== 'closed');
+      sidebarOpen = mode !== 'closed';
+      if (mode === 'float') {
+        restoreFloatingSidebarPosition();
+        sidebar.style.height = workspaceNumber('ai_en_beta_sidebar_float_height', 180, Math.max(180, window.innerHeight - 90), Math.min(window.innerHeight * .72, 680)) + 'px';
+        layout.style.setProperty('--beta-sidebar-width', sidebarWidth + 'px');
+      }
+      if (mode !== 'float') {
+        sidebar.style.removeProperty('left');
+        sidebar.style.removeProperty('top');
+        sidebar.style.removeProperty('height');
+        sidebar.style.removeProperty('width');
+      }
+      if (persist) rememberWorkspace('ai_en_beta_sidebar_mode', mode);
+      if (typeof syncDrawerBackdrop === 'function') syncDrawerBackdrop();
+      sidebar.querySelector('[data-beta-sidebar-mode="' + mode + '"]')?.setAttribute('aria-pressed', 'true');
+      modeControls.querySelectorAll('button').forEach(button => {
+        if (button.dataset.betaSidebarMode !== mode) button.removeAttribute('aria-pressed');
+      });
+    };
+    const storedSidebarMode = read('ai_en_beta_sidebar_mode');
+    const initialSidebarMode = ['fixed', 'float', 'closed'].includes(storedSidebarMode)
+      ? storedSidebarMode : 'fixed';
+    const floatLeftKey = 'ai_en_beta_sidebar_float_left';
+    const floatTopKey = 'ai_en_beta_sidebar_float_top';
+    function restoreFloatingSidebarPosition() {
+      const left = workspaceNumber(floatLeftKey, 0, Math.max(0, window.innerWidth - 180), 16);
+      const top = workspaceNumber(floatTopKey, 68, Math.max(68, window.innerHeight - 180), 82);
+      sidebar.style.left = left + 'px';
+      sidebar.style.top = top + 'px';
+    }
+    for (const button of modeControls.querySelectorAll('button')) {
+      button.addEventListener('click', () => {
+        if (narrowWorkspace.matches) {
+          if (button.dataset.betaSidebarMode === 'closed') {
+            sidebar.classList.remove('open');
+            sidebarOpen = false;
+            document.body.classList.remove('drawer-open');
+            if (typeof syncDrawerBackdrop === 'function') syncDrawerBackdrop();
+            requestAnimationFrame(() => byId('mobileSidebarToggle').focus({ preventScroll: true }));
+          }
+          return;
+        }
+        setSidebarMode(button.dataset.betaSidebarMode);
+      });
+    }
+    const scroll = document.createElement('div');
+    scroll.className = 'beta-workspace-scroll';
+    footer.before(scroll);
+    if (!exercise.isConnected) sidebar.insertBefore(exercise, sidebar.querySelector('.sidebar-header'));
+    const minModuleHeight = 112;
+    const maxModuleHeight = 480;
+    const moduleBounds = folder => ({
+      min: minModuleHeight, max: maxModuleHeight, axis: 'y',
+      value: folder.getBoundingClientRect().height
+    });
+    const describeModuleSize = folder => {
+      const bounds = moduleBounds(folder);
+      if (folder.dataset.open === 'true' && !scroll.dataset.expandedModule && bounds.value) {
+        describeSeparator(folder.querySelector('.beta-module-resizer'), bounds);
+      }
+    };
+    const moduleSizeObserver = new ResizeObserver(entries => {
+      entries.forEach(({ target }) => describeModuleSize(target));
+    });
+    const addFolder = (label, node, key) => {
+      const folder = document.createElement('section');
+      folder.className = 'beta-workspace-module';
+      folder.dataset.module = key;
+      folder.id = 'beta-module-' + key;
+      folder.setAttribute('aria-labelledby', folder.id + '-title');
+      folder.innerHTML = '<header class="beta-module-heading">' +
+        '<button type="button" class="beta-module-toggle" aria-label="' + label + '的预览" aria-controls="' + folder.id + '-body"><span aria-hidden="true"></span></button>' +
+        '<button type="button" class="beta-module-title" id="' + folder.id + '-title" data-beta-expand-module="' + key + '" title="在整个左栏查看' + label + '">' + label + '</button>' +
+        (key === 'tasks' ? '<span class="beta-task-count" hidden></span>' : '') +
+        '<button type="button" class="beta-module-move" title="拖动排序，也可按上下方向键" aria-label="调整' + label + '的顺序" aria-keyshortcuts="ArrowUp ArrowDown">⠿</button></header>' +
+        '<div class="beta-module-body" id="' + folder.id + '-body"></div>';
+      folder.querySelector('.beta-module-body').append(node);
+      const toggle = folder.querySelector('.beta-module-toggle');
+      folder.dataset.open = 'true';
+      toggle.setAttribute('aria-expanded', 'true');
+      toggle.addEventListener('click', () => {
+        const open = folder.dataset.open !== 'true';
+        folder.dataset.open = String(open);
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+      const heightKey = 'ai_en_beta_module_' + key;
+      const defaultHeight = key === 'exercise' ? null : key === 'tasks' ? 190 : 150;
+      const savedHeight = workspaceNumber(heightKey, minModuleHeight, maxModuleHeight, defaultHeight);
+      if (savedHeight !== null) folder.style.setProperty('--beta-module-height', savedHeight + 'px');
+
+      const separator = document.createElement('div');
+      separator.className = 'beta-module-resizer';
+      separator.tabIndex = 0;
+      separator.title = '上下拖动调整高度';
+      separator.setAttribute('role', 'separator');
+      separator.setAttribute('aria-label', '调整' + label + '的高度');
+      separator.setAttribute('aria-controls', folder.id);
+      separator.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown Home End');
+      folder.append(separator);
+      bindWorkspaceResize(separator, { range: () => moduleBounds(folder), set(value, _range, commit) {
+        folder.style.setProperty('--beta-module-height', value + 'px');
+        describeModuleSize(folder);
+        if (commit) rememberWorkspace(heightKey, value);
+      } });
+      moduleSizeObserver.observe(folder);
+      scroll.append(folder);
+      return folder;
+    };
+    const placeholder = node => {
+      const marker = document.createComment('classic workspace position');
+      node.before(marker);
+      return marker;
+    };
+    const originals = new Map([exercise, records, recordPanels.chat, anki, tasks, footer].map(node => [node, placeholder(node)]));
+    const exerciseFolder = addFolder('练习类型', exercise, 'exercise');
+    const chatFolder = addFolder('对话记录', recordPanels.chat, 'chat');
+    const historyFolder = addFolder('学习历史', records, 'history');
+    const ankiCard = document.createElement('div');
+    const taskCard = document.createElement('div');
+    taskCard.innerHTML = '<div class="beta-task-preview"></div>';
+    const leftPreview = taskCard.firstElementChild;
+    const taskFolder = addFolder('后台任务', taskCard, 'tasks');
+    const taskBadge = taskFolder.querySelector('.beta-task-count');
+    const ankiFolder = addFolder('Anki 与网页 FSRS', ankiCard, 'anki');
+    // Keep the original Anki panel mounted for refreshes and the magic book;
+    // render a visual projection in this left sidebar card.
+    const ankiProjection = document.createElement('div');
+    ankiCard.append(ankiProjection);
+    const syncAnki = () => {
+      if (anki.firstElementChild) ankiProjection.replaceChildren(...[...anki.children].map(node => node.cloneNode(true)));
+      else ankiProjection.innerHTML = '<p class="beta-tool-empty">暂无 Anki 或网页 FSRS 状态</p>';
+    };
+    new MutationObserver(syncAnki).observe(anki, { childList: true, subtree: true, characterData: true });
+    syncAnki();
+    footer.insertAdjacentHTML('beforebegin', '<div class="beta-workspace-footer"><span class="beta-workspace-status" role="status" hidden></span></div>');
+    const workspaceFooter = footer.previousElementSibling;
+    workspaceFooter.append(footer);
+    const descriptions = {
+      reading: '练习阅读理解与段落定位', cloze: '从词库选择词汇填空', 'cloze-practice': '在上下文中完成完形填空',
+      'grammar-practice': '练习语法填空与词形变化', 'six-four': '从六句话中选出四句补全文章',
+      listening: '播放听力材料并作答', speaking: '练习朗读、口头作答和录音',
+      'super-reading': '选择文章，进行进阶阅读练习', summary: '练习英文概要写作', paper: '开始整卷计时模拟',
+      charade: '根据英文提示猜词', wordle: '用字母线索猜英文单词', world: '在情景探索中练习英语'
+    };
+    const savedTitles = new WeakMap();
+    const describeExercises = classic => exercise.querySelectorAll('.game-tab').forEach(button => {
+      const description = descriptions[button.dataset.game];
+      if (!description) return;
+      if (!savedTitles.has(button)) savedTitles.set(button, button.getAttribute('title'));
+      const title = classic ? description : savedTitles.get(button);
+      if (title === null) button.removeAttribute('title');
+      else button.title = title;
+      if (classic) button.setAttribute('aria-description', description);
+      else button.removeAttribute('aria-description');
+      if (classic && button.classList.contains('active')) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    });
+    new MutationObserver(() => describeExercises(preferences.layout === 'classic')).observe(exercise, { childList: true, subtree: true });
+    exercise.addEventListener('click', event => {
+      if (preferences.layout === 'classic' && narrowWorkspace.matches && event.target.closest('.game-tab')) {
+        requestAnimationFrame(() => { if (sidebar.classList.contains('open')) toggleSidebar(); });
+      }
+    });
+
+    const sidebarKey = 'ai_en_beta_sidebar_width';
+    let sidebarWidth = workspaceNumber(sidebarKey, 180, 420, 220);
+    const leftResize = document.createElement('div');
+    leftResize.className = 'beta-workspace-resizer';
+    leftResize.tabIndex = 0;
+    leftResize.setAttribute('role', 'separator');
+    leftResize.setAttribute('aria-label', '调整学习侧栏宽度');
+    leftResize.setAttribute('aria-controls', sidebar.id);
+    sidebar.append(leftResize);
+    const leftRange = () => {
+      const width = layout.clientWidth;
+      const min = 180, max = Math.min(420, Math.max(220, Math.min(Math.floor(width * .4), width - 530)));
+      return { min, max, axis: 'x', value: Math.min(max, sidebarWidth) };
+    };
+    const sizeSidebar = () => {
+      const range = leftRange();
+      if (!narrowWorkspace.matches) layout.style.setProperty('--beta-sidebar-width', range.value + 'px');
+      describeSeparator(leftResize, range);
+    };
+    bindWorkspaceResize(leftResize, { range: leftRange, set(value, _range, commit) {
+      sidebarWidth = value;
+      sizeSidebar();
+      if (commit) rememberWorkspace(sidebarKey, value);
+    } });
+
+    const reopen = document.createElement('button');
+    reopen.type = 'button';
+    reopen.className = 'beta-sidebar-reopen';
+    reopen.setAttribute('aria-label', '重新打开学习侧栏');
+    reopen.title = '打开学习侧栏';
+    reopen.addEventListener('click', () => setSidebarMode('fixed'));
+    layout.append(reopen);
+
+    const floatResize = document.createElement('div');
+    floatResize.className = 'beta-sidebar-float-resize';
+    floatResize.tabIndex = 0;
+    floatResize.setAttribute('role', 'separator');
+    floatResize.setAttribute('aria-label', '调整浮动学习侧栏大小');
+    floatResize.setAttribute('aria-orientation', 'horizontal');
+    floatResize.setAttribute('aria-controls', sidebar.id);
+    sidebar.append(floatResize);
+    let floatingDrag = null;
+    sidebar.querySelector('.beta-workspace-header').addEventListener('pointerdown', event => {
+      if (narrowWorkspace.matches || root.dataset.betaSidebarMode !== 'float' || event.button !== 0 ||
+          event.target.closest('button') || !event.isPrimary) return;
+      const box = sidebar.getBoundingClientRect();
+      floatingDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: box.left, top: box.top };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    });
+    sidebar.querySelector('.beta-workspace-header').addEventListener('pointermove', event => {
+      if (!floatingDrag || floatingDrag.id !== event.pointerId) return;
+      const left = Math.min(window.innerWidth - 100, Math.max(0, floatingDrag.left + event.clientX - floatingDrag.x));
+      const top = Math.min(window.innerHeight - 70, Math.max(0, floatingDrag.top + event.clientY - floatingDrag.y));
+      sidebar.style.left = left + 'px';
+      sidebar.style.top = top + 'px';
+    });
+    sidebar.querySelector('.beta-workspace-header').addEventListener('pointerup', event => {
+      if (!floatingDrag || floatingDrag.id !== event.pointerId) return;
+      rememberWorkspace(floatLeftKey, parseFloat(sidebar.style.left) || 0);
+      rememberWorkspace(floatTopKey, parseFloat(sidebar.style.top) || 0);
+      floatingDrag = null;
+    });
+    sidebar.querySelector('.beta-workspace-header').addEventListener('pointercancel', () => { floatingDrag = null; });
+    let floatingResize = null;
+    floatResize.addEventListener('pointerdown', event => {
+      if (root.dataset.betaSidebarMode !== 'float' || event.button !== 0 || !event.isPrimary) return;
+      event.preventDefault();
+      floatResize.setPointerCapture(event.pointerId);
+      const box = sidebar.getBoundingClientRect();
+      floatingResize = { id: event.pointerId, x: event.clientX, y: event.clientY, width: box.width, height: box.height };
+      floatResize.classList.add('is-resizing');
+    });
+    floatResize.addEventListener('pointermove', event => {
+      if (!floatingResize || floatingResize.id !== event.pointerId) return;
+      const width = Math.max(180, Math.min(window.innerWidth - sidebar.offsetLeft, floatingResize.width + event.clientX - floatingResize.x));
+      const height = Math.max(180, Math.min(window.innerHeight - sidebar.offsetTop, floatingResize.height + event.clientY - floatingResize.y));
+      sidebarWidth = width;
+      layout.style.setProperty('--beta-sidebar-width', width + 'px');
+      sidebar.style.height = height + 'px';
+    });
+    const finishFloatResize = event => {
+      if (!floatingResize || floatingResize.id !== event.pointerId) return;
+      rememberWorkspace(sidebarKey, sidebar.offsetWidth);
+      rememberWorkspace('ai_en_beta_sidebar_float_height', sidebar.offsetHeight);
+      floatingResize = null;
+      floatResize.classList.remove('is-resizing');
+    };
+    floatResize.addEventListener('pointerup', finishFloatResize);
+    floatResize.addEventListener('pointercancel', finishFloatResize);
+    floatResize.addEventListener('keydown', event => {
+      if (root.dataset.betaSidebarMode !== 'float' || !['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 32 : 8;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        sidebarWidth = Math.max(180, Math.min(420, sidebarWidth + (event.key === 'ArrowRight' ? step : -step)));
+        rememberWorkspace(sidebarKey, sidebarWidth);
+        sizeSidebar();
+      } else {
+        const height = Math.max(180, Math.min(window.innerHeight - sidebar.offsetTop, sidebar.offsetHeight + (event.key === 'ArrowDown' ? step : -step)));
+        sidebar.style.height = height + 'px';
+        rememberWorkspace('ai_en_beta_sidebar_float_height', height);
+      }
+    });
+
+    new ResizeObserver(sizeSidebar).observe(layout);
+    narrowWorkspace.addEventListener('change', () => {
+      if (preferences.layout !== 'classic') return;
+      closeDrawers();
+      applySidebarPreference();
+      reopen.hidden = narrowWorkspace.matches;
+      sizeSidebar();
+    });
+    sizeSidebar();
+    const reopenOnEdge = () => setSidebarMode('fixed');
+    const reopenHotkey = event => {
+      if (event.key === 'Escape' && root.dataset.betaSidebarMode === 'float') setSidebarMode('fixed');
+    };
+    reopen.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') reopenOnEdge();
+    });
+    document.addEventListener('keydown', reopenHotkey);
+    setSidebarMode(initialSidebarMode, false);
+
+    const moduleBack = document.createElement('button');
+    moduleBack.type = 'button';
+    moduleBack.className = 'beta-module-back';
+    moduleBack.hidden = true;
+    moduleBack.textContent = '‹ 返回学习侧栏';
+    scroll.prepend(moduleBack);
+    let expandedModule = '';
+    let overviewScroll = 0;
+    const modules = [exerciseFolder, chatFolder, historyFolder, taskFolder, ankiFolder];
+    bindWorkspaceOrder(scroll, modules);
+    const expandModule = key => {
+      if (key === expandedModule) return;
+      if (key) overviewScroll = scroll.scrollTop;
+      expandedModule = key;
+      scroll.dataset.expandedModule = key || '';
+      modules.forEach(module => {
+        module.hidden = !!key && module.dataset.module !== key;
+        module.querySelector('.beta-module-title').disabled = !!key;
+      });
+      moduleBack.hidden = !key;
+      refreshTasks();
+      scroll.scrollTop = key ? 0 : overviewScroll;
+      if (key) moduleBack.focus({ preventScroll: true });
+    };
+    scroll.addEventListener('click', event => {
+      const button = event.target.closest('[data-beta-expand-module]');
+      if (!button) return;
+      expandModule(button.dataset.betaExpandModule);
+    });
+    moduleBack.addEventListener('click', () => {
+      const previous = expandedModule;
+      expandModule('');
+      scroll.querySelector('[data-beta-expand-module="' + previous + '"]')?.focus({ preventScroll: true });
+    });
+
+    const leftBadge = taskBadge;
+    const status = workspaceFooter.firstElementChild;
+    const taskContents = new WeakMap();
+    let taskState = { rows: [], counts: { active: 0 } };
+    function refreshTasks() {
+      const { rows, counts } = taskState;
+      const visibleRows = expandedModule === 'tasks' ? rows : rows.slice(0, 3);
+      const html = renderAsyncTaskRows(visibleRows, '暂无后台任务。');
+      if (taskContents.get(leftPreview) !== html) {
+        taskContents.set(leftPreview, html);
+        const action = leftPreview.contains(document.activeElement) && document.activeElement.dataset.arg1;
+        leftPreview.innerHTML = html;
+        if (action) [...leftPreview.querySelectorAll('.async-task-retry')].find(button => button.dataset.arg1 === action)?.focus({ preventScroll: true });
+      }
+      leftBadge.hidden = rows.length <= 3;
+      leftBadge.textContent = '3+';
+      status.hidden = !counts.active;
+      status.textContent = counts.active ? '进行中 ' + counts.active : '';
+    }
+    tasks.addEventListener('beta-workspace-tasks', event => { taskState = event.detail; refreshTasks(); });
+    placeWorkspace = classic => {
+      root.classList.toggle('beta-workspace-ready', classic);
+      sidebar.querySelectorAll(':scope > .beta-workspace-header, :scope > .beta-workspace-resizer, :scope > .beta-workspace-scroll, :scope > .beta-workspace-footer')
+        .forEach(element => { element.hidden = !classic; });
+      if (classic) {
+        const restoredMode = read('ai_en_beta_sidebar_mode');
+        setSidebarMode(['fixed', 'float', 'closed'].includes(restoredMode) ? restoredMode : 'fixed', false);
+        sidebar.setAttribute('role', 'complementary');
+        sidebar.setAttribute('aria-labelledby', 'betaWorkspaceHeading');
+        reopen.hidden = narrowWorkspace.matches;
+        modeControls.hidden = false;
+        exerciseFolder.querySelector('.beta-module-body').append(exercise);
+        exercise.hidden = false;
+        exercise.append(gameTabs);
+        chatFolder.querySelector('.beta-module-body').append(recordPanels.chat);
+        historyFolder.querySelector('.beta-module-body').append(records);
+        anki.hidden = true;
+        tasks.hidden = true;
+        workspaceFooter.append(footer);
+        tasks.dataset.betaWorkspace = 'true';
+      } else {
+        if (root.dataset.betaSidebarMode === 'float') {
+          sidebar.style.removeProperty('left');
+          sidebar.style.removeProperty('top');
+          sidebar.style.removeProperty('height');
+          sidebar.style.removeProperty('width');
+        }
+        sidebar.removeAttribute('role');
+        sidebar.removeAttribute('aria-labelledby');
+        originals.forEach((marker, node) => marker.after(node));
+        exercise.hidden = true;
+        anki.hidden = false;
+        tasks.hidden = false;
+        delete tasks.dataset.betaWorkspace;
+      }
+      describeExercises(classic);
+      updateGameTabOverflow();
+      renderAsyncTaskSidebar();
+    };
   }
 
   function section(modal) {
@@ -588,7 +1141,7 @@
       } else if (dictionary.parentNode === book) {
         if (book.open) book.close();
         anchor.after(dictionary);
-        dictionary.style.display = 'none';
+        dictionary.style.display = document.querySelector('.right-tab[data-tab="dict"].active') ? '' : 'none';
         showHistory(false);
       }
     };
@@ -684,7 +1237,9 @@
 
     function playTransition(kind, finish) {
       if (transitionActive) return;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+      const transitionKey = 'world-transition-' + kind;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || sessionStorage.getItem(transitionKey)) { finish(); return; }
+      sessionStorage.setItem(transitionKey, '1');
       transitionActive = true;
       const overlay = document.createElement('dialog');
       overlay.className = 'beta-world-transition';
@@ -1226,6 +1781,8 @@
     if (marginalia && panelControls) marginalia.after(panelControls);
     const dictionary = byId('tab-dict');
     if (dictionary) {
+      dictionaryHistoryAnchor = document.createComment('classic dictionary history');
+      byId('dictHistory').before(dictionaryHistoryAnchor);
       dictionary.classList.add('beta-dictionary-page');
       dictionary.querySelector('#dictHistory')?.classList.add('beta-dictionary-history');
       dictionary.querySelector('.dict-input-wrap')?.classList.add('beta-dictionary-search');
@@ -1240,6 +1797,8 @@
     const indexSummary = exerciseIndex.querySelector('summary');
     const gameArea = byId('gameArea');
     const gameTabs = gameArea.querySelector('.game-tabs');
+    const gameTabsAnchor = document.createComment('exercise navigation');
+    gameTabs.before(gameTabsAnchor);
     const optionsLeaf = document.createElement('section');
     optionsLeaf.className = 'beta-book-options-leaf';
     optionsLeaf.hidden = true;
@@ -1264,8 +1823,6 @@
       }
     }
 
-    const gameTabsAnchor = document.createComment('exercise navigation');
-    gameTabs.before(gameTabsAnchor);
     const bankPickers = '[data-beta-bank], #grSettings';
     const foldedPickers = new WeakSet();
     const foldPicker = picker => {
@@ -1461,7 +2018,8 @@
     addBookBinding(layout);
     layout.insertAdjacentHTML('afterbegin', '<div class="beta-book-resting-leaf" aria-hidden="true">' + bookIcon('compass') + '</div>');
     for (const icon of home.querySelectorAll('.home-card .home-ico')) {
-      const name = modeIcons[icon.closest('[data-mode]').dataset.mode];
+      const mode = icon.closest('[data-mode]')?.dataset.mode;
+      const name = mode ? modeIcons[mode] : null;
       if (name) icon.insertAdjacentHTML('beforeend', bookIcon(name));
     }
     initBookNavigation(layout);

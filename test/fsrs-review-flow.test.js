@@ -181,7 +181,7 @@ test('退出网页复习后串行刷新侧栏与学习中心 FSRS 统计', async
   context.document.body.innerHTML = '<div><div id="ankiReviewModal"></div></div><div id="pmAnkiDeck"></div>';
   const refreshes = [];
   context.renderAnkiSidebar = async () => { refreshes.push('sidebar:start'); await Promise.resolve(); refreshes.push('sidebar:end'); };
-  context.renderPracticeAnkiDeck = async () => { refreshes.push('practice:start'); await Promise.resolve(); refreshes.push('practice:end'); };
+  context.renderPracticeStats = async () => { refreshes.push('practice:start'); await Promise.resolve(); refreshes.push('practice:end'); };
   vm.runInContext("webReviewState = { keyHandler: null }", context);
 
   await context.closeWebReview();

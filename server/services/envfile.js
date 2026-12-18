@@ -54,3 +54,4 @@ function readEnvValue(envFile, envKey) {
 }
 
 module.exports = { maskKey, readEnvLines, writeEnvKey, readEnvValue };
+
