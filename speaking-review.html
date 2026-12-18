@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="./">
+  <title>听说答题报告 · AI 英语教练</title>
+  <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=20260829a">
+  <link rel="stylesheet" href="css/reference-report/self.css?v=20261212-source">
+  <link rel="stylesheet" href="css/speaking-review.css?v=20261212-score-detail">
+  <script defer src="js/storage.js?v=33358d3781687d96"></script>
+  <script type="module" src="js/cards/vocabulary.js"></script>
+  <script defer src="js/shanghai-practice-bank.js?v=20261211-speaking-pdf"></script>
+  <script defer src="js/shanghai-2027-exam.js?v=bfb91c5218925b9d"></script>
+  <script defer src="js/speaking-exam-support.js?v=2027-exam-14"></script>
+  <script defer src="js/speaking-paper-bank.js?v=20261212-score-detail"></script>
+  <script defer src="js/speaking-review.js?v=860f388404306d56"></script>
+</head>
+<body class="speaking-review-page">
+  <main class="speaking-report-view report-shell" data-speaking-report="standalone">
+    <div id="report-status" class="report-status" role="status">正在读取本次答题报告…</div>
+    <div id="wrap">
+      <nav class="report-view-links" aria-label="报告视图">
+        <button type="button" data-report-back hidden>返回口语练习</button>
+        <a data-report-other-view>在主应用中查看本次报告</a>
+      </nav>
+      <div id="report-app" hidden>
+      <header class="header report-header">
+        <div class="reportLeft">
+          <h1 class="header-title">听说答题报告</h1>
+          <p id="report-paper-name" class="header-info"></p>
+          <label class="report-history-label avgScore">选择记录 <select id="report-run-select" aria-label="选择答题报告"></select></label>
+          <p id="report-meta" class="dateRange"></p>
+        </div>
+        <div class="reportRight" aria-hidden="true"><div class="cup"><span id="report-grade-badge">—</span></div><div class="star"></div></div>
+        <a id="report-return" class="report-return" href="/english/?version=beta#speaking">返回主应用</a>
+      </header>
+      <nav class="report-tabs" role="tablist" aria-label="答题报告">
+        <button type="button" role="tab" aria-selected="true" data-report-tab="overview">本次反馈</button>
+        <button type="button" role="tab" aria-selected="false" data-report-tab="listening">听力作答</button>
+        <button type="button" role="tab" aria-selected="false" data-report-tab="speaking">口语作答</button>
+        <button type="button" role="tab" aria-selected="false" data-report-tab="vocabulary">生词本</button>
+        <button type="button" role="tab" aria-selected="false" data-report-tab="weakness">薄弱点</button>
+      </nav>
+      <section id="report-panel" class="report-panel report-detail" aria-live="polite"></section>
+      </div>
+    </div>
+    <aside id="selection-tools" class="selection-tools" hidden>
+      <span id="selection-text"></span>
+      <button type="button" id="selection-lookup">划词翻译</button>
+      <button type="button" id="selection-add">加入生词本</button>
+    </aside>
+    <dialog id="report-login" class="report-dialog">
+      <h2>登录后查看个人答题报告</h2>
+      <p>这页的记录、录音与评分仅对原账号开放。试卷题目可在全真模拟入口预览。</p>
+      <form method="dialog"><a href="/english/?version=beta#speaking">前往登录</a><button value="close">关闭</button></form>
+    </dialog>
+  </main>
+</body>
+</html>

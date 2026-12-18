@@ -43,3 +43,4 @@ async function importTavernCard(input) {
     toastMsg('❌ 角色卡导入失败：' + (e.message || '格式不受支持'));
   }
 }
+

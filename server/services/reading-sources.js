@@ -7,8 +7,21 @@ const { Readability } = require('@mozilla/readability');
 const FEEDS = Object.freeze({
   bbc: 'https://feeds.bbci.co.uk/news/world/rss.xml',
   guardian: 'https://www.theguardian.com/world/rss',
+  aljazeera: 'https://www.aljazeera.com/xml/rss/all.xml',
+  npr: 'https://feeds.npr.org/1001/rss.xml',
+  pbs: 'https://www.pbs.org/newshour/feeds/rss/headlines',
+  dw: 'https://rss.dw.com/rdf/rss-en-all',
+  france24: 'https://www.france24.com/en/rss',
+  bbcScience: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml',
+  scienceDaily: 'https://www.sciencedaily.com/rss/all.xml',
+  nature: 'https://www.nature.com/nature.rss',
 });
-const HOSTS = new Set(['feeds.bbci.co.uk', 'www.bbc.co.uk', 'www.bbc.com', 'www.theguardian.com']);
+const HOSTS = new Set([
+  'feeds.bbci.co.uk', 'www.bbc.co.uk', 'www.bbc.com', 'www.theguardian.com',
+  'www.aljazeera.com', 'aljazeera.com', 'feeds.npr.org', 'www.npr.org', 'npr.org',
+  'www.pbs.org', 'pbs.org', 'rss.dw.com', 'www.dw.com', 'dw.com',
+  'www.france24.com', 'www.sciencedaily.com', 'www.nature.com',
+]);
 const MIN_WORDS = 600;
 const MAX_BYTES = 2 * 1024 * 1024;
 const CACHE_MS = 15 * 60 * 1000;
@@ -117,3 +130,4 @@ async function getArticles(source = 'bbc') {
 }
 
 module.exports = { FEEDS, MIN_WORDS, safeUrl, fetchText, parseFeed, extractArticle, loadArticles, getArticles };
+

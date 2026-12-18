@@ -200,3 +200,4 @@ function ankiVocabBackHTML() {
 function ankiVocabTemplates() {
   return { [VOCAB_TEMPLATE]: { Front: ankiVocabQuestionHTML(), Back: ankiVocabBackHTML() } };
 }
+

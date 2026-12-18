@@ -10,7 +10,16 @@
 
 /* ---------- State ---------- */
 let conversation = [];
-let currentLevel = 6;
+// CEFR difficulty scale: A1, A2, B1, B2, C1, C2.
+const CEFR_LEVELS = [
+  { code: 'A1', description: 'beginner English with very simple words and sentences' },
+  { code: 'A2', description: 'elementary English for familiar everyday situations' },
+  { code: 'B1', description: 'intermediate English with clear everyday communication' },
+  { code: 'B2', description: 'upper-intermediate English with natural detail and varied vocabulary' },
+  { code: 'C1', description: 'advanced English with flexible, precise expression' },
+  { code: 'C2', description: 'proficient English with nuanced, sophisticated expression' }
+];
+let currentLevel = 4;
 let currentTopic = 'free';
 const TOPIC_LABELS = { free: '自由发挥', daily: '日常生活', tech: '科技', culture: '文化', travel: '旅行', business: '商业', environment: '环境', health: '健康', entertainment: '娱乐', education: '教育', ielts_s1: '雅思口语 P1', ielts_s2: '雅思口语 P2', ielts_s3: '雅思口语 P3', ielts_w1: '雅思写作 Task1', ielts_w2: '雅思写作 Task2' };
 const TOPIC_ORDER = ['free', 'daily', 'tech', 'culture', 'travel', 'business', 'environment', 'health', 'entertainment', 'education', 'ielts_s1', 'ielts_s2', 'ielts_s3', 'ielts_w1', 'ielts_w2'];
@@ -42,10 +51,11 @@ function agentLog(agent, msg) {
   if (agentRuntimeLog.length > 300) agentRuntimeLog.shift();
 }
 
-// 用户级模型偏好：默认保持 MiniMax M3；自定义 provider 通过服务端
+// 用户级模型偏好。平台默认模型和评分路由由服务端决定；自定义 provider 通过服务端
 // OpenAI-compatible 代理解析，密钥不会进入浏览器或 user_data。
 const LLM_PROVIDER_OPTIONS = Object.freeze({
-  minimax: { label: 'MiniMax', model: 'MiniMax-M3' },
+  aihub8: { label: 'AIHub8', model: 'gpt-6.1-terra', models: ['gpt-6.1-terra'] },
+  minimax: { label: 'MiniMax', model: 'MiniMax-M3.1', models: ['MiniMax-M3', 'MiniMax-M3.1'] },
   openai: { label: 'OpenAI', model: 'gpt-4o-mini' },
   deepseek: { label: 'DeepSeek', model: 'deepseek-chat' },
   qwen: { label: 'Qwen', model: 'qwen-plus' },
@@ -54,9 +64,17 @@ const LLM_PROVIDER_OPTIONS = Object.freeze({
   ollama: { label: 'Ollama', model: 'qwen3:8b' },
   custom: { label: 'Custom OpenAI-compatible', model: '' }
 });
-function validLlmProvider(provider) { return Object.hasOwn(LLM_PROVIDER_OPTIONS, provider) ? provider : 'minimax'; }
+const MINIMAX_MODEL_OPTIONS = Object.freeze(['MiniMax-M3', 'MiniMax-M3.1']);
+function validLlmProvider(provider) { return Object.hasOwn(LLM_PROVIDER_OPTIONS, provider) ? provider : 'aihub8'; }
+
+function normalizeLLMContent(value) {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(part => typeof part === 'string' ? part : (part && (part.text || part.content || ''))).join('');
+  if (value && typeof value === 'object') return String(value.text || value.content || '');
+  return '';
+}
 function llmPreference() {
-  const provider = getSetting('llmProvider', 'minimax');
+  const provider = getSetting('llmProvider', 'aihub8');
   const validProvider = validLlmProvider(provider);
   const visionProvider = getSetting('llmVisionProvider', 'same');
   return {
@@ -227,12 +245,8 @@ async function generateBackstory() {
 
 function buildChatPrompt() {
   const level = currentLevel;
-  let levelDesc;
-  if (level <= 2) levelDesc = 'CET-2 level: simple language.';
-  else if (level <= 4) levelDesc = 'CET-4 level: simple natural English.';
-  else if (level <= 6) levelDesc = 'CET-6 level: natural everyday American English.';
-  else if (level <= 8) levelDesc = 'Post-CET-6: richer vocabulary.';
-  else levelDesc = 'Near-native: sophisticated English.';
+  const cefr = CEFR_LEVELS[Math.max(0, Math.min(CEFR_LEVELS.length - 1, level - 1))] || CEFR_LEVELS[3];
+  const levelDesc = `CEFR ${cefr.code}: ${cefr.description}.`;
 
   // 用户在设置里填写的「回复长度」提示词，默认空（不附加长度限制）
   const lengthGuide = getSetting('responseLengthGuide', '');
@@ -305,36 +319,52 @@ async function callAPI(messages, options) {
   // text/vision preference. Credentials are still resolved server-side.
   const chatPref = options.chat && typeof chatLlmPreference === 'function' ? chatLlmPreference() : null;
   const body = {
-    provider: options.vision ? activeVisionProvider() : (chatPref ? chatPref.provider : activeProvider()),
-    model: (options && options.vision) ? activeVisionModel() : (chatPref ? chatPref.textModel : activeTextModel()),
+    ...(options.grading ? { purpose: 'grading' } : {
+      provider: options.vision ? activeVisionProvider() : (chatPref ? chatPref.provider : activeProvider()),
+      model: options.vision ? activeVisionModel() : (chatPref ? chatPref.textModel : activeTextModel())
+    }),
     messages: (options && options.vision) ? buildVisionMessages(messages) : messages,
     temperature: options.temperature ?? 0.8,
     max_tokens: options.maxTokens ?? 3200
   };
+  // null explicitly opts out of the app's output cap; undefined keeps legacy defaults.
+  if (options.maxTokens === null) delete body.max_tokens;
   // 翻译/词典场景禁用思考模式
   if (options.thinking !== undefined) body.thinking = options.thinking;
+  if (options.reasoningEffort !== undefined) body.reasoning_effort = options.reasoningEffort;
   // Use backend proxy (same-origin) to avoid CORS issues
   const proxyUrl = (BACKEND_URL || '') + '/api/proxy/chat';
-  const res = await fetch(proxyUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    signal: options.signal,
-    body: JSON.stringify(body)
-  });
-  if (!res.ok) {
-    let detail = '';
-    try { detail = await res.text(); } catch(e) {}
-    throw new Error('API error ' + res.status + ': ' + detail);
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({
+    type: options.taskType || (options.grading ? 'grading' : options.chat ? 'chat' : 'ai'),
+    label: options.taskLabel || (options.grading ? '评分请求' : options.chat ? '对话请求' : 'AI 请求'),
+    stage: '请求模型'
+  }) : null;
+  try {
+    const res = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      signal: options.signal,
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = await res.text(); } catch(e) {}
+      throw new Error('API error ' + res.status + ': ' + detail);
+    }
+    const data = await res.json();
+    const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
+    const content = normalizeLLMContent(msg.content);
+    const thinking = msg.reasoning_content || msg.thinking || '';
+    lastRawResponse = content;
+    lastThinking = thinking || '';
+    lastApiError = null;
+    llmLog('call', { ...body, model: res.headers?.get?.('X-AI-Model') || data.model || body.model }, content, thinking);
+    if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '模型已返回');
+    return content;
+  } catch (error) {
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, error);
+    throw error;
   }
-  const data = await res.json();
-  const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
-  const content = msg.content || '';
-  const thinking = msg.reasoning_content || msg.thinking || '';
-  lastRawResponse = content;
-  lastThinking = thinking || '';
-  lastApiError = null;
-  llmLog('call', body, content, thinking);
-  return content;
 }
 
 function buildApiMessages() {
@@ -409,7 +439,7 @@ const AudioManager = (function () {
   function destroySession(s, reason, restoreMusic) {
     if (!s) return;
     try { s.audio.onended = null; s.audio.onerror = null; s.audio.pause(); } catch (e) {}
-    try { URL.revokeObjectURL(s.url); } catch (e) {}
+    if (s.url) { try { URL.revokeObjectURL(s.url); } catch (e) {} }
     if (restoreMusic) resumeMusic();
     if (typeof s.onDone === 'function') {
       try { s.onDone(reason); } catch (e) {}
@@ -451,5 +481,21 @@ const AudioManager = (function () {
 
   function isSpeaking() { return !!(session && session.audio && !session.audio.paused); }
 
-  return { speakBlob, stopSpeech, isSpeaking };
+  // The listening player owns its source and position. This only coordinates audio.
+  function claimPlayer(audio) {
+    if (session?.audio === audio) return;
+    const old = session;
+    session = { audio };
+    destroySession(old, 'replaced', false);
+    duckMusic();
+  }
+
+  function releasePlayer(audio) {
+    if (session?.audio !== audio) return;
+    session = null;
+    resumeMusic();
+  }
+
+  return { speakBlob, stopSpeech, isSpeaking, claimPlayer, releasePlayer };
 })();
+
