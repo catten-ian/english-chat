@@ -30,6 +30,13 @@ async function checkReview() {
     browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined});
     const page = await browser.newPage({viewport:{width:1280,height:800}});
     page.setDefaultTimeout(9500);
+    // The deployed Stable route is mounted at /english/. Mirror the reverse
+    // proxy locally so the full-exam page's channel-relative asset base works.
+    await page.route(url + '/english/**', route => {
+      const target = new URL(route.request().url());
+      target.pathname = target.pathname.replace(/^\/english(?=\/)/, '');
+      return route.continue({url:target.href});
+    });
     const capture = async name => {
       if (process.env.QA_SCREENSHOTS) await page.screenshot({path:join(process.env.QA_SCREENSHOTS,name+'.png')});
     };
