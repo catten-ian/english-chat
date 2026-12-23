@@ -30,6 +30,13 @@ async function checkReview() {
     browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined});
     const page = await browser.newPage({viewport:{width:1280,height:800}});
     page.setDefaultTimeout(9500);
+    // The deployed Stable route is mounted at /english/. Mirror the reverse
+    // proxy locally so the full-exam page's channel-relative asset base works.
+    await page.route(url + '/english/**', route => {
+      const target = new URL(route.request().url());
+      target.pathname = target.pathname.replace(/^\/english(?=\/)/, '');
+      return route.continue({url:target.href});
+    });
     const capture = async name => {
       if (process.env.QA_SCREENSHOTS) await page.screenshot({path:join(process.env.QA_SCREENSHOTS,name+'.png')});
     };
@@ -199,6 +206,7 @@ async function checkReview() {
     await page.setViewportSize({width:1280,height:800});
     await page.evaluate(()=>showHome());
     await page.click('#homePage [data-mode=practice]:visible');
+    await page.waitForFunction(()=>!document.querySelector('#practiceArea')?.hasAttribute('aria-busy'));
     await page.click('#pmPaneReview [data-action=open-review-options]');
     const settings = page.locator('.schedule-options');
     await settings.getByLabel('牌组',{exact:true}).selectOption('Words');
@@ -306,6 +314,7 @@ async function checkReview() {
     page.once('dialog',d=>d.accept());
     await page.locator('.cb header').getByRole('button',{name:'返回',exact:true}).click();
     await page.click('.wr-bar [data-action=close-web-review]');
+    await page.locator('[data-review-mode=window]:visible').waitFor();
     await page.click('[data-review-mode=window]:visible');
     await page.locator('.wr-shell[data-mode=window]').waitFor();
     await page.setViewportSize({width:390,height:844});
