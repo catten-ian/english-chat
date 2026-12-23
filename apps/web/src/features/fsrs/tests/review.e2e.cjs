@@ -207,6 +207,8 @@ async function checkReview() {
     await page.evaluate(()=>showHome());
     await page.click('#homePage [data-mode=practice]:visible');
     await page.waitForFunction(()=>!document.querySelector('#practiceArea')?.hasAttribute('aria-busy'));
+    // Deck stats load after mode activation and move the settings button.
+    await page.locator('#pmAnkiDeck .pm-deck-title').filter({hasText:'网页 FSRS'}).waitFor();
     await page.click('#pmPaneReview [data-action=open-review-options]');
     const settings = page.locator('.schedule-options');
     await settings.getByLabel('牌组',{exact:true}).selectOption('Words');
@@ -314,8 +316,10 @@ async function checkReview() {
     page.once('dialog',d=>d.accept());
     await page.locator('.cb header').getByRole('button',{name:'返回',exact:true}).click();
     await page.click('.wr-bar [data-action=close-web-review]');
-    await page.locator('[data-review-mode=window]:visible').waitFor();
-    await page.click('[data-review-mode=window]:visible');
+    await page.locator('.wr-shell').waitFor({state:'detached'});
+    // Window review starts in the sidebar, which collapses at mobile widths.
+    if (!await page.locator('#sidebar.open').count()) await page.click('#sidebarToggle');
+    await page.click('#sidebar.open [data-review-mode=window]');
     await page.locator('.wr-shell[data-mode=window]').waitFor();
     await page.setViewportSize({width:390,height:844});
     await page.click('.wr-bar [data-action=browse-review-cards]');
