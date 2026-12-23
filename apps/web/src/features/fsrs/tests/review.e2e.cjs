@@ -206,6 +206,7 @@ async function checkReview() {
     await page.setViewportSize({width:1280,height:800});
     await page.evaluate(()=>showHome());
     await page.click('#homePage [data-mode=practice]:visible');
+    await page.waitForFunction(()=>!document.querySelector('#practiceArea')?.hasAttribute('aria-busy'));
     await page.click('#pmPaneReview [data-action=open-review-options]');
     const settings = page.locator('.schedule-options');
     await settings.getByLabel('牌组',{exact:true}).selectOption('Words');
