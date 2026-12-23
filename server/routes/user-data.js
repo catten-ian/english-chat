@@ -61,7 +61,8 @@ async function dbKey(req, res, key) {
       db.exec('BEGIN IMMEDIATE');
       try {
         const row = db.prepare('SELECT value FROM user_data WHERE user_id=? AND key=?').get(uid,key);
-        const match = req.headers['if-match'];
+        // A proxy can turn our quoted collection version into a weak ETag.
+        const match = req.headers['if-match']?.replace(/^W\/(?=")/, '');
         if (match && match !== revision(row?.value) && row?.value !== text) {
           db.exec('ROLLBACK');
           return sendJson(res,409,{ error:'revision_conflict', key },req);
