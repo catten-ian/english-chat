@@ -207,6 +207,8 @@ async function checkReview() {
     await page.evaluate(()=>showHome());
     await page.click('#homePage [data-mode=practice]:visible');
     await page.waitForFunction(()=>!document.querySelector('#practiceArea')?.hasAttribute('aria-busy'));
+    // Deck stats load after mode activation and move the settings button.
+    await page.locator('#pmAnkiDeck .pm-deck-title').filter({hasText:'网页 FSRS'}).waitFor();
     await page.click('#pmPaneReview [data-action=open-review-options]');
     const settings = page.locator('.schedule-options');
     await settings.getByLabel('牌组',{exact:true}).selectOption('Words');
