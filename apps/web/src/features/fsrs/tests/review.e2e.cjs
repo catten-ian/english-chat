@@ -314,8 +314,7 @@ async function checkReview() {
     page.once('dialog',d=>d.accept());
     await page.locator('.cb header').getByRole('button',{name:'返回',exact:true}).click();
     await page.click('.wr-bar [data-action=close-web-review]');
-    await page.click('#homePage [data-mode=practice]:visible');
-    await page.waitForFunction(()=>!document.querySelector('#practiceArea')?.hasAttribute('aria-busy'));
+    await page.locator('[data-review-mode=window]:visible').waitFor();
     await page.click('[data-review-mode=window]:visible');
     await page.locator('.wr-shell[data-mode=window]').waitFor();
     await page.setViewportSize({width:390,height:844});
