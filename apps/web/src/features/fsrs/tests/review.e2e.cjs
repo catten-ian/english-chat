@@ -314,8 +314,10 @@ async function checkReview() {
     page.once('dialog',d=>d.accept());
     await page.locator('.cb header').getByRole('button',{name:'返回',exact:true}).click();
     await page.click('.wr-bar [data-action=close-web-review]');
-    await page.locator('[data-review-mode=window]:visible').waitFor();
-    await page.click('[data-review-mode=window]:visible');
+    await page.locator('.wr-shell').waitFor({state:'detached'});
+    // Window review starts in the sidebar, which collapses at mobile widths.
+    if (!await page.locator('#sidebar.open').count()) await page.click('#sidebarToggle');
+    await page.click('#sidebar.open [data-review-mode=window]');
     await page.locator('.wr-shell[data-mode=window]').waitFor();
     await page.setViewportSize({width:390,height:844});
     await page.click('.wr-bar [data-action=browse-review-cards]');
