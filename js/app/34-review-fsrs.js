@@ -166,6 +166,21 @@ async function webReviewCommitNative(rating) {
     st.committing = false;
     if (st !== webReviewState) return;
     dbg('NATIVE_SCHEDULER_ANSWER', e.message);
+    if (e.status === 409 || e.code === 'conflict') {
+      toastMsg('卡片已被其他窗口更新，正在刷新队列');
+      try {
+        const response = await nativeSchedulerDueCards({ limit: st.total || 2000 });
+        if (st !== webReviewState) return;
+        st.nativeCards = Array.isArray(response?.data) ? response.data : [];
+        st.nativeIndex = -1;
+        st.nativePendingEvent = null;
+        st.queueStats = webReviewQueueCounts(st.nativeCards);
+        fetchNextWebReviewCard();
+        return;
+      } catch (refreshError) {
+        e = refreshError;
+      }
+    }
     const modal = document.getElementById('ankiReviewModal');
     const res = modal && modal.querySelector('#wrResult');
     if (res) {

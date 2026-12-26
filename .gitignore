@@ -28,6 +28,7 @@ data/
 _archive/
 *.m4a
 music/
+scheduler_runtime/
 
 # Scratch
 history.txt
@@ -54,3 +55,10 @@ game/public/assets/characters/task.json
 .tmp-pdf-pages/
 js/cards/
 apps/web/*.tsbuildinfo
+
+.deploy-*
+.online-*
+.tmp-*
+.dev-index.deploy.html
+output/
+tmp-*

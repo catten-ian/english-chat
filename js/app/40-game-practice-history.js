@@ -197,7 +197,8 @@ function openGamePracticeRecord(id, reveal = true, restoreMain = false) {
   const source = record.type === 'listening' ? listeningTranscriptMarkup(gamePracticeListeningTranscript(record))
     : record.passage ? '<details><summary>' + (record.type === 'speaking' ? '查看口语题目' : '查看原文') +
     '</summary><div class="qg-review-row">' + gamePracticeText(record.passage) + '</div></details>' : '';
-  const speaking = record.grade ? renderSpeakingGrade(record.grade) : '';
+  const task = record.type === 'speaking' && record.exerciseId && speakingTaskForExercise(questionBankEntries('speaking'), record.exerciseId);
+  const speaking = record.type === 'speaking' && record.grade ? renderSpeakingGrade(record.grade, null, task) : '';
   const choices = options => Array.isArray(options) && options.length
     ? '<details><summary>查看选项</summary><ul>' + options.map(option => '<li>' + gamePracticeText(option) + '</li>').join('') + '</ul></details>' : '';
   const rows = (record.rows || []).map(row => '<div class="qg-review-row"><b class="' + (row.correct ? 'qg-correct' : 'qg-error') + '">' + (row.correct ? '✓' : '✗') + ' 第 ' + esc(row.number) + ' 题</b>' +

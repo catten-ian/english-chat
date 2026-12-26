@@ -115,7 +115,16 @@ test('真实服务进程会输出结构化请求日志（id/路径/状态/耗时
     // 极短的事件循环间隔；给结构化请求日志一个确定的可见性窗口。
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.ok(fs.existsSync(logFile), '服务应写请求日志文件');
-    const lines = readJsonl(logFile);
+    // Startup output plus the two probes can cross the deliberately small
+    // child-process rotation threshold inherited from this test. Search the
+    // active file and retained rotated files so the assertion is about the
+    // request log, not which rotation currently holds it.
+    const logDir = path.dirname(logFile);
+    const logFiles = fs.readdirSync(logDir)
+      .filter(name => /^server\.log(?:\.\d+)?$/.test(name))
+      .sort()
+      .map(name => path.join(logDir, name));
+    const lines = logFiles.flatMap(readJsonl);
     const health = lines.find(l => l.path === '/api/health');
     assert.ok(health, '应记录 /api/health 请求');
     assert.match(health.id, /^[0-9a-f]{12}$/);

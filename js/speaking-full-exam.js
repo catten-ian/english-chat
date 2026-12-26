@@ -54,9 +54,7 @@
   // C–F also contain question material, so keep their original question audio.
   const videoReplacesFirstAudio = new Set([0, 1]);
   const navigatorPanel = document.querySelector('#exam-navigation');
-  const appVersion = /^(beta|dev)$/.test(new URLSearchParams(location.search).get('version') || '')
-    ? new URLSearchParams(location.search).get('version')
-    : location.pathname.startsWith('/english-dev/') ? 'dev' : 'beta';
+  const appVersion = speakingAppVersion();
   let setup;
   let live;
   let trialOutput;
@@ -1435,11 +1433,11 @@
     try {
       const controller = preload?.controller || new AbortController();
       view = {
-        ...audioView(controller, preload?.sound), root: content, owner: currentUser(),
+        ...audioView(controller, preload?.sound), root: content, owner: currentUser(), assessmentProfile: 'full-mock',
         id: resumed?.id || betaRevisionId(), timestamp: resumed?.timestamp || Date.now(),
         savedAt: resumed?.updatedAt || 0, closeRunId: setup.closeRunId,
         mode: setup.mode, paperId: selectedPaperId, listeningId: listening?.id ?? null,
-        scorer: resumed?.scorer || getSetting('speakingScorer', 'dual'),
+        scorer: 'dual',
         choices: Array.from({ length: listening?.questions.length || 0 }, (_, index) => resumed?.choices?.[index] ?? null),
         nextListening: point?.nextListening ?? 0, nextOral: point?.nextOral ?? 0, listeningComplete: Boolean(resumed?.listeningComplete),
         listeningStage: point?.listeningStage || 'preview',
@@ -1476,7 +1474,6 @@
         await preloading;
         view.failedMedia = preload.failedMedia || [];
       }
-      if (!Object.prototype.hasOwnProperty.call(SPEAKING_SCORERS, view.scorer)) view.scorer = 'dual';
       await audioReady;
       setScreen('loading', '加载资源');
       setPhase();
@@ -1509,7 +1506,7 @@
       await countdown(view, '', 1.5, view.controller.signal, false);
       view.started = true;
       saveRun(view);
-      if (abandonedAnswers.length) queueMissingExamGrades(view, abandonedAnswers, closeRun.scorer || view.scorer);
+      if (abandonedAnswers.length) queueMissingExamGrades(view, abandonedAnswers);
       if (view.mode !== 'speaking' && !view.listeningComplete) {
         if (view.nextListening === 0 && view.listeningStage !== 'question') {
           const recordedOpening = view.paperId === latest?.paperId;
@@ -1793,7 +1790,7 @@
     const restoredPaper = speakingPaperTasks(window.SHANGHAI_PRACTICE_BANK.speaking, restoredPaperId);
     const restoredListening = run.mode === 'speaking' ? null :
       bank.listening.find(item => item.id === run.listeningId) || listeningForPaper(restoredPaperId);
-    const view = { ...run, owner, savedAt: run.updatedAt, paper: restoredPaper.length ? restoredPaper : paper,
+    const view = { ...run, owner, assessmentProfile: 'full-mock', savedAt: run.updatedAt, paper: restoredPaper.length ? restoredPaper : paper,
       nextListening: run.checkpoint?.nextListening, nextOral: run.checkpoint?.nextOral,
       listeningStage: run.checkpoint?.listeningStage,
       recordingIds: run.recordings, flaggedQuestions: new Set(run.flaggedQuestions || []),
@@ -1919,9 +1916,7 @@
       (mode !== 'speaking' ? '<details><summary>查看听力作答</summary><ol>' + answers + '</ol></details>' : '') + (view.answers.length ?
       '<div class="exam-actions"><label>口语作答 <select id="exam-recordings">' + view.answers.map((answer, index) =>
         '<option value="' + index + '">' + esc(answer.task.title) + '</option>').join('') + '</select></label>' +
-      '<label>评分方式 <select id="exam-scorer">' + Object.entries(SPEAKING_SCORERS).map(([key, label]) =>
-        '<option value="' + key + '"' + (key === view.scorer ? ' selected' : '') + '>' + label + '</option>').join('') +
-      '</select></label></div><audio id="speakingPreview" controls hidden></audio>' +
+      '<span>讯飞＋驰声双评</span></div><audio id="speakingPreview" controls hidden></audio>' +
       '<div class="exam-actions"><button id="exam-grade" type="button">评分本题</button><button id="exam-grade-all" class="exam-secondary" type="button">评分全部口语</button></div>' +
       '<p id="exam-paper-score" role="status"></p><div id="exam-feedback" class="exam-score" aria-live="polite"></div>' : '') +
       '<div class="exam-actions">' + (suspended && saved && fullExamCheckpoint(view, view.paper, questions.length) &&
@@ -1937,7 +1932,6 @@
     });
     if (!view.answers.length) return;
     const selection = content.querySelector('#exam-recordings');
-    const scorer = content.querySelector('#exam-scorer');
     const one = content.querySelector('#exam-grade');
     const all = content.querySelector('#exam-grade-all');
     const feedback = content.querySelector('#exam-feedback');
@@ -1951,7 +1945,6 @@
         grade ? renderSpeakingGrade(grade) : view.answer.blob ? '' : '<p>录音保存在作答时使用的浏览器。</p>';
       one.disabled = busy || !view.answer.blob;
       all.disabled = busy || !view.answers.some(answer => answer.blob);
-      scorer.disabled = busy;
       if (!busy) {
         const scores = view.answers.map(answer => (speakingJobs.get(speakingJobKey(view, answer, view.scorer))?.grade || speakingSavedGrade(answer, view.scorer))?.overall).filter(Number.isFinite);
         const pending = view.examGradePending || view.answers.some(answer => speakingJobs.get(speakingJobKey(view, answer, view.scorer))?.status === 'pending');
@@ -1961,12 +1954,6 @@
     };
     const select = () => { view.answer = view.answers[Number(selection.value)]; speakingPreview(view, view.answer.blob); view.onReview(); };
     selection.addEventListener('change', select);
-    scorer.addEventListener('change', () => {
-      view.scorer = scorer.value;
-      setSetting('speakingScorer', view.scorer);
-      saveRun(view);
-      view.onReview();
-    });
     async function grade(batch) {
       busy = true;
       view.onReview();

@@ -311,7 +311,7 @@ async function clozeNext(generate = false) {
   const version = ++clRequestVersion;
   if (currentMode === 'game' && currentGameTab === 'cloze') resetAnalysisForMode('game');
   if (!generate && typeof questionBankEntries === 'function') {
-    const entries = questionBankEntries('eleven-ten');
+    const entries = typeof questionGamePracticeEntries === 'function' ? questionGamePracticeEntries('eleven-ten') : questionBankEntries('eleven-ten');
     const selected = getSetting('questionGameElevenTenSelection', '');
     const item = pendingElevenTenBankItem || entries.find(row => row.id === selected) || entries[0];
     pendingElevenTenBankItem = null;

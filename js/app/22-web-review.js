@@ -102,6 +102,7 @@ function startWebReview(limit, mode = 'full') {
 }
 
 function webReviewDeckMatches(cardData) {
+  if (webReviewState?.native) return true;
   const deck = String(cardData && cardData.deckName || '');
   const base = ankiBaseDeck();
   const decks = [base, base + '::薄弱点', base + '::词汇', base + '::纠错', base + '::拓展'];

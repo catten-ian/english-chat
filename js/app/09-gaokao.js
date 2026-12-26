@@ -68,13 +68,12 @@ function questionBankSearchTerms(query) {
   const terms = value.toLowerCase().split(/\s+/).filter(Boolean);
   terms.error = '';
   terms.regex = null;
-  // Keep ordinary keyword search unchanged. A slash-delimited expression is
-  // opt-in so punctuation in a literal query never unexpectedly becomes regex.
   const match = /^\/((?:\\.|[^/])*)\/([a-z]*)$/isu.exec(value);
   if (match && typeof betaPracticeEnabled === 'function' && betaPracticeEnabled()) {
-    if (/[^imsu]/i.test(match[2]) || new Set(match[2].toLowerCase()).size !== match[2].length) terms.error = '正则仅支持不重复的 i、m、s、u 标志';
+    const flags = match[2];
+    if (/[^imsu]/i.test(flags) || new Set(flags.toLowerCase()).size !== flags.length) terms.error = '正则仅支持不重复的 i、m、s、u 标志';
     else {
-      try { terms.regex = new RegExp(match[1], match[2]); }
+      try { terms.regex = new RegExp(match[1], flags); }
       catch (error) { terms.error = '正则表达式无效：' + error.message; }
     }
   }
@@ -84,12 +83,10 @@ function questionBankSearchTerms(query) {
 function questionBankMatches(terms, ...values) {
   if (terms.error) return false;
   if (!terms.length) return true;
-  const content = values.flat(2).filter(value => typeof value === 'string' || typeof value === 'number')
-    .join(' ').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
-  if (terms.regex) {
-    terms.regex.lastIndex = 0;
-    return terms.regex.test(content);
-  }
+  const raw = values.flat(2).filter(value => typeof value === 'string' || typeof value === 'number')
+    .join(' ').normalize('NFKC').replace(/\s+/g, ' ');
+  if (terms.regex) { terms.regex.lastIndex = 0; return terms.regex.test(raw); }
+  const content = raw.toLowerCase();
   return terms.every(term => content.includes(term));
 }
 

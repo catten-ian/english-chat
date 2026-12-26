@@ -67,7 +67,7 @@ test('Baoshan simulation checks trial, records every timed task and saves each a
     vm.runInContext(readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
   }
   assert.ok(actions.has('speaking-grade-answer'));
-  assert.ok(actions.has('speaking-scorer'));
+  assert.ok(!actions.has('speaking-scorer'));
   const view = vm.runInContext(`
     playSpeakingClips = async (view, clips) => { trace.push(['play', ...clips.filter(Boolean).map(clip => clip.file)]); };
     speakingPromptMarkup = () => '';
@@ -280,7 +280,7 @@ test('starting a new attempt keeps the abandoned checkpoint report and queues it
   const start = full.slice(full.indexOf('async function start()'), full.indexOf('\n  async function loadSpeakingExamMedia'));
   assert.match(start, /speakingExamRestartGradeSource\(betaRevisionRows\(historyKey\), setup\.closeRunId/);
   assert.match(start, /abandonedAnswers = await loadStoredAnswers\(view, closeRun\.recordings\)/);
-  assert.match(start, /saveRun\(view\);\s*if \(abandonedAnswers\.length\) queueMissingExamGrades\(view, abandonedAnswers, closeRun\.scorer \|\| view\.scorer\)/);
+  assert.match(start, /saveRun\(view\);\s*if \(abandonedAnswers\.length\) queueMissingExamGrades\(view, abandonedAnswers\)/);
 
   const save = full.slice(full.indexOf('function saveRun(view)'), full.indexOf('\n  async function loadStoredAnswers'));
   assert.match(save, /item\.id === view\.closeRunId\s*\? \{ \.\.\.item, abandonedAt: savedAt, checkpoint: null, updatedAt: savedAt \}/);

@@ -219,7 +219,7 @@ async function restoreSpeakingExamRun(view, id) {
     view.lastExitAt = run.lastExitAt || null;
     view.answer = null;
     view.answers = answers.filter(Boolean);
-    view.scorer = Object.hasOwn(SPEAKING_SCORERS, run.scorer) ? run.scorer : view.scorer;
+    view.scorer = 'dual';
     renderSpeakingExamReview(view);
   } finally { view.busy = false; updateSpeakingReview(view); }
 }

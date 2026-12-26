@@ -7,20 +7,20 @@
 <meta charset="UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<base href="/english-dev/">
+<base href="./">
 
 <title>AI 英语对话教练 · Speak with AI</title>
 
 <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 <link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 
-<link rel="stylesheet" href="css/style.css?v=2910726dbd7ed52d">
+<link rel="stylesheet" href="css/style.css?v=1e5ad2d0c0661741">
 <link rel="stylesheet" href="css/world-game.css?v=e3f7451200552c6e">
 <link rel="stylesheet" href="css/beta-practice.css?v=56ba85f8933e717c">
 
 <link rel="stylesheet" href="vendor/katex/katex.min.css?v=717bc9ae7853b61f">
 
-<link rel="stylesheet" href="css/beta-appearance.css?v=3dfae250e5d128b9">
+<link rel="stylesheet" href="css/beta-appearance.css?v=aa3ed63cf3a19813">
 <script defer src="js/beta-appearance.js?v=4b9e6c10b6ad4af1"></script>
 <link rel="stylesheet" href="css/review.css?v=e782c89d89035f04">
 <script defer src="js/review-shell.js?v=385e2f790a69951f"></script>
@@ -128,7 +128,7 @@
 
     <div class="home-grid">
 
-      <a id="beta-full-exam-home" class="home-card home-card-featured home-card-link" href="speaking-exam.html?version=dev" aria-label="查看上海高考英语听说全真模拟题型和试卷">
+      <a id="beta-full-exam-home" class="home-card home-card-featured home-card-link" href="speaking-exam.html?version=beta" aria-label="查看上海高考英语听说全真模拟题型和试卷">
         <div class="home-ico home-exam-mark" aria-hidden="true">高考<br>全真</div>
         <div class="home-name">上海听说全真模拟</div>
         <div class="home-desc">按完整试卷体验听力与口语流程。现在即可查看题型与试卷，登录后开始练习。</div>
@@ -138,7 +138,7 @@
 
       <button class="home-card home-card-featured" data-mode="chat" data-action="switch-mode" type="button">
 
-        <div class="home-ico"><img class="home-ico-img" src="img/icons/chat.jpg?v=9449fee851b9aeba" alt=""></div>
+        <div class="home-ico"><img class="home-ico-img" src="img/icons/chat.jpg" alt=""></div>
 
         <div class="home-name">CHAT</div>
 
@@ -148,7 +148,7 @@
 
       <button class="home-card" data-mode="reading" data-action="switch-mode" type="button">
 
-        <div class="home-ico"><img class="home-ico-img" src="img/icons/reading.jpg?v=e890a279a924da27" alt=""></div>
+        <div class="home-ico"><img class="home-ico-img" src="img/icons/reading.jpg" alt=""></div>
 
         <div class="home-name">READING</div>
 
@@ -158,7 +158,7 @@
 
       <button class="home-card" data-mode="practice" data-action="switch-mode" type="button">
 
-        <div class="home-ico"><img class="home-ico-img" src="img/icons/practice.jpg?v=d8f4bad25aa4d9b9" alt=""></div>
+        <div class="home-ico"><img class="home-ico-img" src="img/icons/practice.jpg" alt=""></div>
 
         <div class="home-name">学习中心</div>
 
@@ -168,7 +168,7 @@
 
       <button class="home-card" data-mode="writing" data-action="switch-mode" type="button">
 
-        <div class="home-ico"><img class="home-ico-img" src="img/icons/writing.jpg?v=7f5f708570eb59fd" alt=""></div>
+        <div class="home-ico"><img class="home-ico-img" src="img/icons/writing.jpg" alt=""></div>
 
         <div class="home-name">WRITING</div>
 
@@ -178,7 +178,7 @@
 
       <button class="home-card" data-mode="translation" data-action="switch-mode" type="button">
 
-        <div class="home-ico"><img class="home-ico-img" src="img/icons/translation.jpg?v=4e5d7bb6e33b8589" alt=""></div>
+        <div class="home-ico"><img class="home-ico-img" src="img/icons/translation.jpg" alt=""></div>
 
         <div class="home-name">TRANSLATION</div>
 
@@ -188,7 +188,7 @@
 
       <button class="home-card" data-mode="game" data-action="switch-mode" type="button">
 
-        <div class="home-ico"><img class="home-ico-img" src="img/icons/game.jpg?v=6006af3e8680994c" alt=""></div>
+        <div class="home-ico"><img class="home-ico-img" src="img/icons/game.jpg" alt=""></div>
 
         <div class="home-name">GAME</div>
 
@@ -1039,12 +1039,12 @@
 
 <script src="js/tavern-card.js?v=e258dcfc327dfbc4"></script>
 
-<script src="js/shgaoka_bank.js?v=4c38b77151f12cbb"></script>
+<script src="js/shgaoka_bank.js?v=6ed628c927a267ca"></script>
 <script src="js/shanghai-practice-bank.js?v=d919fa98eaa53479"></script>
 <script src="js/shanghai-2027-exam.js?v=71359349a4672752"></script>
 <script src="js/summary-bank.js?v=c6dd6503c548139c"></script>
 
-<script src="js/storage.js?v=453ab53c23a3e567"></script>
+<script src="js/storage.js?v=863ab0798e13bc4b"></script>
 
 <!-- app.js 已按领域拆分到 js/app/。
      顺序不可调整：存在顶层 IIFE、事件绑定与 const 声明的执行顺序依赖。
@@ -1053,24 +1053,24 @@
 <script src="js/app/02-agents.js?v=8eb25e3b12138d01"></script>
 <script src="js/app/03-parse.js?v=f4934c65ae781681"></script>
 <script src="js/app/04-chat-tree.js?v=b623d574e2627c09"></script>
-<script src="js/app/05-chat-view.js?v=120b5a687126d01f"></script>
-<script src="js/app/06-anki.js?v=238b06937968cf5e"></script>
-<script src="js/app/07-chat-actions.js?v=b038767c2aaa2f2b"></script>
+<script src="js/app/05-chat-view.js?v=f4ddc1429fd18122"></script>
+<script src="js/app/06-anki.js?v=b950d43b31817ac9"></script>
+<script src="js/app/07-chat-actions.js?v=2d8d2fb4ed7a2e00"></script>
 <script type="module" src="js/cards/vocabulary.js?v=a2bfc15dbdafb2ae"></script>
 <script type="module" src="js/cards/translation.js?v=bb67e50e649546a9"></script>
 <script type="module" src="js/cards/reading.js?v=5762baf7af24efae"></script>
-<script src="js/app/08-selection.js?v=fd3bd4d4a4733da6"></script>
+<script src="js/app/08-selection.js?v=909f158009d3479b"></script>
 <script src="js/app/09-gaokao.js?v=2edddbef52447b1b"></script>
 <script src="js/app/10-dictionary.js?v=27579a13a8506b6f"></script>
-<script src="js/app/11-ui-panels.js?v=aeaae68551458b89"></script>
-<script src="js/app/12-settings.js?v=96230dd0109e2f68"></script>
+<script src="js/app/11-ui-panels.js?v=c939f0beefe22932"></script>
+<script src="js/app/12-settings.js?v=0430da90a116e88c"></script>
 <script src="js/app/13-banks.js?v=5e560c8432ad71be"></script>
-<script src="js/shanghai_exam_bank.js?v=dd30aa4cb988ae30"></script>
-<script src="js/app/14-music.js?v=00cd8dbf46002813"></script>
+<script src="js/shanghai_exam_bank.js?v=bec5ff4e42d8f4d4"></script>
+<script src="js/app/14-music.js?v=7bd00a9821069e63"></script>
 <script src="js/app/15-modes.js?v=d6cf114cb5fa6922"></script>
-<script src="js/app/16-reading.js?v=d6b5112d54f6780d"></script>
-<script src="js/app/17-practice.js?v=f4ce64ce14c6a6ca"></script>
-<script src="js/app/18-games.js?v=55cbe8c8d2b9669b"></script>
+<script src="js/app/16-reading.js?v=691ed8cf71a0a370"></script>
+<script src="js/app/17-practice.js?v=3601dfe275cabffe"></script>
+<script src="js/app/18-games.js?v=107b2a6c0f24cc39"></script>
 <script src="js/app/19-init.js?v=d70c5121bd5dd90e"></script>
 <script src="js/app/20-progress.js?v=481270ef907eb5a6"></script>
 <script src="js/app/21-anki-tasks.js?v=7d67215318cd87f3"></script>
@@ -1082,32 +1082,32 @@
 <script src="js/app/27-strategist.js?v=66e917cad51a33b8"></script>
 <script src="js/app/28-reading-exports.js?v=ce99fb7f3656ea26"></script>
 <script src="js/app/29-provider-settings.js?v=4dcac11748cc864e"></script>
-<script src="js/app/30-admin.js?v=48e9c3c9baed48fe"></script>
+<script src="js/app/30-admin.js?v=7781951f8bc6f120"></script>
 <script src="js/app/31-chat-modes.js?v=eead33c4cc08a8d7"></script>
 <script src="js/app/32-settings-import.js?v=9c0d11b08b25ee65"></script>
-<script src="js/app/33-translation-stats.js?v=41c0ce7b806f1b2a"></script>
+<script src="js/app/33-translation-stats.js?v=8d54cecf7bb33b5f"></script>
 <script src="js/app/34-review-fsrs.js?v=4a5871b074d8ec26"></script>
 <script src="js/app/35-vocab-actions.js?v=a643beb65cf71286"></script>
 <script src="js/app/36-anki-quality.js?v=9bd34eb0c326efca"></script>
-<script src="js/app/37-translation-grading.js?v=35116132b1768375"></script>
-<script src="js/world-game.js?v=428389fde559e685"></script>
+<script src="js/app/37-translation-grading.js?v=bcaed3eb4ae63086"></script>
+<script src="js/world-game.js?v=21e295bbd8e10c7f"></script>
 <script src="js/app/38-game-summary.js?v=d7acf4f6d7cd563d"></script>
 <script src="js/listening-bank.js?v=0b4c97a2d2600be2"></script>
-<script src="js/app/39-question-banks.js?v=1549899e9f467cf0"></script>
+<script src="js/app/39-question-banks.js?v=0e7a55c1ede420f9"></script>
 <script src="js/app/40-game-practice-history.js?v=a26263f4d46f1036"></script>
 <script src="js/app/41-beta-practice.js?v=a5017cf43ab9de72"></script>
 <script src="js/app/42-beta-reading.js?v=1533f7c5831f6b3b"></script>
 <script src="js/beta-reading-bank.js?v=f07138480055a251"></script>
 <script src="js/app/43-beta-revisions.js?v=42afd0d5a3e81aaa"></script>
 <script src="js/app/44-beta-paper.js?v=ca02ab7e475a9ba3"></script>
-<script src="js/app/45-listening-player.js?v=bf2e46a62e237e4f"></script>
+<script src="js/app/45-listening-player.js?v=d38fc384d80138c3"></script>
 <script src="js/speaking-paper-bank.js?v=332329af804f2b47"></script>
-<script src="js/app/46-speaking.js?v=65edacbeb5b5418e"></script>
+<script src="js/app/46-speaking.js?v=b58a0ea70b3d0c2b"></script>
 <script src="js/app/47-chat-voice.js?v=21b8ce92f22e734a"></script>
 <script src="js/app/48-async-tasks.js?v=5ad1ce54060d7cdd"></script>
 <link rel="stylesheet" href="css/speaking-review.css?v=fe8c568292757d97">
-<script src="js/speaking-review.js?v=f38fdbd322daeb0d"></script>
-<script src="js/app/49-speaking-combined.js?v=c3893774a2cc3acf"></script>
+<script src="js/speaking-review.js?v=860f388404306d56"></script>
+<script src="js/app/49-speaking-combined.js?v=90e9eeeb3cea5d21"></script>
 
 
 
@@ -1123,7 +1123,7 @@
 
     <p class="login-sub">Login to start · 七大功能模块 · 数据按账户隔离存储</p>
 
-    <a id="beta-full-exam-preview" class="login-preview-link" href="speaking-exam.html?version=dev">
+    <a id="beta-full-exam-preview" class="login-preview-link" href="speaking-exam.html?version=beta">
       先预览全真模拟题型与试卷内容 <span aria-hidden="true">→</span>
     </a>
 

@@ -6,6 +6,7 @@ const { EventEmitter } = require('node:events');
 const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 const { normalizeChivox, normalizeIse, combineSpeaking, iseText, ISE_CATEGORIES } = require('../server/services/speaking-assessment');
+const serviceRequire = name => name === './chivox-mock' ? require('../server/services/chivox-mock') : require(name);
 
 test('Chivox returns normalized reading scores from the nested REST result', () => {
   const grade = normalizeChivox({ eof: true, result: { overall: 98, accuracy: 99, fluency: { overall: 97 }, integrity: 100 } });
@@ -77,11 +78,12 @@ test('Chivox evaluation preserves completion flags in the service response', asy
     return child;
   } };
   let payload;
+  const outbound = [];
   const source = readFileSync(require.resolve('../server/services/speaking-assessment'), 'utf8');
   runInNewContext(source, {
     module, Buffer, AbortSignal,
-    require: name => name === 'node:child_process' ? fakeChildProcess : require(name),
-    fetch: async () => ({ ok: true, json: async () => payload })
+    require: name => name === 'node:child_process' ? fakeChildProcess : serviceRequire(name),
+    fetch: async (_, opts) => { outbound.push(JSON.parse(opts.body)); return { ok: true, json: async () => payload }; }
   });
   const evaluate = () => module.exports.evaluateChivox(Buffer.alloc(640), { kind: 'sentence', references: ['Read aloud.'] }, 'test');
   payload = { eof: false, result: { overall: 80 } };
@@ -94,18 +96,61 @@ test('Chivox evaluation preserves completion flags in the service response', asy
   assert.equal((await evaluate()).overall, 9.6);
   payload = { name: 'en_sentence_eval', result: { eof: 1, result: { error: { code: '123' } } } };
   await assert.rejects(evaluate, /（123）/);
+  payload = { result: { eof: 1, result: { overall: 92, rank: 100, precision: 1 } } };
+  const f1 = { id: 'sh-exam:speaking:shanghai-2027-1-f:1', kind: 'topic', section: 'F', references: ['Both ways.'] };
+  for (const options of [{}, { profile: 'full-mock' }]) {
+    const result = await module.exports.evaluateChivox(Buffer.alloc(640), f1, 'test', options);
+    assert.equal(outbound.at(-1).name, 'en_semi_open_eval');
+    const sentReference = JSON.parse(outbound.at(-1).arguments.ref_text);
+    assert.deepEqual(sentReference, {
+      ...(options.profile ? { qid: 'PAPER-130601-QT-000101' } : {}),
+      role: 'b', lm: [{ text: 'Both ways.', active: '1', role: 'b', answer: 1 }]
+    });
+    assert.equal(result.nativeMeta?.assessmentProfile, options.profile ? 'mock-compatible' : undefined);
+  }
+  await module.exports.evaluateChivox(Buffer.alloc(640), { ...f1, id: 'sh-exam:speaking:shanghai-2027-1-f:2' }, 'test');
+  assert.equal(outbound.at(-1).name, 'en_open_eval');
 });
 
-test('ISE picture prompts omit optional keypoints and rejected recordings stay ungraded', () => {
-  const prompt = iseText({ kind: 'picture', prompt: 'Look at the picture （1）. [[exam-image:abc.png]]', references: ['He said “Hello”.'] });
+test('ISE open questions exclude image markers and rejected recordings stay ungraded', () => {
+  const prompt = iseText({ kind: 'picture', prompt: 'Look at the picture （1）. [[exam-image:abc.png]]', references: ['He said “Hello”.'] }, { includeKeypoints: false });
   assert.equal(prompt, '[topic]\n1. Look at the picture 1.\n1.1. He said "Hello".');
-  const retell = iseText({ kind: 'retell', prompt: 'Retell the story.', references: ['He said “Hello”.'],
-    iseReference: { topic: 'Retell the story.', references: ['He said “Hello”.'], keypoints: ['He said “Hello”.'] } });
-  assert.match(retell, /\[keypoint\]/);
+  assert.doesNotMatch(iseText({ kind: 'picture', prompt: 'Look at the picture （1）.', references: ['He said “Hello”.'] }, { includeKeypoints: true }), /\n\[keypoint\]\n/);
+  assert.match(iseText({ kind: 'scenario', prompt: 'A teacher visits.', references: ['When will you come, Mr. Feng?'] }), /Mr Feng/);
+  assert.doesNotMatch(iseText({ kind: 'scenario', prompt: 'A teacher visits.', references: ['When will you come, Mr. Feng?'] }), /Mr\./);
+  const retell = { kind: 'retell', prompt: 'Retell the story.', references: ['A student found a wallet.'],
+    iseReference: { topic: 'A lost wallet', references: ['A student found a wallet.'], keypoints: ['A student found a wallet.'] } };
+  assert.doesNotMatch(iseText(retell, { includeKeypoints: false }), /\[keypoint\]/);
+  assert.match(iseText(retell, { includeKeypoints: true }), /\n\[keypoint\]\n/);
   const xml = '<xml_result><retell><rec_paper><rec_paper total_score="4.37" except_info="0" is_rejected="false"/></rec_paper></retell></xml_result>';
   assert.equal(normalizeIse(xml).overall, 8.7);
   assert.equal(normalizeIse(xml.replace('except_info="0"', 'except_info="28676"')), null);
   assert.equal(combineSpeaking('dual', { chivox: { overall: 8.7 } }, { xfyun: '录音不匹配' }).overall, null);
+});
+
+test('ISE omits D1 and F2 keypoints even if enabled globally or supplied by an old paper', () => {
+  const bank = { listening: [], speaking: [] };
+  runInNewContext(readFileSync('js/shanghai-2027-exam.js', 'utf8'), { window: { SHANGHAI_PRACTICE_BANK: bank } });
+  const [question] = bank.speaking.find(group => group.speakingSection === 'D').timedTasks;
+  const task = { ...question, prompt: question.scenario };
+  const plain = iseText(task, { includeKeypoints: false });
+  const enabled = iseText(task, { includeKeypoints: true });
+  assert.equal(enabled, plain);
+  assert.equal(iseText(task), plain);
+  assert.equal(question.iseReference, undefined);
+  for (const kind of ['picture', 'topic']) {
+    const legacy = { ...task, kind, iseReference: { keypoints: ['Do not send this point.'] } };
+    assert.doesNotMatch(iseText(legacy, { includeKeypoints: true }), /\[keypoint\]|Do not send this point/);
+  }
+});
+
+test('ISE derives missing retell keypoints from just one reference', () => {
+  const task = { kind: 'retell', prompt: 'Retell the story.', references: [
+    'A boy found the keys. He handed them to the teacher.',
+    'A student returned a set of keys to a teacher.'
+  ] };
+  assert.equal(iseText(task, { includeKeypoints: true }).split('\n[keypoint]\n')[1],
+    '1. A boy found the keys.\n2. He handed them to the teacher.');
 });
 
 test('ISE A-F task categories and reading paper text follow the provider format', () => {
@@ -117,6 +162,15 @@ test('ISE A-F task categories and reading paper text follow the provider format'
     "[content]\nConsumer psychology can't be ignored.");
   assert.equal(iseText({ kind: 'paragraph', references: ['These years has seen “online learning”.'] }),
     '[content]\nThese years has seen "online learning".');
+});
+
+test('2027 F1 scoring uses the verified compact ISE reference and leaves official alternatives available', () => {
+  const bank = { listening: [], speaking: [] };
+  runInNewContext(readFileSync('js/shanghai-2027-exam.js', 'utf8'), { window: { SHANGHAI_PRACTICE_BANK: bank } });
+  const [task, second] = bank.speaking.find(group => group.speakingSection === 'F').timedTasks;
+  assert.ok(task.referenceAnswers.every(answer => task.references.includes(answer)));
+  assert.equal(iseText({ ...task, prompt: task.scenario }), '[topic]\n1. ' + task.scenario + '\n1.1. ' + task.references[0]);
+  assert.equal(second.iseReference, undefined);
 });
 
 test('ISE sends UTF-8 BOM paper text and reports except_info 28676 as rejected speech', async () => {
@@ -137,11 +191,11 @@ test('ISE sends UTF-8 BOM paper text and reports except_info 28676 as rejected s
   const source = readFileSync(require.resolve('../server/services/speaking-assessment'), 'utf8');
   runInNewContext(source, {
     module, Buffer, AbortController, URL, URLSearchParams, Date, setTimeout, clearTimeout,
-    require: name => require(name), WebSocket: FakeWebSocket
+    require: serviceRequire, WebSocket: FakeWebSocket
   });
   await assert.rejects(module.exports.evaluateXfyun(Buffer.alloc(2560, 1), {
     kind: 'sentence', references: ['Consumer psychology can be used to stimulate greater sustainable behavior from customers.']
-  }, { appId: 'test-app', key: 'test-key', secret: 'test-secret' }), /乱读或难以识别/);
+  }, { appId: 'test-app', key: 'test-key', secret: 'test-secret' }), /讯飞拒评/);
   assert.equal(frames[0].business.category, 'read_sentence');
   assert.equal(frames[0].business.text, '\uFEFF[content]\nConsumer psychology can be used to stimulate greater sustainable behavior from customers.');
   assert.equal(frames[0].business.rst, 'entirety');
@@ -150,6 +204,57 @@ test('ISE sends UTF-8 BOM paper text and reports except_info 28676 as rejected s
   assert.equal(frames[0].business.aue, 'raw');
   assert.deepEqual(frames.slice(1).map(frame => [frame.business.aus, frame.data.status]), [[1, 1], [4, 2]]);
   assert.equal(Buffer.from(frames[1].data.data, 'base64').length, 1280);
+});
+
+test('ISE chapter retry is narrowly scoped and never exposes offsets from compacted audio', async () => {
+  const module = { exports: {} };
+  const requests = [];
+  let transforms = 0;
+  let rejectType = 128;
+  const pcm = Buffer.alloc(160000);
+  class Socket {
+    constructor() { this.index = requests.length; this.handlers = {}; queueMicrotask(() => this.handlers.open()); }
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+    close() {}
+    send(raw) {
+      const frame = JSON.parse(raw);
+      if (frame.business.cmd === 'ssb') requests.push(frame.business);
+      if (frame.data.status !== 2) return;
+      const xml = this.index % 2 === 0
+        ? '<rec_paper except_info="28676" reject_type="' + rejectType + '" is_rejected="true" total_score="4.8"/>'
+        : '<rec_paper total_score="4.8" beg_pos="1" end_pos="100"><sentence><word content="hello" beg_pos="10" end_pos="30" total_score="5"/></sentence></rec_paper>';
+      this.handlers.message({ data: JSON.stringify({ code: 0, data: { status: 2, data: Buffer.from('<xml_result><read_chapter>' +
+        xml + '</read_chapter></xml_result>').toString('base64') } }) });
+    }
+  }
+  const spawn = () => {
+    transforms++;
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdin = new EventEmitter();
+    child.stdin.end = () => queueMicrotask(() => {
+      child.stdout.emit('data', Buffer.alloc(128000));
+      child.emit('close', 0);
+    });
+    return child;
+  };
+  runInNewContext(readFileSync(require.resolve('../server/services/speaking-assessment'), 'utf8'), {
+    module, Buffer, AbortController, URL, URLSearchParams, Date, setTimeout, clearTimeout, WebSocket: Socket,
+    require: name => name === 'node:child_process' ? { spawn } : name === 'node:timers/promises'
+      ? { setTimeout: async () => {} } : serviceRequire(name)
+  });
+  const task = { kind: 'paragraph', references: ['Hello.'] };
+  const credentials = { appId: 'test', key: 'test', secret: 'test' };
+  const grade = await module.exports.evaluateXfyunWithChapterRetry(pcm, task, credentials);
+  assert.equal(grade.overall, 9.6);
+  assert.equal(grade.nativeMeta.pauseCompactionMs, 1000);
+  assert.equal(grade.words[0].startMs, undefined);
+  assert.equal(grade.nativeMeta.end_pos, undefined);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].text, requests[1].text);
+  rejectType = 64;
+  await assert.rejects(module.exports.evaluateXfyunWithChapterRetry(pcm, task, credentials), /讯飞拒评/);
+  assert.equal(transforms, 1);
 });
 
 test('ISE reference alignment never becomes the student transcript', () => {

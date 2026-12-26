@@ -4,12 +4,13 @@ const { CHIVOX_KEY, SPEAKING_XFYUN } = require('../config');
 const { DATA_DIR } = require('../config');
 const { readBody, sendJson } = require('../helpers');
 const { createRateLimiter } = require('../rate-limit');
-const { evaluateXfyun, evaluateChivox, combineSpeaking, normalizeChivox } = require('../services/speaking-assessment');
+const { evaluateXfyunWithChapterRetry, evaluateChivox, combineSpeaking, normalizeChivox } = require('../services/speaking-assessment');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const kinds = new Set(['sentence', 'paragraph', 'scenario', 'retell', 'picture', 'topic']);
-const providers = { dual: ['xfyun', 'chivox'], xfyun: ['xfyun'], chivox: ['chivox'] };
+const providers = ['xfyun', 'chivox'];
+const acceptedModes = new Set(['dual', ...providers]);
 const labels = { xfyun: '讯飞', chivox: '驰声' };
 const limit = createRateLimiter({ max: 16 });
 const daily = createRateLimiter({ max: 120, windowMs: 86400000 });
@@ -55,23 +56,33 @@ async function score(req, res) {
     if (!raw) return fail(413, '录音文件过大');
     let body;
     try { body = JSON.parse(raw); } catch (_) { return fail(400, '口语评测请求格式错误'); }
-    const mode = body?.mode ?? 'chivox';
+    // Older clients may still submit a single-engine mode. Always run both.
+    const mode = 'dual';
     const kind = body?.kind === 'response' ? 'scenario' : body?.kind;
     const references = Array.isArray(body?.references) ? body.references : [body?.reference];
     const encoded = body?.audio;
-    if (typeof mode !== 'string' || !Object.hasOwn(providers, mode) || !kinds.has(kind) || references.length < 1 || references.length > 12 ||
-        references.some(ref => typeof ref !== 'string' || !ref.trim() || ref.length > 5000) || typeof encoded !== 'string' ||
+    const mock = body?.assessmentProfile === 'full-mock';
+    const validRefs = refs => Array.isArray(refs) && refs.length >= 1 && refs.length <= 12 &&
+      refs.every(ref => typeof ref === 'string' && ref.trim() && ref.length <= 5000);
+    if ((body?.mode !== undefined && !acceptedModes.has(body.mode)) || !kinds.has(kind) ||
+        !validRefs(references) || typeof encoded !== 'string' ||
         encoded.length > Math.ceil(maxAudio / 3) * 4) return fail(400, '口语题目或录音格式有误');
     const task = { kind, references: references.map(ref => ref.trim()),
       prompt: typeof body.prompt === 'string' ? body.prompt.slice(0, 1500) : '' };
-    if ((kind === 'retell' || kind === 'picture') && body.iseReference !== undefined) {
+    if (typeof body.section === 'string' && /^[A-F]$/i.test(body.section)) task.section = body.section.toUpperCase();
+    if (typeof body.questionId === 'string' && body.questionId.length <= 250) task.id = body.questionId;
+    if (mock && body.examReferences !== undefined) {
+      if (!validRefs(body.examReferences)) return fail(400, '口语考卷参考格式有误');
+      task.examReferences = body.examReferences.map(ref => ref.trim());
+    }
+    if ((['retell', 'topic', 'picture'].includes(kind)) && body.iseReference !== undefined) {
       const { topic, references: variants, keypoints } = body.iseReference || {};
       const validLines = lines => Array.isArray(lines) && lines.length > 0 && lines.length <= 12 &&
         lines.every(line => typeof line === 'string' && line.trim() && line.length <= 1500);
-      if (!validLines(keypoints) || (kind === 'retell' && (!validLines([topic]) || !validLines(variants)))) {
+      if ((kind === 'retell' && (!validLines(variants) || !validLines(keypoints) || !validLines([topic]))) || (kind === 'topic' && !validLines(variants)) || (kind === 'picture' && !validLines(keypoints))) {
         return fail(400, '讯飞口语参考格式有误');
       }
-      task.iseReference = kind === 'retell' ? { topic, references: variants, keypoints } : { keypoints };
+      task.iseReference = kind === 'retell' ? { topic, references: variants, keypoints } : kind === 'picture' ? { keypoints } : { references: variants };
     }
     const wav = Buffer.from(encoded, 'base64');
     if (!validRecording(wav)) return fail(422, '录音太短、格式不符或声音太小，请试听后重录');
@@ -80,9 +91,10 @@ async function score(req, res) {
     const pcm = wav.subarray(44);
     const scores = {};
     const errors = {};
-    const names = providers[mode];
+    const names = providers;
     const results = await Promise.allSettled(names.map(async name => name === 'xfyun'
-      ? evaluateXfyun(pcm, task, SPEAKING_XFYUN) : evaluateChivox(pcm, task, CHIVOX_KEY)));
+      ? evaluateXfyunWithChapterRetry(pcm, task, SPEAKING_XFYUN)
+      : evaluateChivox(pcm, task, CHIVOX_KEY, { profile: mock ? 'full-mock' : undefined })));
     for (const [index, result] of results.entries()) {
       const name = names[index];
       if (result.status === 'fulfilled') scores[name] = result.value;

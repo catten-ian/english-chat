@@ -1658,6 +1658,32 @@
   [data-beta-layout="book"] .home-logo::before { font-size: 35px; transform: translate(-3px, -1px); }
   [data-beta-layout="book"] .home-logo::after { font-size: 12px; top: 11px; right: 7px; }
 }
+/* Keep correction markup on paper instead of inheriting the dark desk canvas. */
+[data-beta-layout="book"] .ann-overlay {
+  background: #f3e1b9;
+  color: #382319;
+}
+
+@media (max-width: 767px) {
+  [data-beta-layout="book"] .ann-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
+  }
+  [data-beta-layout="book"] .ann-legend {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+  [data-beta-layout="book"] .ann-edit-btn {
+    grid-column: 2;
+    grid-row: 1;
+    margin-left: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-beta-layout="book"] .beta-book-turn { display: none; }
 }

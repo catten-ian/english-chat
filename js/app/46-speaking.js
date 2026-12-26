@@ -47,29 +47,23 @@ function speakingPreview(view, blob) {
   audio.hidden = Boolean(player) || !audio.controls || !blob;
   if (player) {
     player.hidden = !blob;
-    const download = player.querySelector('[data-speaking-download]');
-    if (download) {
-      download.hidden = !blob;
-      if (blob) {
-        const label = String(view.answer?.task?.label || view.task?.label || '练习')
-          .replace(/[\\/:*?"<>|\s]+/g, '-');
-        const type = blob.type.toLowerCase();
-        const extension = type.includes('wav') ? 'wav' : type.includes('mpeg') ? 'mp3'
-          : type.includes('mp4') || type.includes('m4a') ? 'm4a'
-          : type.includes('ogg') ? 'ogg' : 'webm';
-        download.href = speakingPreviewUrl;
-        download.download = '口语录音-' + label + '.' + extension;
-      } else {
-        download.removeAttribute('href');
-        download.removeAttribute('download');
-      }
-    }
     const play = player.querySelector('[data-action="speaking-player-toggle"]');
     if (play) { play.disabled = !blob; play.textContent = '▶'; play.setAttribute('aria-label', '播放录音'); }
     const seek = player.querySelector('[data-action="speaking-player-seek"]');
     if (seek) { seek.value = '0'; seek.disabled = !blob; }
     const time = player.querySelector('[data-speaking-player-time]');
     if (time) time.textContent = blob ? '00:00 / --:--' : '';
+    const download = player.querySelector('[data-speaking-download]');
+    if (download) {
+      download.hidden = !blob;
+      if (blob) {
+        download.href = speakingPreviewUrl;
+        download.download = speakingPlayerFilename(view, blob);
+      } else {
+        download.removeAttribute('href');
+        download.removeAttribute('download');
+      }
+    }
     const canvas = player.querySelector('canvas');
     if (canvas) { canvas.dataset.samples = ''; canvas.dataset.ready = ''; }
   }
@@ -80,10 +74,18 @@ function speakingPlayerMarkup() {
   return '<div class="qg-speaking-player" data-speaking-player hidden>' +
     '<button type="button" class="qg-speaking-player-toggle" data-action="speaking-player-toggle" aria-label="播放录音" disabled>▶</button>' +
     '<div class="qg-speaking-player-track"><canvas aria-hidden="true"></canvas>' +
-    '<input type="range" min="0" max="1000" value="0" step="1" data-action="speaking-player-seek" aria-label="录音播放进度" disabled></div>' +
+    '<input type="range" min="0" max="1000" value="0" step="1" data-action="speaking-player-seek" aria-label="录音播放进度，可点击波形定位" title="点击波形定位" disabled></div>' +
     '<span data-speaking-player-time>00:00 / --:--</span>' +
-    '<a class="qg-speaking-download" data-speaking-download hidden download>下载录音</a>' +
-    '</div><audio id="speakingPreview" preload="metadata" hidden></audio>';
+    '<a class="qg-speaking-download" data-speaking-download hidden download>下载录音</a></div><audio id="speakingPreview" preload="metadata" hidden></audio>';
+}
+
+function speakingPlayerFilename(view, blob) {
+  const task = view.answer?.task || view.task || {};
+  const label = String(task.title || task.id || '作答').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, '-').slice(0, 72);
+  const type = String(blob.type || '').toLowerCase();
+  const extension = type.includes('wav') ? '.wav' : type.includes('mpeg') || type.includes('mp3') ? '.mp3'
+    : type.includes('mp4') || type.includes('m4a') ? '.m4a' : type.includes('ogg') ? '.ogg' : '.webm';
+  return '口语录音-' + label + extension;
 }
 
 function speakingFormatTime(seconds) {
@@ -305,9 +307,8 @@ function renderSpeakingGame(root, options = {}) {
   const view = {
     root, owner: currentUser(), controller: new AbortController(), tasks, paper, paperId: selectedPaper?.id, index,
     mode, task: tasks[index], picker, answers: [], interruptions: [],
-    scorer: getSetting('speakingScorer', 'dual'), combined: null
+    scorer: 'dual', combined: null
   };
-  if (!Object.prototype.hasOwnProperty.call(SPEAKING_SCORERS, view.scorer)) view.scorer = 'dual';
   if (view.mode === 'combined') {
     const listeningEntries = questionBankEntries('listening');
     const listeningId = combinedSaved?.listeningId || getSetting('questionGameListeningSelection', '') || listeningEntries[0]?.id;
@@ -333,8 +334,7 @@ function renderSpeakingGame(root, options = {}) {
   }
   speakingView = view;
   root.speakingPractice = view.task;
-  const version = new URLSearchParams(location.search).get('version');
-  const examVersion = version === 'dev' || location.pathname.startsWith('/english-dev/') ? 'dev' : 'beta';
+  const examVersion = speakingAppVersion();
   root.innerHTML = '<div class="qg-head"><div><h2>口语练习</h2></div></div>' +
     '<div class="qg-record-row qg-speaking-modes" role="group" aria-label="口语练习模式">' +
     [['practice', '分项练习'], ['combined', '听力＋口语整套'], ['exam', '口语整套练习']].map(([mode, label]) => '<button type="button" class="game-tab' + (mode === view.mode ? ' active' : '') + '" data-action="speaking-mode" data-arg1="' +
@@ -382,10 +382,8 @@ function renderSpeakingGame(root, options = {}) {
 }
 
 
-function speakingScorerMarkup(view) {
-  return '<label class="qg-record-row">评分方式 <select data-action="speaking-scorer">' +
-    Object.entries(SPEAKING_SCORERS).map(([key, label]) => '<option value="' + key + '"' +
-      (key === view.scorer ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>';
+function speakingScorerMarkup() {
+  return '<p class="qg-record-row">评分方式：讯飞＋驰声双评</p>';
 }
 
 
@@ -979,7 +977,13 @@ function speakingSavedGrade(answer, scorer) {
   return grade;
 }
 
-function renderSpeakingGrade(grade, answer) {
+function speakingReferenceMarkup(task) {
+  const references = speakingReferenceAnswers(task);
+  return references.length ? '<section class="qg-review-row"><h4>参考答案</h4>' +
+    references.map(reference => '<p lang="en">' + esc(reference).replace(/\r?\n/g, '<br>') + '</p>').join('') + '</section>' : '';
+}
+
+function renderSpeakingGrade(grade, answer, task = answer?.task) {
   const dimensions = [['content', '任务完成'], ['expression', '表达'], ['fluency', '流利度'], ['integrity', '完整度'],
     ['grammar', '语法'], ['vocabulary', '词汇'], ['pronunciation', '发音']];
   const scores = [['xfyun', '讯飞 · 一评'], ['chivox', '驰声 · 二评']];
@@ -991,6 +995,8 @@ function renderSpeakingGrade(grade, answer) {
       const score = grade.scores?.[key];
       return '<details class="qg-review-row"><summary>' + (grade.mode === 'dual' ? name : SPEAKING_SCORERS[key]) + ' · ' +
         (score ? esc(score.overall) + '/10' : '暂未评分') + '</summary>' +
+        (score?.nativeMeta?.pauseCompactionMs ? '<p>讯飞压缩较长静音后重评；原始录音未修改。</p>' : '') +
+        (key === 'chivox' && score?.nativeMeta?.assessmentProfile ? speakingChivoxProfileMarkup(score) : '') +
         (score ? dimensions.filter(([field]) => score[field] != null).map(([field, label]) =>
           '<p>' + label + ' · ' + esc(score[field]) + '/10</p>').join('') +
           dimensions.filter(([field]) => score.rawDimensions?.[field] != null).map(([field, label]) =>
@@ -1002,7 +1008,7 @@ function renderSpeakingGrade(grade, answer) {
     ['strengths', 'improvements'].map((key, i) => grade[key]?.length
       ? '<h4>' + ['做得好的地方', '可以改进的地方'][i] + '</h4><ul>' +
         grade[key].map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>' : '').join('') +
-    '</div>';
+    speakingReferenceMarkup(task) + '</div>';
 }
 
 function updateSpeakingReview(view, reveal = false) {
@@ -1076,8 +1082,12 @@ async function gradeSpeakingAnswer(view, answer = view.answer, scorer = view.sco
     const { res, result } = await speakingWithTimeout(null, 155000, async signal => {
       const res = await apiFetch('/api/speaking/score', {
         method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: scorer, kind: answer.task.kind, prompt: answer.task.scenario,
-          references: answer.task.references, iseReference: answer.task.iseReference, audio }), signal
+        body: JSON.stringify({ mode: scorer, kind: answer.task.kind, prompt: answer.task.scenario, section: answer.task.section,
+          questionId: answer.task.id,
+          references: answer.task.references, iseReference: answer.task.iseReference, audio,
+          ...(view.assessmentProfile === 'full-mock' ? {
+            assessmentProfile: 'full-mock', examReferences: answer.task.referenceAnswers
+          } : {}) }), signal
       });
       return { res, result: await res.json().catch(() => ({})) };
     });
@@ -1161,8 +1171,6 @@ async function gradeSpeakingPaper(view) {
   view.paperScorer = scorer;
   button.disabled = true;
   updateSpeakingReview(view);
-  const modeSelect = view.root.querySelector('[data-action="speaking-scorer"]');
-  if (modeSelect) modeSelect.disabled = true;
   try {
     if (view.examGradeQueue) await view.examGradeQueue;
     for (const [index, answer] of view.answers.entries()) {
@@ -1172,7 +1180,6 @@ async function gradeSpeakingPaper(view) {
     }
   } finally {
     view.gradingPaper = false;
-    if (modeSelect) modeSelect.disabled = false;
     if (speakingViewActive(view)) {
       button.disabled = false;
       updateSpeakingReview(view);
@@ -1419,12 +1426,6 @@ registerAction('speaking-prompt', function () {
 });
 registerAction('speaking-grade-answer', () => { if (speakingView) void gradeSpeakingAnswer(speakingView); });
 registerAction('speaking-grade-paper', () => { if (speakingView) void gradeSpeakingPaper(speakingView); });
-registerAction('speaking-scorer', function (event) {
-  if (event.type !== 'change' || !speakingView || !Object.prototype.hasOwnProperty.call(SPEAKING_SCORERS, this.value)) return;
-  speakingView.scorer = this.value;
-  setSetting('speakingScorer', this.value);
-  updateSpeakingReview(speakingView);
-});
 registerAction('open-speaking-settings', () => {
   if (typeof openSettings === 'function') openSettings('speaking');
 });

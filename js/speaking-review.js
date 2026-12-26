@@ -1,7 +1,7 @@
 'use strict';
 
 function speakingReportVersion() {
-  return new URLSearchParams(location.search).get('version') === 'dev' || location.pathname.startsWith('/english-dev/') ? 'dev' : 'beta';
+  return speakingAppVersion();
 }
 
 function reportListeningEvidence(quote, transcript) {
@@ -41,7 +41,8 @@ const SPEAKING_REPORT_ANALYSIS_SCHEMA = 1;
 
 function speakingReportAppUrl(id) {
   const version = speakingReportVersion();
-  const url = new URL(/^(www\.)?catten\.cyou$/.test(location.hostname) ? '/english-' + version + '/' : 'index.html', document.baseURI);
+  const mount = version === 'stable' ? '/english/' : '/english-' + version + '/';
+  const url = new URL(/^(www\.)?catten\.cyou$/.test(location.hostname) ? mount : 'index.html', document.baseURI);
   url.searchParams.set('version', version);
   url.hash = id ? 'speaking-report/' + encodeURIComponent(id) : 'speaking';
   return url.href;
@@ -449,6 +450,8 @@ function mountSpeakingReport(root, options = {}) {
         const result = grade.scores?.[key];
         return '<details><summary>' + scorerNames[key] + ' · ' +
           (Number.isFinite(result?.overall) ? escapeHtml(result.overall) + '/10' : '未完成') + '</summary>' +
+          (result?.nativeMeta?.pauseCompactionMs ? empty('讯飞压缩较长静音后重评；原始录音未修改。') : '') +
+          (key === 'chivox' && result ? speakingChivoxProfileMarkup(result) : '') +
           (result ? '<div class="report-grade-detail">' + dimensionRows(result) + '</div>' + reportEngineDetailMarkup(result, key, row) : '') +
           (grade.errors?.[key] ? empty(grade.errors[key]) : '') + '</details>';
       }).join('');

@@ -100,7 +100,7 @@ function adminDashboardMarkup(data) {
     const missing = Number.isFinite(Number(row.missingMedia)) ? ' · 缺失 ' + Number(row.missingMedia) : '';
     return '<li><span>' + esc(row.label || '') + detail + inventory + empty + missing + '</span><b class="' + health.className + '" title="' + esc(row.probeNote || '') + '">' + health.label + '</b></li>';
   }).join('');
-  const releases = (data.release?.history || []).map(row => '<li><span>' + esc(row.action === 'rollback' ? '回滚 · ' : '发布 · ') + esc(row.version) + '</span><small>' + esc(row.releasedAt || '') + '</small><b class="' + (row.status === 'active' ? 'admin-ok' : 'admin-muted') + '">' + esc(row.status) + '</b>' + (row.note ? '<p class="admin-muted">' + esc(row.note) + '</p>' : '') + '</li>').join('') || '<li class="admin-muted">暂无记录</li>';
+  const releases = (data.release?.history || []).map(row => '<li><span>' + esc(row.action === 'rollback' ? '回滚 · ' : '发布 · ') + esc(row.version) + '</span><small>' + esc(row.releasedAt || '') + '</small><b class="' + (row.status === 'active' ? 'admin-ok' : 'admin-muted') + '">' + esc(row.status) + '</b>' + (row.note ? '<p class="admin-muted">' + esc(row.note) + '</p>' : '') + (row.commit ? '<small>Git ' + esc(row.commit.slice(0, 12)) + '</small>' : '') + '</li>').join('') || '<li class="admin-muted">暂无记录</li>';
   const speaking = data.importReport?.speaking;
   const speakingStatus = status(speaking?.status);
   const speakingSections = Object.entries(speaking?.bySection || {}).sort(([a], [b]) => a.localeCompare(b)).map(([section, count]) => section + ' ' + Number(count)).join(' · ') || '暂无分节数据';

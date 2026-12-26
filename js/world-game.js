@@ -38,6 +38,7 @@
     const current = new URL(location.href); const version = current.searchParams.get('version') || '';
     if (!/^(www\.)?catten\.cyou$/.test(current.hostname)) return '/world-game/';
     if (version.startsWith('beta') || current.pathname.startsWith('/english-beta/')) return '/english-beta/world-game/';
+    if (version === 'old' || current.pathname.startsWith('/english-old/')) return '/english-old/world-game/';
     if (version.startsWith('dev') || current.pathname.startsWith('/english-dev/')) return '/english-dev/world-game/';
     return '/english/world-game/';
   }

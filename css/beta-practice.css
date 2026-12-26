@@ -50,19 +50,15 @@
 .qg-selection-tools input,
 .qg-selection-tools select,
 .summary-controls input,
-.summary-controls select {
-  min-width: 0;
-  max-width: 100%;
-  padding: 6px 8px;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  font: inherit;
-}
+.summary-controls select { min-width: 0; max-width: 100%; padding: 6px 8px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; font: inherit; }
 .qg-selection-tools > button { min-height: 32px; }
 .qg-filter-error { flex: 1 0 100%; color: var(--red); font-size: 12px; }
-.summary-controls { flex-wrap: wrap; }
+.summary-toolbar { align-items: stretch; flex-direction: column; }
+.summary-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; min-width: 0; }
+.summary-controls > label { display: grid; align-items: stretch; min-width: 0; }
+.summary-controls > label > input,
+.summary-controls > label > select { width: 100%; box-sizing: border-box; }
+.summary-controls > button { align-self: end; justify-self: start; width: auto; min-width: 112px; min-height: 36px; height: 36px; padding: 0 14px; font-size: 13px; }
 .beta-practice-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
 .beta-paper-sticky .beta-practice-tools { padding: 0; }
 .beta-practice-ui .qg-question legend { font-size: 14px; }
@@ -205,7 +201,8 @@
 @media (max-width: 800px) {
   .qg-selection-tools > label,
   .summary-controls > label { flex: 1 1 140px; }
-  .summary-controls > button { flex: 1 1 auto; }
+  .summary-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-controls > label:nth-child(3) { grid-column: span 2; }
   .beta-practice-ui .game-tabs { gap: 10px; }
   .beta-tab-group > span { font-size: 10px; }
   .beta-mobile-reference {

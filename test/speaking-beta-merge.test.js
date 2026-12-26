@@ -32,6 +32,9 @@ test('all nine C–F tasks expose the official examples without changing the int
   assert.equal(sections.length, 4);
   assert.deepEqual(Array.from(sections.flatMap(group => group.timedTasks), task => task.referenceAnswers.length),
     [5, 5, 4, 5, 7, 5, 6, 2, 5]);
+  for (const task of sections.flatMap(group => group.timedTasks)) {
+    assert.ok(task.referenceAnswers.every(reference => task.references.includes(reference)), task.id);
+  }
   assert.ok(sections.every(group => group.timedTasks[0].introVideoHasDuration));
 });
 

@@ -157,12 +157,6 @@
     ['D', 'Tell a story based on the pictures.', '1726717617157382', [
       { kind: 'picture', duration: 60, scenario: 'There were some divers on a boat.', audio: [clip(media('1726717618477397'))],
         figures: ['1726717608194620', '1726717609263863', '1726717610398530', '1726717611575551', '1726717612613498'].map(name => media(name, 'jpg')),
-        iseReference: { keypoints: [
-          'A dolphin appeared by the boat as the divers were preparing to dive.',
-          'A girl wanted to give it a sandwich, and a boy wanted to give it an apple.',
-          'Another diver told them that they should not feed wild animals.',
-          'The dolphin swam away and the divers waved goodbye.'
-        ] },
         references: ['There were some divers on a boat. They spotted a dolphin near the boat. One of them was about to offer it something to eat, but another stopped him and reminded the group that they should not feed wild animals. They watched the dolphin swim away and waved goodbye.'] }
     ]],
     ['E', 'Give a quick response to each speaker.', '1746686291483085', [
@@ -191,14 +185,18 @@
       timedTasks: tasks.map((task, index) => {
         const referenceAnswers = officialSpeakingAnswers[section + (index + 1)];
         const localReferences = task.references || [task.scenario];
-        // These REST adapters use their own request formats. Keep both the captured
-        // alternatives and the existing practice examples for D, E and the open F2.
+        // Keep the HAR's reference answers alongside existing practice examples.
+        // The captured D1 and F2 requests have no nonempty official keywords.
         const references = section === 'C'
           ? [...new Set([localReferences.join(' '), ...referenceAnswers])]
-          : section === 'D' || section === 'E' || section === 'F' && index === 1
-          ? [...new Set([...referenceAnswers, ...localReferences])] : localReferences;
+          : referenceAnswers
+          ? [...new Set(section === 'F' && index === 0
+            ? [...localReferences, ...referenceAnswers] : [...referenceAnswers, ...localReferences])] : localReferences;
         return {
           prepare: 0, audio: [], ...task, references, referenceAnswers,
+          // ISE rejected a confirmed correct F1 recording with either official
+          // candidate, but accepted it with the equivalent two-clause wording.
+          ...(section === 'F' && index === 0 ? { iseReference: { references: localReferences } } : {}),
           id: tasks.length === 1 ? groupId : groupId + ':' + (index + 1), groupId, directions, section,
           introVideo: index === 0 ? media(video, 'mp4') : null,
           // The six official take_over entries set needAuration for their chapter videos.

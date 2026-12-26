@@ -52,6 +52,7 @@ const DYNAMIC_ROUTES = [
   { prefix: '/api/gaokao/question/', evidence: /\/api\\\/gaokao\\\/question\\\// },
   { prefix: '/api/proxy/tts/', evidence: /\/api\\\/proxy\\\/tts\\\// },
   { prefix: '/api/keys/test/', evidence: /\/api\\\/keys\\\/test\\\/\(\\w\+\)/ }
+  ,{ prefix: '/api/native-anki/cards/', evidence: /\/api\\\/native-anki\\\// }
 ];
 
 function routeExists(apiPath) {

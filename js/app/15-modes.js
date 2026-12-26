@@ -116,11 +116,7 @@ function observeGameTabs() {
 }
 
 function isBetaSummaryEnabled() {
-  try {
-    const url = new URL(location.href);
-    return ['beta', 'dev'].includes((url.searchParams.get('version') || '').replace(/\/$/, '')) ||
-      /^\/english-(beta|dev)\//.test(url.pathname);
-  } catch (_) { return false; }
+  return typeof betaPracticeEnabled === 'function' && betaPracticeEnabled();
 }
 // 在 Game 中心内切换子游戏（Charade / Cloze / Wordle）
 function switchGameTab(game) {

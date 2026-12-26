@@ -383,13 +383,7 @@ function openSettings(targetSection = '') {
         <input type="checkbox" id="setSpeakingAutoLimit" ${getSetting('speakingAutoLimit', false) ? 'checked' : ''}>
         分项练习默认按原题时限自动结束
       </label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">默认评分方式
-        <select id="setSpeakingScorer" style="flex:1;min-width:0;padding:7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)">
-          <option value="dual" ${getSetting('speakingScorer', 'dual') === 'dual' ? 'selected' : ''}>智能双评</option>
-          <option value="xfyun" ${getSetting('speakingScorer', 'dual') === 'xfyun' ? 'selected' : ''}>讯飞单评</option>
-          <option value="chivox" ${getSetting('speakingScorer', 'dual') === 'chivox' ? 'selected' : ''}>驰声单评</option>
-        </select>
-      </label>
+      <p style="font-size:12px;margin:8px 0">口语评分：讯飞＋驰声双评</p>
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">录音设备
         <select id="setSpeakingInputDevice" style="flex:1;min-width:0;padding:7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)"><option value="">系统默认麦克风</option></select>
       </label>
@@ -1036,8 +1030,6 @@ function saveSettings() {
   const speakingSyncRecordings = document.getElementById('setSpeakingSyncRecordings')?.checked !== false;
   const speakingAllowPause = document.getElementById('setSpeakingAllowPause')?.checked !== false;
   const speakingAutoLimit = Boolean(document.getElementById('setSpeakingAutoLimit')?.checked);
-  const speakingScorer = ['dual', 'xfyun', 'chivox'].includes(document.getElementById('setSpeakingScorer')?.value)
-    ? document.getElementById('setSpeakingScorer').value : getSetting('speakingScorer', 'dual');
   const speakingInputDevice = String(document.getElementById('setSpeakingInputDevice')?.value || '').slice(0, 512);
   const speakingRecordingVolume = Math.max(0, Math.min(200, Number(document.getElementById('setSpeakingRecordingVolume')?.value) || 0));
   const speakingPlaybackVolume = Math.max(0, Math.min(100, Number(document.getElementById('setSpeakingPlaybackVolume')?.value) || 0));
@@ -1110,7 +1102,6 @@ function saveSettings() {
   setSetting('speakingSyncRecordings', speakingSyncRecordings);
   setSetting('speakingAllowPause', speakingAllowPause);
   setSetting('speakingAutoLimit', speakingAutoLimit);
-  setSetting('speakingScorer', speakingScorer);
   setSetting('speakingInputDevice', speakingInputDevice);
   setSetting('speakingRecordingVolume', speakingRecordingVolume);
   setSetting('speakingPlaybackVolume', speakingPlaybackVolume);
@@ -1171,7 +1162,6 @@ function saveSettings() {
     speakingSyncRecordings,
     speakingAllowPause,
     speakingAutoLimit,
-    speakingScorer,
     speakingInputDevice,
     speakingRecordingVolume,
     speakingPlaybackVolume
