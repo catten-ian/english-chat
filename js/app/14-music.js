@@ -621,14 +621,12 @@ function showMusicPopover() {
   const btn = document.getElementById('musicToggle');
   if (!btn) return;
   const r = btn.getBoundingClientRect();
-  const w = Math.min(320, window.innerWidth - 24);
-  const left = Math.max(12, Math.min(r.right - w, window.innerWidth - w - 12));
-  const popHeight = musicPopEl.offsetHeight || 190;
-  const below = r.bottom + popHeight + 16 <= window.innerHeight;
-  const top = below ? r.bottom + 8 : Math.max(12, r.top - popHeight - 8);
+  const w = 294;
+  let left = r.right - w;
+  if (left < 8) left = 8;
   musicPopEl.style.width = w + 'px';
   musicPopEl.style.left = left + 'px';
-  musicPopEl.style.top = top + 'px';
+  musicPopEl.style.top = (r.bottom + 8) + 'px';
   musicPopEl.classList.add('show');
   updateMusicUI();
 }

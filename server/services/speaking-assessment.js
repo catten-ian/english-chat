@@ -16,6 +16,7 @@ const CHIVOX_FUNCTIONS = { sentence: 'en_sentence_eval', paragraph: 'en_paragrap
 // attributes (for example, ISE encodes apostrophes as &apos; in word content).
 const XML = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '' });
 const DIMENSIONS = ['pronunciation', 'fluency', 'integrity', 'content', 'grammar', 'vocabulary'];
+const ISE_KEYPOINTS_ENABLED = typeof process !== 'undefined' && process.env.XFYUN_ISE_SEND_KEYPOINTS === '1';
 
 function arrayOf(value) {
   if (value == null) return [];
@@ -236,7 +237,9 @@ function speakingError(message) {
   return Object.assign(new Error(message), { publicMessage: message });
 }
 
-function iseText(task) {
+function iseText(task, options = {}) {
+  const includeKeypoints = options.includeKeypoints === true ||
+    (options.includeKeypoints !== false && ISE_KEYPOINTS_ENABLED);
   const line = value => value.normalize('NFKC').replace(/\[\[exam-image:[^\]]+\]\]/g, ' ')
     .replace(/\s+/g, ' ').replace(/[[\]()]/g, '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();
   const retell = task.kind === 'retell' ? task.iseReference : null;
@@ -249,12 +252,12 @@ function iseText(task) {
       .filter(Boolean).join(' | ');
   const topic = '[topic]\n1. ' + (line(retell?.topic || task.prompt).slice(0, 400) || 'Speaking task') + '\n' +
     alternatives.map((text, index) => '1.' + (index + 1) + '. ' + text).join('\n');
-  // ISE's official picture_talk format requires [topic] and marks [keypoint]
-  // optional. Omitting the derived keypoints avoids false reject detections
-  // when a valid picture description differs from one reference story.
-  if (task.kind !== 'retell') return topic;
-  const keypoints = retell?.keypoints?.map(line) || [...new Set(alternatives.flatMap(text => text.split(/(?<=[.!?]) +/)))];
-  return topic + '\n[keypoint]\n' + keypoints.map((text, index) => (index + 1) + '. ' + text).join('\n');
+  if (task.kind !== 'retell' && task.kind !== 'picture') return topic;
+  if (!includeKeypoints) return topic;
+  const source = task.iseReference?.keypoints || (alternatives[0] || '').split(/(?<=[.!?]) +/);
+  const keypoints = [...new Set(source.map(line).filter(Boolean))];
+  return keypoints.length ? topic + '\n[keypoint]\n' +
+    keypoints.map((text, index) => (index + 1) + '. ' + text).join('\n') : topic;
 }
 
 function iseUrl(credentials) {

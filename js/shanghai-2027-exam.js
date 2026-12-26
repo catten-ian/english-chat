@@ -157,6 +157,12 @@
     ['D', 'Tell a story based on the pictures.', '1726717617157382', [
       { kind: 'picture', duration: 60, scenario: 'There were some divers on a boat.', audio: [clip(media('1726717618477397'))],
         figures: ['1726717608194620', '1726717609263863', '1726717610398530', '1726717611575551', '1726717612613498'].map(name => media(name, 'jpg')),
+        iseReference: { keypoints: [
+          'A dolphin appeared by the boat as the divers were preparing to dive.',
+          'A girl wanted to give it a sandwich, and a boy wanted to give it an apple.',
+          'Another diver told them that they should not feed wild animals.',
+          'The dolphin swam away and the divers waved goodbye.'
+        ] },
         references: ['There were some divers on a boat. They spotted a dolphin near the boat. One of them was about to offer it something to eat, but another stopped him and reminded the group that they should not feed wild animals. They watched the dolphin swim away and waved goodbye.'] }
     ]],
     ['E', 'Give a quick response to each speaker.', '1746686291483085', [

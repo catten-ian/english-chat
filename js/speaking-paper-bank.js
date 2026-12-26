@@ -184,9 +184,9 @@ const BAOSHAN_MEMORY_RETELL_ISE = {
     'Remembering information lets us focus on more important things. The knowledge stays with us. It helps us adapt to new problems.'
   ],
   keypoints: [
-    'Memory practice lets us focus on and achieve more important goals.',
-    'It helps us retain knowledge for a longer time.',
-    'It trains our brains to handle new challenges.'
+    'Practicing memory frees the mind to focus on higher goals.',
+    'It helps knowledge stay longer.',
+    'Recalling information builds mental strength and flexibility.'
   ]
 };
 // Reference answers from the accompanying 2026 mock-exam answer sheets.
