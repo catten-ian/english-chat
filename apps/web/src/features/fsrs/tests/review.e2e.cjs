@@ -30,6 +30,9 @@ async function checkReview() {
     browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined});
     const page = await browser.newPage({viewport:{width:1280,height:800}});
     page.setDefaultTimeout(9500);
+    const openHomeMode = mode => page.locator(
+      '#modeNav [data-mode="' + mode + '"]:visible, #homePage [data-mode="' + mode + '"]:visible'
+    ).first().click();
     const capture = async name => {
       if (process.env.QA_SCREENSHOTS) await page.screenshot({path:join(process.env.QA_SCREENSHOTS,name+'.png')});
     };
@@ -52,7 +55,7 @@ async function checkReview() {
       streamDict=async()=>{window.lookupCalls++;return JSON.stringify({type:'phrase',phrase:'cuts down',meaning:'削减'})};
       callAPI=async()=>JSON.stringify({senses:[{meaning:'减少'}]});
     });
-    await page.click('#homePage [data-mode=chat]:visible');
+    await openHomeMode('chat');
     await page.evaluate(() => {
       const bubble=document.createElement('div');
       bubble.className='ai-bubble';
@@ -106,19 +109,19 @@ async function checkReview() {
     await page.click('[data-action=save-vocab-editor]');
     assert.equal(await page.evaluate(()=>getVocab().at(-1).word),'looked up');
     await page.evaluate(()=>showHome());
-    await page.click('#homePage [data-mode=reading]:visible');
+    await openHomeMode('reading');
     await page.waitForFunction(()=>!document.querySelector('#readingArea').hasAttribute('aria-busy'));
     const modePerf = await page.evaluate(() => window.__learningModePerf());
     const readingPerf = modePerf.entries.findLast?.(entry => entry.mode === 'reading') || [...modePerf.entries].reverse().find(entry => entry.mode === 'reading');
     assert.ok(readingPerf && Number.isFinite(readingPerf.firstVisibleMs) && Number.isFinite(readingPerf.initializationMs));
     await page.evaluate(() => showHome());
-    await page.click('#homePage [data-mode=game]:visible');
+    await openHomeMode('game');
     await page.waitForFunction(()=>!document.querySelector('#gameArea').hasAttribute('aria-busy'));
     const gamePerf = await page.evaluate(() => window.__learningModePerf());
     const gameEntry = [...gamePerf.entries].reverse().find(entry => entry.mode === 'game');
     assert.ok(gameEntry && Number.isFinite(gameEntry.firstVisibleMs) && Number.isFinite(gameEntry.totalMs));
     await page.evaluate(() => showHome());
-    await page.click('#homePage [data-mode=game]:visible');
+    await openHomeMode('game');
     await page.waitForFunction(()=>!document.querySelector('#gameArea').hasAttribute('aria-busy'));
     const repeatPerf = await page.evaluate(() => window.__learningModePerf());
     const repeatedGame = [...repeatPerf.entries].reverse().find(entry => entry.mode === 'game');
@@ -131,11 +134,17 @@ async function checkReview() {
     const modeRuns = [];
     for (const mode of ['chat','practice','writing','translation','game','chat']) {
       await page.evaluate(() => showHome());
-      await page.click('#homePage [data-mode="' + mode + '"]:visible');
-      const areaId = mode === 'translation' ? 'translateArea' : mode + 'Area';
+      await openHomeMode(mode);
+      const workspace = mode === 'translation' ? 'game' : mode;
+      const areaId = workspace + 'Area';
+      await page.locator('#' + areaId).waitFor({state:'visible'});
       await page.waitForFunction(id=>!document.getElementById(id)?.hasAttribute('aria-busy'),areaId);
+      if (mode === 'translation') {
+        assert.equal(await page.evaluate(() => isTranslationPracticeActive()), true);
+        await page.locator('#translateArea').waitFor({state:'visible'});
+      }
       const snapshot = await page.evaluate(() => window.__learningModePerf());
-      const entry = [...snapshot.entries].reverse().find(row=>row.mode===mode);
+      const entry = [...snapshot.entries].reverse().find(row=>row.mode===workspace);
       assert.ok(entry && Number.isFinite(entry.firstVisibleMs) && Number.isFinite(entry.totalMs),mode+' navigation records timings');
       modeRuns.push({mode,firstFrame:entry.firstVisibleMs,initialize:entry.initializationMs,total:entry.totalMs});
     }
@@ -161,7 +170,7 @@ async function checkReview() {
       callAPI=async()=>JSON.stringify({senses:[{meaning:'减少'}]});
     });
     await page.evaluate(() => showHome());
-    await page.click('#homePage [data-mode=reading]:visible');
+    await openHomeMode('reading');
     await page.waitForFunction(()=>!document.querySelector('#readingArea').hasAttribute('aria-busy'));
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(()=>startReading({id:'demo',title:'A small change',lang:'en',paragraphs:['He cuts down waste. That is interesting.']}));
@@ -198,10 +207,10 @@ async function checkReview() {
     await page.click('#translateTip .tip-close');
     await page.setViewportSize({width:1280,height:800});
     await page.evaluate(()=>showHome());
-    await page.click('#homePage [data-mode=practice]:visible');
+    await openHomeMode('practice');
     await page.click('#pmPaneReview [data-action=open-review-options]');
     const settings = page.locator('.schedule-options');
-    await settings.getByLabel('牌组',{exact:true}).selectOption('Words');
+    await settings.getByRole('combobox',{name:'牌组',exact:true}).selectOption('Words');
     await settings.getByLabel('目标保留率（%）').fill('94');
     await settings.getByLabel('遗忘次数阈值').fill('1');
     await settings.getByLabel('达到阈值时').selectOption('suspend');
