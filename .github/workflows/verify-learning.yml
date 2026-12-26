@@ -17,8 +17,10 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
+      - run: node scripts/check-release-tree.cjs
       - run: pnpm install --frozen-lockfile
       - run: npm install --prefix game --no-package-lock --ignore-scripts
       - run: pnpm run verify
+      - run: node scripts/check-release-tree.cjs --built
       - run: pnpm --filter @english/web exec playwright install --with-deps chromium
       - run: pnpm --filter @english/web e2e
