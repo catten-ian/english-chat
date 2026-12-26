@@ -359,10 +359,12 @@ async function apiPrivacy() {
    - owner 与当前登录用户不一致 → 先清空全部用户态缓存，再从服务端 hydration
    - owner 缺失（老版本升级） → 视为当前用户，保留现有缓存，仅补写标记 */
 const CACHE_OWNER_KEY = 'ai_en_cache_owner';
+const LOCAL_BACKUP_LATEST_KEY = 'ai_en_backup_latest';
+const LOCAL_BACKUP_HISTORY_KEY = 'ai_en_backup_history';
 // 用户态缓存的固定 key（不含 ai_en_setting_* 前缀键，另行处理）
 const USER_CACHE_KEYS = [
   'ai_en_convs', 'ai_en_conv_deletes', 'ai_en_vocab', 'ai_en_weak', 'ai_en_current_conv',
-  'ai_en_settings_backup', 'ai_en_backup_latest', 'ai_en_backup_history',
+  'ai_en_settings_backup', LOCAL_BACKUP_LATEST_KEY, LOCAL_BACKUP_HISTORY_KEY,
   'ai_en_dict_history', 'ai_en_mode', 'ai_en_game_tab', 'ai_en_practice_tab', 'ai_en_anki_tasks',
   // 作答草稿（15-modes.js DRAFT_KEYS）：不清会把上一个账户的作文/翻译原文恢复给下一个账户
   'ai_en_draft_writing', 'ai_en_draft_translation', 'ai_en_draft_charade'
@@ -573,6 +575,44 @@ function readLocalCache(key) {
   try { return localStorage.getItem(key); } catch (_) { return null; }
 }
 
+function writeLocalStorageWithBackupReclaim(key, raw) {
+  try {
+    localStorage.setItem(key, raw);
+    return;
+  } catch (error) {
+    if (!isStorageQuotaError(error) || key === LOCAL_BACKUP_HISTORY_KEY) throw error;
+    const original = localStorage.getItem(LOCAL_BACKUP_HISTORY_KEY);
+    let history;
+    try { history = JSON.parse(original); } catch (_) { throw error; }
+    if (!Array.isArray(history) || !history.length || history.some(entry => !entry?.time)) throw error;
+    // Legacy and current writers both keep historical backups oldest first.
+    // Put them back if the new value cannot fit even after reclaiming all history.
+    let remaining = original;
+    try {
+      for (let first = 1; first <= history.length; first++) {
+        if (localStorage.getItem(LOCAL_BACKUP_HISTORY_KEY) !== remaining) throw error;
+        const next = JSON.stringify(history.slice(first));
+        localStorage.setItem(LOCAL_BACKUP_HISTORY_KEY, next);
+        remaining = next;
+        try {
+          localStorage.setItem(key, raw);
+          return;
+        } catch (retryError) {
+          if (!isStorageQuotaError(retryError)) throw retryError;
+        }
+      }
+      throw error;
+    } catch (retryError) {
+      try {
+        if (remaining !== original && localStorage.getItem(LOCAL_BACKUP_HISTORY_KEY) === remaining) {
+          localStorage.setItem(LOCAL_BACKUP_HISTORY_KEY, original);
+        }
+      } catch (_) { /* Another writer may have used the reclaimed space. */ }
+      throw retryError;
+    }
+  }
+}
+
 function writeLocalCache(key, value) {
   if (!cacheBelongsToCurrentUser()) return false;
   const serialized = String(value);
@@ -584,13 +624,16 @@ function writeLocalCache(key, value) {
     if (isStorageQuotaError(error)) {
       freeLocalStorageForSync();
       try {
-        localStorage.setItem(key, serialized);
+        writeLocalStorageWithBackupReclaim(key, serialized);
         _localCacheFallback.delete(key);
         return true;
       } catch (_) {}
     }
+    const isNewDraftFallback = key.startsWith('ai_en_draft_') && !_localCacheFallback.has(key);
     _localCacheFallback.set(key, serialized);
-    if (!storageQuotaNoticeShown && typeof toastMsg === 'function') {
+    if (isNewDraftFallback && typeof toastMsg === 'function') {
+      try { toastMsg('浏览器空间不足，最新草稿只保存在这个页面。关闭或刷新前请先复制草稿。'); } catch (_) {}
+    } else if (!storageQuotaNoticeShown && typeof toastMsg === 'function') {
       storageQuotaNoticeShown = true;
       try { toastMsg('本地空间不足，记录已暂存在当前页面，仍可同步到服务器。'); } catch (_) {}
     }

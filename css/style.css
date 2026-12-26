@@ -1100,6 +1100,8 @@ body {
 #writingArea { min-width: 0; min-height: 0; overflow-y: auto; container: writing / inline-size; }
 .writing-topic-config { flex: 1 1 330px; min-width: 0; }
 .writing-topic-input-row { display: flex; gap: 8px; align-items: flex-start; }
+.writing-topic-actions { display: flex; flex-direction: column; gap: 6px; }
+.writing-image-trigger #wTopicImageInput { display: none; }
 #wTopicInput {
   flex: 1; min-width: 0; min-height: 64px; resize: vertical; padding: 8px 10px;
   border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--bg);

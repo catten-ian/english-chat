@@ -51,7 +51,10 @@ function showHome() {
   if (document.body) document.body.classList.add('home-open');
   document.getElementById('homePage').style.display = 'flex';
   document.getElementById('sidePanel').style.display = '';
-  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.remove('active');
+    b.removeAttribute('aria-current');
+  });
   document.getElementById('mainArea').querySelectorAll('.module-area, .chat-area').forEach(el => el.style.display = 'none');
   document.getElementById('newConvBtn').style.display = '';
   document.getElementById('difficultyCtl').style.display = '';
@@ -315,7 +318,12 @@ function switchMode(mode, force) {
   if (mode === 'game') rememberStudyView('ai_en_game_tab', currentGameTab || 'charade');
   document.getElementById('homePage').style.display = 'none';
   document.getElementById('sidePanel').style.display = '';
-  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    const active = b.dataset.mode === mode;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'true');
+    else b.removeAttribute('aria-current');
+  });
   if (typeof closeDrawers === 'function') closeDrawers();
   if (typeof closeMobileMore === 'function') closeMobileMore();
   document.getElementById('mainArea').querySelectorAll('.module-area, .chat-area').forEach(el => el.style.display = 'none');
@@ -391,15 +399,13 @@ function saveAnswerDraft(mode) {
     const text = document.getElementById('chDesc')?.value || '';
     if (text && text.trim()) data = { text };
   }
-  try {
-    if (data) localStorage.setItem(key, JSON.stringify(data));
-    else localStorage.removeItem(key);
-  } catch (e) {}
+  if (data) writeLocalCache(key, JSON.stringify(data));
+  else removeLocalCache(key);
 }
 
 function restoreAnswerDraft(mode) {
-  let raw = null;
-  try { raw = localStorage.getItem(DRAFT_KEYS[mode]); } catch (e) {}
+  const key = DRAFT_KEYS[mode];
+  const raw = key ? readLocalCache(key) : null;
   if (!raw) return;
   let d = null;
   try { d = JSON.parse(raw); } catch (e) { return; }
@@ -437,7 +443,8 @@ function restoreAnswerDraft(mode) {
 }
 
 function clearAnswerDraft(mode) {
-  try { localStorage.removeItem(DRAFT_KEYS[mode]); } catch (e) {}
+  const key = DRAFT_KEYS[mode];
+  if (key) removeLocalCache(key);
 }
 
 /* ---------- 右侧反馈面板：按模式重置（避免残留上一模式内容） ---------- */

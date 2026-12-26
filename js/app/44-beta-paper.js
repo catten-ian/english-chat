@@ -261,31 +261,129 @@ function renderBetaToday() {
     .filter(({ record }) => record)
     .sort((a, b) => b.record.createdAt - a.record.createdAt)[0];
   const translation = typeof trPickBankItem === 'function' ? trPickBankItem() : undefined;
-  const todayAction = recentType ? '<button type="button" class="beta-home-primary" data-action="beta-practice-start" data-arg1="' + recentType.type +
-    '" data-arg2="mistakes" data-arg3="' + esc(recentType.record.exerciseId) + '" data-limit="2"><b>复做 · ' +
-    esc(GAME_PRACTICE_TITLES[recentType.type]) + '错题</b><small>' +
-    Math.min(2, betaOutstandingMistakes(recentType.record).length) + ' 道未订正的错题</small></button>' :
-    '<button type="button" class="beta-home-primary" data-action="beta-today-reading"><b>开始今日练习</b><small>做一组阅读理解</small></button>';
-  root.innerHTML = (resume ? '<a class="beta-home-primary" href="' + esc(resume.href) +
-    '"><b>继续 · ' + esc(resume.title) + '</b><small>' + esc(resume.detail) + '</small></a>' : todayAction) +
+  const actionContent = (title, detail, label) =>
+    '<span class="fluent-home-banner-copy fluent-home-only"><strong>今天的学习安排</strong><small>' +
+    esc(title + ' · ' + detail) + '</small></span><b class="beta-today-original">' + esc(title) +
+    '</b><small class="beta-today-original">' + esc(detail) + '</small>' +
+    '<span class="fluent-accent fluent-home-cta fluent-home-only" aria-hidden="true">' + label + ' →</span>';
+  let primary;
+  if (resume) {
+    primary = '<a class="beta-home-primary" href="' + esc(resume.href) + '">' +
+      actionContent('继续 · ' + resume.title, resume.detail, '继续学习') + '</a>';
+  } else if (recentType) {
+    primary = '<button type="button" class="beta-home-primary" data-action="beta-practice-start" data-arg1="' + recentType.type +
+      '" data-arg2="mistakes" data-arg3="' + esc(recentType.record.exerciseId) + '" data-limit="2">' +
+      actionContent('复做 · ' + GAME_PRACTICE_TITLES[recentType.type] + '错题',
+        Math.min(2, betaOutstandingMistakes(recentType.record).length) + ' 道未订正的错题', '开始学习') + '</button>';
+  } else {
+    primary = '<button type="button" class="beta-home-primary" data-action="beta-today-reading">' +
+      actionContent('开始今日练习', '做一组阅读理解', '开始学习') + '</button>';
+  }
+  root.innerHTML = primary +
     '<div class="beta-home-quick">' + (resume
       ? '<button type="button" data-action="beta-today-reading">开始今日练习</button>' : '') +
     (translation ? '<button type="button" data-action="beta-today-translation" data-arg1="' + esc(translation.catKey) +
       '" data-arg2="' + translation.catIdx + '">做一道新翻译</button>' : '') +
     '<button type="button" data-action="beta-today-review" data-beta-today-due>网页复习</button></div>';
+  const isFluent = document.documentElement.matches('[data-beta-layout="classic"][data-beta-theme="fluent2"]');
+  if (isFluent) renderBetaHomeActivity();
   const dueCards = async () => {
     if (!isNativeSchedulerMode() && !(await restoreNativeSchedulerMode())) return null;
-    return nativeSchedulerDueCards({ limit: 5 });
+    if (!isFluent) return { due: await nativeSchedulerDueCards({ limit: 5 }) };
+    const [due, pace] = await Promise.all([
+      nativeSchedulerDueCards({ limit: 100, counts_only: true }),
+      nativeSchedulerAdapter?.paceEstimate?.({}).catch(() => null)
+    ]);
+    return { due, pace: pace?.data };
   };
   dueCards().then(result => {
     if (request !== betaTodayRequest || currentUser() !== owner) return;
-    const count = result?.data?.length || 0;
+    const due = result?.due;
+    const cards = Array.isArray(due?.data) ? due.data : null;
+    const counts = due?.counts || (cards && webReviewQueueCounts(cards));
+    const count = Math.min(counts ? counts.new + counts.learn + counts.review : 0, 5);
     root.querySelector('[data-beta-today-due]').textContent =
       count ? '复习 ' + count + ' 张到期卡片' : '网页复习';
+    if (isFluent) renderBetaHomeQueue(counts || null, result?.pace, !due?.counts && cards?.length >= 100);
   }).catch(() => {
-    if (request === betaTodayRequest && currentUser() === owner) root.querySelector('[data-beta-today-due]').textContent = '网页复习';
+    if (request !== betaTodayRequest || currentUser() !== owner) return;
+    root.querySelector('[data-beta-today-due]').textContent = '网页复习';
+    if (isFluent) renderBetaHomeQueue(null);
   });
 }
+
+function renderBetaHomeActivity() {
+  const activity = document.getElementById('fluentHomeActivity');
+  const task = document.getElementById('fluentHomeTutorTask');
+  if (!activity || !task) return;
+  const active = smartLearningGetActiveActivity();
+  task.textContent = active && ['active', 'offered'].includes(active.status) && active.title
+    ? active.title : '制定个性化学习计划';
+  const records = gamePracticeHistory().filter(row => GAME_PRACTICE_TITLES[row.type]).slice(0, 3);
+  activity.innerHTML = records.length ? records.map(row => {
+    const date = new Date(row.createdAt);
+    const when = Number.isFinite(date.getTime())
+      ? '<time datetime="' + date.toISOString() + '">' + esc(new Intl.DateTimeFormat('zh-CN', {
+        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      }).format(date)) + '</time>' : '';
+    return '<button type="button" class="beta-home-recent-row" data-action="beta-home-record" data-arg1="' + esc(row.id) +
+      '"><span><strong>' + esc(GAME_PRACTICE_TITLES[row.type]) + '</strong><small>' + esc(row.title || '') +
+      '</small></span>' + when + '</button>';
+  }).join('') : '<p class="fluent-home-empty">完成一组专项练习后，可以在这里回看。</p>';
+  renderBetaHomeQueue();
+}
+
+function renderBetaHomeQueue(counts, pace, capped) {
+  const status = document.getElementById('fluentHomeQueue');
+  const estimate = document.getElementById('fluentHomeEstimate');
+  if (!status || !estimate) return;
+  if (!counts) {
+    status.textContent = counts === null ? '暂未获取网页复习队列' : '正在查看复习队列…';
+    estimate.textContent = '—';
+    return;
+  }
+  const count = counts.new + counts.learn + counts.review;
+  status.textContent = count ? (capped ? '至少 ' : '') + count + ' 张待学卡片' : '暂无待学卡片';
+  const { total } = webReviewPaceSeconds(pace, counts);
+  estimate.textContent = (capped ? '前 ' + count + ' 张约 ' : count ? '约 ' : '') + Math.ceil(total / 60) + ' 分钟';
+}
+
+registerAction('beta-home-tutor-suggest', function () {
+  const input = document.getElementById('fluentTutorInput');
+  input.value = this.textContent.trim();
+  input.focus();
+});
+registerAction('beta-home-jump', function () {
+  const target = document.getElementById(this.dataset.arg1);
+  target?.setAttribute('tabindex', '-1');
+  target?.focus();
+});
+registerAction('beta-home-review-center', () => {
+  switchMode('practice');
+  switchPracticeTab('review');
+});
+registerAction('beta-home-notebook', function () {
+  switchMode('practice');
+  setFeedbackPanelMode('expanded');
+  switchRightTab('feedback');
+  switchFeedbackTab(this.dataset.arg1);
+});
+registerAction('beta-home-review-all', () => {
+  switchMode('practice');
+  switchPracticeTab('review');
+  startWebReview();
+});
+registerAction('beta-home-listening', () => {
+  switchMode('game');
+  switchGameTab('listening');
+});
+registerAction('beta-home-record', function () {
+  const record = gamePracticeHistory().find(row => row.id === this.dataset.arg1);
+  if (!record) return;
+  switchMode('game');
+  switchGameTab(gamePracticeTab(record.type));
+  openGamePracticeRecord(record.id);
+});
 
 function betaHomeResumeExam() {
   const groups = window.SHANGHAI_PRACTICE_BANK?.speaking;

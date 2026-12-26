@@ -6,6 +6,7 @@ const { buildMountedIndex } = require('./build-dev-index');
 
 function injectBetaAppearance(html) {
   const intro = '<link rel="stylesheet" href="css/beta-appearance.css?v=5">\n' +
+    '<link rel="stylesheet" href="css/fluent2.css?v=2">\n' +
     '<script defer src="js/beta-appearance.js?v=5"></script>\n';
   if (!html.includes('</head>') || !html.includes('<div class="home-grid">') ||
       !html.includes('<p class="login-sub">')) throw new Error('Missing Beta homepage insertion point');
@@ -17,7 +18,9 @@ function injectBetaAppearance(html) {
   const preview = '<a id="beta-full-exam-preview" class="login-preview-link" href="speaking-exam.html?version=beta">\n' +
     '      先预览全真模拟题型与试卷内容 <span aria-hidden="true">→</span>\n' +
     '    </a>\n';
-  let output = html.replace(/<link rel="stylesheet" href="css\/beta-appearance\.css\?v=[^"\s]+">\r?\n<script defer src="js\/beta-appearance\.js\?v=[^"\s]+"><\/script>\r?\n/g, '');
+  let output = html
+    .replace(/<link rel="stylesheet" href="css\/(?:beta-appearance|fluent2)\.css\?v=[^"\s]+">\r?\n/g, '')
+    .replace(/<script defer src="js\/beta-appearance\.js\?v=[^"\s]+"><\/script>\r?\n/g, '');
   if (!output.includes('id="beta-full-exam-home"')) {
     output = output.replace('<div class="home-grid">', '<div class="home-grid">\n\n      ' + featured.trimStart());
   }

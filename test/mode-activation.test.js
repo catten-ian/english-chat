@@ -15,7 +15,7 @@ test('module navigation paints immediately and drops a stale activation after ra
   elements.mainArea={querySelectorAll:()=>[elements.chatArea,elements.readingArea,elements.translateArea]};
   const sandbox={
     currentMode:'chat', currentPracticeTab:'review',currentGameTab:'charade',
-    localStorage:{setItem(){}}, requestAnimationFrame:fn=>jobs.push(fn),
+    readLocalCache:()=>null, writeLocalCache(){}, requestAnimationFrame:fn=>jobs.push(fn),
     document:{body:{classList:{remove(){}}},getElementById:id=>elements[id],
       querySelectorAll:()=>[],},
     AudioManager:{stopSpeech(){}},closeDrawers(){},closeMobileMore(){},resetAnalysisForMode(){},

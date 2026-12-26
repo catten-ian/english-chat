@@ -175,6 +175,19 @@ registerAction('beta-practice-reference', function (event) {
   dialog.showModal();
 });
 
+function submitBetaHomeTutor(event) {
+  event.preventDefault();
+  const input = event.currentTarget.elements.namedItem('prompt');
+  const prompt = input.value.trim();
+  if (!prompt) { input.focus(); return; }
+  switchMode('smart-learning');
+  const composer = document.getElementById('smartLearningMessage');
+  composer.value = prompt;
+  composer.focus();
+  input.value = '';
+  smartLearningSendMessage();
+}
+
 function initBetaPracticeNavigation() {
   if (!betaPracticeEnabled()) return;
   document.body.classList.add('beta-practice-ui');
@@ -184,7 +197,13 @@ function initBetaPracticeNavigation() {
     if (!label) return;
     const child = button.querySelector('.bn-label,.home-name');
     if (child) child.textContent = label;
-    else button.textContent = button.textContent.split(' ')[0] + ' ' + label;
+    else {
+      const icon = document.createElement('span');
+      icon.className = 'fluent-nav-emoji';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = button.textContent.split(' ')[0] + ' ';
+      button.replaceChildren(icon, label);
+    }
   });
   const bottom = document.querySelector('.bottom-nav');
   for (const mode of ['game', 'chat', 'practice', 'smart-learning']) {
@@ -240,15 +259,21 @@ function initBetaPracticeNavigation() {
   }
   const home = document.querySelector('#homePage .home-grid');
   if (home) {
-    home.closest('.home-inner').classList.add('beta-home-priorities');
+    const homeInner = home.closest('.home-inner');
+    homeInner.classList.add('beta-home-priorities');
     const today = document.createElement('section');
     today.id = 'betaToday';
     today.className = 'beta-today';
     home.before(today);
     const exam = home.querySelector('#beta-full-exam-home');
-    if (exam) home.before(exam);
+    if (exam) home.after(exam);
     home.setAttribute('role', 'navigation');
-  home.setAttribute('aria-label', '学习功能');
+    home.setAttribute('aria-label', '学习功能');
+    const dashboard = document.getElementById('fluentHomeTemplate')?.content.cloneNode(true);
+    if (dashboard) {
+      dashboard.querySelector('form').addEventListener('submit', submitBetaHomeTutor);
+      home.after(dashboard);
+    }
   }
 }
 

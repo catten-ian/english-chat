@@ -1030,7 +1030,7 @@ async function renderAnkiSidebar() {
         <span class="anki-badge" style="background:#fce7f3;color:#9d174d">📖 学习中 ${learnCount}</span>
       </div>
       <div style="font-size:11px;color:var(--text2);margin:4px 0">📊 今日复习: ${today || 0}  &nbsp;|&nbsp; 🔥 连续 ${streak} 天</div>
-      ${barHtml ? '<div style="display:flex;gap:2px;margin:6px 0;align-items:flex-end;height:48px">' + barHtml + '</div>' : ''}
+      ${barHtml ? '<div class="anki-sidebar-chart" style="display:flex;gap:2px;margin:6px 0;align-items:flex-end;height:48px">' + barHtml + '</div>' : ''}
       <button data-action="start-web-review" data-review-mode="window" style="width:100%;padding:6px 0;border-radius:6px;border:none;background:var(--primary);color:#fff;font-size:12px;cursor:pointer;margin-top:4px">▶ 开始复习</button>
     </div>`;
   } catch (e) {

@@ -244,6 +244,8 @@ test('standalone report analyzes the saved answer, preserves vocabulary, and cle
       return { ok: true, json: async () => responses[req] };
     },
     ensureCacheOwner: user => localStorage.setItem('ai_en_cache_owner', user), localStorage,
+    readLocalCache: key => localStorage.getItem(key),
+    writeLocalCache: (key, value) => localStorage.setItem(key, value),
     getVocab: () => JSON.parse(localStorage.getItem('ai_en_vocab') || '[]'),
     saveVocab: async words => {
       localStorage.setItem('ai_en_vocab', JSON.stringify(words));

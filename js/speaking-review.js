@@ -287,10 +287,16 @@ function mountSpeakingReport(root, options = {}) {
 
   function cacheAnalysis(key, revision, result) {
     explanations.set(key, { revision, result });
-    try {
-      const rows = storedAnalyses().filter(row => row?.key !== key);
-      localStorage.setItem(analysisStorageKey, JSON.stringify([{ key, revision, result }, ...rows].slice(0, 80)));
-    } catch (_) { /* Keep the current view usable when storage is full. */ }
+    const rows = [{ key, revision, result }, ...storedAnalyses().filter(row => row?.key !== key)].slice(0, 80);
+    while (rows.length) {
+      try {
+        localStorage.setItem(analysisStorageKey, JSON.stringify(rows));
+        return;
+      } catch (error) {
+        if (!isStorageQuotaError(error)) return;
+        rows.pop();
+      }
+    }
   }
 
   function overallMarkup() {
@@ -886,11 +892,11 @@ function mountSpeakingReport(root, options = {}) {
     if (!options.embedded) {
       // The standalone page uses the main app's vocabulary snapshot. On a new
       // device this must be hydrated before saveVocab can submit a replacement.
-      const cachedBefore = localStorage.getItem('ai_en_vocab');
+      const cachedBefore = readLocalCache('ai_en_vocab');
       void load('/api/db/vocab').then(words => {
         if (!active()) return;
-        if (localStorage.getItem('ai_en_vocab') !== cachedBefore) return;
-        localStorage.setItem('ai_en_vocab', JSON.stringify(Array.isArray(words) ? words : []));
+        if (readLocalCache('ai_en_vocab') !== cachedBefore) return;
+        writeLocalCache('ai_en_vocab', JSON.stringify(Array.isArray(words) ? words : []));
         vocabWritable = true;
         refreshVocab();
         if (currentRun && selectedTab === 'vocabulary') renderTab();

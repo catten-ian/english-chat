@@ -14,7 +14,7 @@
 <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 <link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 
-<link rel="stylesheet" href="css/style.css?v=31e363bc4926645e">
+<link rel="stylesheet" href="css/style.css?v=0fb2a2e54381f7bf">
 <link rel="stylesheet" href="css/smart-learning-voice.css?v=45c4d1479756a6a4">
 <link rel="stylesheet" href="css/smart-learning-fields.css?v=5561ef6d62e4e766">
 <link rel="stylesheet" href="css/smart-learning.css?v=3cb6111fa81181bb">
@@ -28,8 +28,9 @@
 
 <link rel="stylesheet" href="vendor/katex/katex.min.css?v=717bc9ae7853b61f">
 
-<link rel="stylesheet" href="css/beta-appearance.css?v=7a1a5d3db18bf691">
-<script defer src="js/beta-appearance.js?v=9f2cfdc496e77262"></script>
+<link rel="stylesheet" href="css/beta-appearance.css?v=fluent2-layout">
+<link rel="stylesheet" href="css/fluent2.css?v=2">
+<script defer src="js/beta-appearance.js?v=fluent2-layout"></script>
 <link rel="stylesheet" href="css/review.css?v=e782c89d89035f04">
 <script defer src="js/review-shell.js?v=385e2f790a69951f"></script>
 </head>
@@ -62,6 +63,8 @@
       <button class="mode-btn" data-mode="practice" data-action="switch-mode">📊 Study</button>
 
       <button class="mode-btn" data-mode="writing" data-action="switch-mode">✍️ Writing</button>
+
+      <button type="button" class="fluent-home-translation fluent-home-only" data-mode="translation" data-action="switch-mode">翻译</button>
 
       <button class="mode-btn" data-mode="game" data-action="switch-mode">🎮 Game</button>
 
@@ -101,17 +104,18 @@
 
     <button class="debug-btn" data-action="go-home" title="返回首页">🏠 首页</button>
 
-    <button class="mobile-more-btn" data-action="toggle-mobile-more" title="更多" aria-label="更多功能" aria-haspopup="true">⋯</button>
+    <button type="button" class="mobile-more-btn" data-action="toggle-mobile-more" title="更多" aria-label="更多功能" aria-controls="mobileMoreMenu" aria-expanded="false">⋯</button>
 
-    <div class="mobile-more-menu" id="mobileMoreMenu" role="menu" aria-label="更多功能">
+    <div class="mobile-more-menu" id="mobileMoreMenu" role="group" aria-label="更多功能">
       <div class="mmm-user" id="mmmUser"></div>
-      <button class="mmm-item" data-action="toggle-anki" role="menuitem">📚 Anki 自动添加</button>
-      <button class="mmm-item" data-action="toggle-auto-read" role="menuitem">🔊 自动朗读回复</button>
-      <button class="mmm-item" data-action="toggle-music" role="menuitem">🎵 背景音乐</button>
-      <button class="mmm-item" data-action="prompt-new-conv" role="menuitem">🔄 新对话</button>
-      <button class="mmm-item" data-action="open-settings" role="menuitem">⚙️ 设置</button>
-      <button class="mmm-item" data-action="export-debug" role="menuitem">🔧 调试快照</button>
-      <button class="mmm-item" data-action="go-home" role="menuitem">🏠 返回首页</button>
+      <button class="mmm-item fluent-home-only" type="button" data-action="switch-mode" data-mode="translation">翻译练习</button>
+      <button class="mmm-item" data-action="toggle-anki"><span class="fluent-nav-emoji" aria-hidden="true">📚 </span>Anki 自动添加</button>
+      <button class="mmm-item" data-action="toggle-auto-read"><span class="fluent-nav-emoji" aria-hidden="true">🔊 </span>自动朗读回复</button>
+      <button class="mmm-item" data-action="toggle-music"><span class="fluent-nav-emoji" aria-hidden="true">🎵 </span>背景音乐</button>
+      <button class="mmm-item" data-action="prompt-new-conv"><span class="fluent-nav-emoji" aria-hidden="true">🔄 </span>新对话</button>
+      <button class="mmm-item" data-action="open-settings"><span class="fluent-nav-emoji" aria-hidden="true">⚙️ </span>设置</button>
+      <button class="mmm-item" data-action="export-debug"><span class="fluent-nav-emoji" aria-hidden="true">🔧 </span>调试快照</button>
+      <button class="mmm-item" data-action="go-home"><span class="fluent-nav-emoji" aria-hidden="true">🏠 </span>返回首页</button>
     </div>
 
   </div>
@@ -215,6 +219,55 @@
 
 
 <!-- ============ Layout ============ -->
+
+<template id="fluentHomeTemplate">
+  <nav class="fluent-home-shortcuts fluent-home-only" aria-label="学习中心快捷入口">
+    <button type="button" class="fluent-overview-link" data-action="beta-home-jump" data-arg1="betaToday">今日概览</button>
+    <button type="button" data-action="switch-mode" data-mode="smart-learning">AI 导师</button>
+    <button type="button" data-action="beta-home-review-center">复习卡片</button>
+    <button type="button" data-action="beta-home-notebook" data-arg1="vocab">生词本</button>
+    <button type="button" data-action="beta-home-notebook" data-arg1="weak">薄弱点</button>
+    <button type="button" data-action="beta-home-jump" data-arg1="fluentHomeRecent">学习记录</button>
+  </nav>
+  <div class="beta-home-dashboard fluent-home-only">
+    <section class="beta-home-tutor" aria-labelledby="fluentTutorTitle">
+      <h2 id="fluentTutorTitle">和 AI 导师一起学</h2>
+      <p class="fluent-home-muted">告诉导师你的目标或剩余时间，一起安排练习。</p>
+      <form class="beta-home-tutor-card">
+        <label class="beta-home-tutor-title" for="fluentTutorInput"><span class="fluent-tutor-icon" aria-hidden="true">✦</span>AI 导师</label>
+        <div class="fluent-tutor-compose">
+          <input id="fluentTutorInput" name="prompt" placeholder="帮我安排 20 分钟的学习" maxlength="6000" required>
+          <button type="submit" class="fluent-accent" aria-label="发送给 AI 导师">发送</button>
+        </div>
+        <div class="fluent-tutor-suggestions" aria-label="填入一个学习目标">
+          <button type="button" data-action="beta-home-tutor-suggest">只复习单词</button>
+          <button type="button" data-action="beta-home-tutor-suggest">练习虚拟语气</button>
+          <button type="button" data-action="beta-home-tutor-suggest">准备听说</button>
+        </div>
+      </form>
+      <section class="beta-home-recent" id="fluentHomeRecent" aria-labelledby="fluentRecentTitle" tabindex="-1">
+        <h3 id="fluentRecentTitle">最近学习</h3>
+        <div id="fluentHomeActivity"></div>
+      </section>
+    </section>
+    <section class="beta-home-plan" aria-labelledby="fluentPlanTitle">
+      <h2 id="fluentPlanTitle">今日计划</h2>
+      <p class="fluent-home-muted">接着复习，或选一项练习开始。</p>
+      <div class="beta-home-plan-list">
+        <button type="button" data-action="beta-home-review-all">
+          <strong>复习卡片</strong><small id="fluentHomeQueue" role="status">正在查看复习队列…</small><span aria-hidden="true">开始 →</span>
+        </button>
+        <button type="button" data-mode="smart-learning" data-action="switch-mode">
+          <strong>AI 导师任务</strong><small id="fluentHomeTutorTask">制定个性化学习计划</small><span aria-hidden="true">打开 →</span>
+        </button>
+        <button type="button" data-action="beta-home-listening">
+          <strong>听说练习</strong><small>打开听力与口语专项</small><span aria-hidden="true">打开 →</span>
+        </button>
+      </div>
+      <footer title="按待新学、学习中和待复习的卡片数量估算"><span>预计卡片学习时间</span><strong id="fluentHomeEstimate">—</strong></footer>
+    </section>
+  </div>
+</template>
 
 <div class="layout">
 
@@ -745,13 +798,13 @@
               <button type="button" class="dict-btn" data-action="custom-writing-topic">自定义题目</button>
             </div>
 
-            <div style="display:flex;flex-direction:column;gap:6px">
+            <div class="writing-topic-actions">
 
               <button class="dict-btn" data-action="start-writing" style="padding:4px 14px;font-size:13px">开始写作</button>
 
-              <label class="toggle-btn" style="padding:4px 12px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px" title="附加题目图片（也可直接拖拽到下方题目区）">
+              <label class="toggle-btn writing-image-trigger" style="padding:4px 12px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px" title="附加题目图片（也可直接拖拽到下方题目区）">
 
-                <input type="file" id="wTopicImageInput" accept="image/*" style="display:none" data-action="topic-image">
+                <input type="file" id="wTopicImageInput" accept="image/*" data-action="topic-image">
 
                 🖼️ 图片
 
@@ -1316,7 +1369,7 @@
 <script src="js/shanghai-2027-exam.js?v=14805367ddec7b71"></script>
 <script src="js/summary-bank.js?v=c6dd6503c548139c"></script>
 
-<script src="js/storage.js?v=a02db1983b28f3c9"></script>
+<script src="js/storage.js?v=221ab84da511a504"></script>
 
 <!-- app.js 已按领域拆分到 js/app/。
      顺序不可调整：存在顶层 IIFE、事件绑定与 const 声明的执行顺序依赖。
@@ -1326,21 +1379,21 @@
 <script src="js/app/03-parse.js?v=2d05b4e245b22c88"></script>
 <script src="js/app/04-chat-tree.js?v=2958f56ef4cbc634"></script>
 <script src="js/app/05-chat-view.js?v=73d587d901c11e3b"></script>
-<script src="js/app/06-anki.js?v=1368bc6b71b944f2"></script>
+<script src="js/app/06-anki.js?v=fluent2-chart"></script>
 <script src="js/app/07-chat-actions.js?v=bbb54f54dc88cea6"></script>
 <script src="js/app/08-selection.js?v=909f158009d3479b"></script>
 <script src="js/app/09-gaokao.js?v=9960398cee086d21"></script>
 <script src="js/app/10-dictionary.js?v=24a6632fdb5ae3fc"></script>
-<script src="js/app/11-ui-panels.js?v=9f44204c52e3f335"></script>
-<script src="js/app/12-settings.js?v=b56d7e9758b0b2b0"></script>
+<script src="js/app/11-ui-panels.js?v=759b3024464ed57e"></script>
+<script src="js/app/12-settings.js?v=7b9bdb92ec1befd3"></script>
 <script src="js/app/13-banks.js?v=14dbddccecb1c55c"></script>
 <script src="js/shanghai_exam_bank.js?v=bec5ff4e42d8f4d4"></script>
 <script src="js/app/14-music.js?v=5df1c235007edd1a"></script>
-<script src="js/app/15-modes.js?v=90181b682ee4d055"></script>
+<script src="js/app/15-modes.js?v=62bdd47235eb4b59"></script>
 <script src="js/app/16-reading.js?v=5bcf27a6236f7624"></script>
-<script src="js/app/17-practice.js?v=3bf1e4e1a126edc7"></script>
+<script src="js/app/17-practice.js?v=dda8171c14303834"></script>
 <script src="js/app/18-games.js?v=dde66f8e54ee51ab"></script>
-<script src="js/app/19-init.js?v=341ff825ce819fca"></script>
+<script src="js/app/19-init.js?v=f790dbbf474003ab"></script>
 <script src="js/app/20-progress.js?v=79c03129f00f3b8c"></script>
 <script src="js/app/21-anki-tasks.js?v=d344dca9fd98f1b6"></script>
 <script src="js/app/22-web-review.js?v=c83193336bcfacf9"></script>
@@ -1364,18 +1417,18 @@
 <script src="js/listening-bank.js?v=50f3b3ed027af72c"></script>
 <script src="js/app/39-question-banks.js?v=197bf0466ed6024a"></script>
 <script src="js/app/40-game-practice-history.js?v=552610929d93d75d"></script>
-<script src="js/app/41-beta-practice.js?v=ebbc84ce5394fe07"></script>
+<script src="js/app/41-beta-practice.js?v=5af32256e3080c41"></script>
 <script src="js/app/42-beta-reading.js?v=c1145d38f6ef8997"></script>
 <script src="js/beta-reading-bank.js?v=c8df57c3a06faa32"></script>
 <script src="js/app/43-beta-revisions.js?v=9cd36837d486fe42"></script>
-<script src="js/app/44-beta-paper.js?v=620d2614d77de9c3"></script>
+<script src="js/app/44-beta-paper.js?v=fluent2-dashboard"></script>
 <script src="js/app/45-listening-player.js?v=d540e7557a8d6168"></script>
 <script src="js/speaking-paper-bank.js?v=005429ab9cc24ca8"></script>
 <script src="js/app/46-speaking.js?v=2a5de3334277ed9d"></script>
 <script src="js/app/47-chat-voice.js?v=bfdbb361ad444112"></script>
 <script src="js/app/48-async-tasks.js?v=012f1fbf7ada237c"></script>
 <link rel="stylesheet" href="css/speaking-review.css?v=fe8c568292757d97">
-<script src="js/speaking-review.js?v=28d885d6c89aa68b"></script>
+<script src="js/speaking-review.js?v=14521e45dbb71bf1"></script>
 <script src="js/app/49-speaking-combined.js?v=30a3a9a490933a41"></script>
 <script src="js/app/50-smart-learning.js?v=81684bcc8a647921"></script>
 <script src="js/app/51-smart-learning-activities.js?v=2e78240bb59eb188"></script>
@@ -1419,13 +1472,13 @@
 
 <!-- ============ 登录 ============ -->
 
-<div id="loginOverlay" class="login-overlay" style="display:none">
+<div id="loginOverlay" class="login-overlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle" style="display:none">
 
   <div class="login-card">
 
     <div class="login-logo">🇺🇸</div>
 
-    <h2>AI English Coach</h2>
+    <h2 id="loginTitle">AI English Coach</h2>
 
     <p class="login-sub">Login to start · 数据按账户隔离存储</p>
 
@@ -1433,11 +1486,14 @@
       先预览全真模拟题型与试卷内容 <span aria-hidden="true">→</span>
     </a>
 
+    <label class="fluent-auth-label" for="loginUser">用户名</label>
     <input id="loginUser" type="text" placeholder="用户名" autocomplete="username" aria-label="用户名">
 
+    <label class="fluent-auth-label" for="loginPass">密码</label>
     <input id="loginPass" type="password" placeholder="密码" autocomplete="current-password" aria-label="密码">
+    <label class="fluent-auth-label" for="registerPass2" hidden>确认密码</label>
     <input id="registerPass2" type="password" placeholder="确认密码" autocomplete="new-password" aria-label="确认密码" style="display:none">
-    <div id="registerProof" class="register-proof" style="display:none">正在进行人机校验…</div>
+    <div id="registerProof" class="register-proof" role="status" style="display:none">正在进行人机校验…</div>
 
     <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);margin:6px 0 4px;cursor:pointer">
 

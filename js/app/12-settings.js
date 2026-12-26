@@ -236,6 +236,7 @@ function openSettings(targetSection = '') {
       <section class="settings-about-block" aria-labelledby="settingsAboutChangelogTitle">
         <h4 id="settingsAboutChangelogTitle">更新日志</h4>
         <ul class="settings-about-changelog">
+          <li><time datetime="2026-12-26">2026 年 12 月 26 日</time><span>Beta：Fluent 2 浅色登录、注册和经典首页上线，增加今日计划、AI 导师快捷入口及卡片用时预估。各学习页面改善窄屏排版和键盘操作。手机存储接近上限时优先保留最新草稿和学习记录。</span></li>
           <li><time datetime="2026-12-16">2026 年 12 月 16 日</time><span>改进 AI 服务异常时的备用提供商调用。</span></li>
           <li><time datetime="2026-12-12">2026 年 12 月 12 日</time><span>完善上海高考听说全真模拟的题型阶段、计时、评分和报告回看。</span></li>
           <li><time datetime="2026-12-12">2026 年 12 月 12 日</time><span>优化口语练习控制与可恢复作答流程，并让模拟考试报告关联练习记录。</span></li>
@@ -748,9 +749,9 @@ function openSettings(targetSection = '') {
     syncStrategyUI();
   }
   // Show backup status
-  const bh = JSON.parse(localStorage.getItem('ai_en_backup_history') || '[]');
-  if (bh.length) {
-    document.getElementById('backupStatus').textContent = '上次: ' + new Date(bh[bh.length-1].time).toLocaleTimeString();
+  const backup = latestLocalBackup();
+  if (backup?.time) {
+    document.getElementById('backupStatus').textContent = '上次: ' + new Date(backup.time).toLocaleTimeString();
   } else {
     document.getElementById('backupStatus').textContent = '暂无备份';
   }

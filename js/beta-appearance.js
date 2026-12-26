@@ -56,9 +56,11 @@
     let saved;
     try { saved = JSON.parse(read(preferencesKey)); } catch { /* Use defaults. */ }
     saved ||= {};
+    const themeDefault = typeof betaPracticeEnabled === 'function' && betaPracticeEnabled() && saved.layout !== 'book'
+      ? 'fluent2' : defaults.theme;
     return {
       layout: saved.layout === 'book' ? 'book' : defaults.layout,
-      theme: ['paper', 'fluent2', 'solid', 'gradient', 'wallpaper'].includes(saved.theme) ? saved.theme : defaults.theme,
+      theme: ['paper', 'fluent2', 'solid', 'gradient', 'wallpaper'].includes(saved.theme) ? saved.theme : themeDefault,
       color: color(saved.color, defaults.color),
       end: color(saved.end, defaults.end),
       angle: number(saved.angle, defaults.angle, 0, 360),
@@ -86,6 +88,7 @@
 
   function apply() {
     const { layout, theme, color: accent, end, angle, wallpaper, shade } = preferences;
+    const themeChanged = root.dataset.betaTheme !== theme;
     const layoutChanged = root.dataset.betaLayout !== layout;
     const wallpaperSource = wallpaper === 'upload' ? uploadUrl() : wallpaperUrl(wallpaper);
     const themeAccent = theme === 'wallpaper' ? wallpapers[wallpaper]?.accent || accent : accent;
@@ -114,6 +117,8 @@
     placeDictionary();
     updateBookIcons(layout === 'book');
     if (layoutChanged && recordPanels) placeRecords();
+    if ((themeChanged || layoutChanged) && layout === 'classic' && theme === 'fluent2' &&
+        document.body.classList.contains('home-open') && betaPracticeEnabled()) renderBetaToday();
   }
 
   function save(key, value, status) {

@@ -159,13 +159,17 @@ function webReviewLoadInsights(session, sessionLimit) {
 }
 
 
+function webReviewPaceSeconds(pace, stats) {
+  const review = (stats.learn + stats.review) * (pace?.review_seconds_per_card || pace?.average_response_seconds || 30);
+  const fresh = stats.new * (pace?.new_seconds_per_card || (pace?.average_response_seconds || 30) * 3);
+  return { fresh, review, total: fresh + review };
+}
+
 function webReviewPace(pace, stats) {
   if (!stats) return '';
   const time = s => s < 60 ? Math.ceil(s) + ' 秒' : Math.ceil(s / 60) + ' 分钟';
   const samples = Number(pace?.response_time_sample_count) || 0;
-  const review = (stats.learn + stats.review) * (pace?.review_seconds_per_card || pace?.average_response_seconds || 30);
-  const fresh = stats.new * (pace?.new_seconds_per_card || (pace?.average_response_seconds || 30) * 3);
-  const seconds = fresh + review;
+  const { fresh, review, total: seconds } = webReviewPaceSeconds(pace, stats);
   const source = samples ? '近 ' + samples + ' 次实测' : '按默认速度';
   return `<div class="wr-pace" title="新学按每张 3 次作答估算，实际用时随评分变化">
     <div><span>预计还需</span><strong>${time(seconds)}</strong><small>${source}</small></div>

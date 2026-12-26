@@ -182,36 +182,66 @@ function pruneBackupHistory(history) {
   return history.filter((_, i) => keep.has(i));
 }
 
+function readLocalBackup(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; }
+}
+
+function latestLocalBackup() {
+  const latest = readLocalBackup(LOCAL_BACKUP_LATEST_KEY);
+  if (latest?.time) return latest;
+  const history = readLocalBackup(LOCAL_BACKUP_HISTORY_KEY);
+  return Array.isArray(history) ? history.at(-1) : null;
+}
+
 function localStorageBackup() {
+  if (!cacheBelongsToCurrentUser()) return false;
+  const previous = latestLocalBackup();
+  const snap = {
+    time: new Date().toISOString(),
+    conversations: getAllConversations(),
+    currentConv: getCurrentConvId(),
+    vocab: getVocab(),
+    weak: getWeak()
+  };
   try {
-    const snap = {
-      time: new Date().toISOString(),
-      conversations: getAllConversations(),
-      currentConv: getCurrentConvId(),
-      vocab: getVocab(),
-      weak: getWeak()
-    };
-    localStorage.setItem('ai_en_backup_latest', JSON.stringify(snap));
-    // 按多时间节点保留历史备份（而非只留最近 10 份）
-    let history = JSON.parse(localStorage.getItem('ai_en_backup_history') || '[]');
-    history.push(snap);
-    history = pruneBackupHistory(history);
-    localStorage.setItem('ai_en_backup_history', JSON.stringify(history));
-  } catch (e) { console.warn('localStorage backup failed', e); }
+    if (!writeLocalCache(LOCAL_BACKUP_LATEST_KEY, JSON.stringify(snap))) return false;
+  } catch (error) {
+    console.warn('localStorage backup failed', error);
+    return false;
+  }
+  // The latest snapshot has its own key. Only older snapshots belong in history.
+  const stored = readLocalBackup(LOCAL_BACKUP_HISTORY_KEY);
+  let history = Array.isArray(stored) ? stored.filter(entry => entry?.time && entry.time !== previous?.time) : [];
+  if (previous?.time && previous.time !== snap.time) history.push(previous);
+  history = pruneBackupHistory(history);
+  try {
+    while (history.length) {
+      try {
+        localStorage.setItem(LOCAL_BACKUP_HISTORY_KEY, JSON.stringify(history));
+        return true;
+      } catch (error) {
+        if (!isStorageQuotaError(error)) throw error;
+        history.shift();
+      }
+    }
+    localStorage.removeItem(LOCAL_BACKUP_HISTORY_KEY);
+  } catch (error) { console.warn('localStorage backup history failed', error); }
+  return true;
 }
 
 function backupNow() {
-  localStorageBackup();
+  const savedLocally = localStorageBackup();
+  const serverFailed = savedLocally ? '本地已备份，服务器备份失败' : '本地和服务器备份均未能完成';
   const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'backup', label: '数据备份', stage: '创建快照' }) : null;
   // 服务器端：SQLite 数据库快照（VACUUM INTO）
   try {
     fetch((BACKEND_URL || '') + '/api/backup', { method: 'POST', headers: { ...authHeaders() } }).then(r => r.json()).then(d => {
       if (d && d.status) { if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '快照校验通过'); toastMsg('✅ 已备份到服务器数据库'); }
-      else { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, new Error('服务器备份失败')); toastMsg('⚠️ 本地已备份，服务器备份失败'); }
-    }).catch(error => { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, error); toastMsg('⚠️ 本地已备份，服务器备份失败'); });
+      else { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, new Error('服务器备份失败')); toastMsg(serverFailed); }
+    }).catch(error => { if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, error); toastMsg(serverFailed); });
   } catch (e) {
     if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, e);
-    toastMsg('✅ 已本地备份');
+    toastMsg(serverFailed);
   }
 }
 

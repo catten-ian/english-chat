@@ -464,7 +464,7 @@ function initTranslationPractice() {
   trApplySource(getSetting('trSource', 'bank') === 'ai' ? 'ai' : 'bank');
   trPopulateCategories();
   let draft;
-  try { draft = JSON.parse(localStorage.getItem(DRAFT_KEYS.translation)); } catch (_) {}
+  try { draft = JSON.parse(readLocalCache(DRAFT_KEYS.translation)); } catch (_) {}
   const question = currentTranslation || draft?.question;
   if (!question?.zh) return nextTranslate();
   if (trSource === 'ai' && !question._catKey) {

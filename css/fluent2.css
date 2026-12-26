@@ -1,0 +1,734 @@
+/* Fluent 2 for the classic workspace. The full speaking exam has its own entry point. */
+.fluent-home-only, .mobile-more-menu .fluent-home-only, .fluent-auth-label { display: none; }
+
+.beta-appearance-ready[data-beta-layout="classic"][data-beta-theme="fluent2"] {
+  /* Fluent Web Light roles (fluent2.microsoft.design/color), mapped to the workspace. */
+  --primary: #0f6cbd;
+  --primary-light: #115ea3;
+  --fluent-brand-pressed: #0c3b5e;
+  --primary-bg: #ebf3fc;
+  --bg: #f5f5f5;
+  --surface: #fff;
+  --text: #242424;
+  --text2: #424242;
+  --text3: #616161;
+  --border: #e0e0e0;
+  --focus: #000;
+  --focus-shadow: inset 0 -2px 0 var(--primary);
+  --fluent-focus-inner: #fff;
+  --control-radius: 4px;
+  --fluent-window-radius: 8px;
+  --theme-surface: var(--bg);
+  --theme-header: #fafafa;
+  --fluent-neutral-hover: #f5f5f5;
+  --fluent-neutral-pressed: #e0e0e0;
+  --fluent-subtle-stroke: #ededed;
+  --fluent-control-stroke: #d1d1d1;
+  --fluent-control-edge: #616161;
+  --fluent-disabled-background: #f0f0f0;
+  --fluent-disabled-text: #bdbdbd;
+  --fluent-title: var(--text);
+  --fluent-caption: 12px/16px;
+  --fluent-body: 14px/20px;
+  --fluent-subtitle: 20px/28px;
+  --fluent-title-type: 28px/36px;
+  --fluent-large-title: 40px/52px;
+  /* The browser uses a solid foundation. Border strokes delineate surfaces. */
+  --shadow: none;
+  --shadow-lg: 0 4px 8px rgb(0 0 0 / 14%);
+  --fluent-dialog-shadow: 0 32px 64px rgb(0 0 0 / 24%);
+  --fluent-font: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  color-scheme: light;
+
+  & body {
+    color: var(--text);
+    background: var(--bg);
+    font: var(--fluent-body) var(--fluent-font);
+  }
+
+  & :is(button, input, textarea, select) { font-family: inherit; }
+  & :is(button, a, summary, [role="button"], [tabindex], input, textarea, select):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  & :is(input[type="checkbox"], input[type="radio"], input[type="range"], progress) { accent-color: var(--primary); }
+
+  /* Window and command bars */
+  & .header {
+    gap: clamp(8px, 1.3vw, 20px);
+    padding: 8px 16px;
+    color: var(--text);
+    background: var(--theme-header);
+    border-bottom: 1px solid var(--border);
+    box-shadow: none;
+    overflow: visible;
+  }
+  & .logo { gap: 8px; }
+  & .logo-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--control-radius);
+    background: var(--primary-bg);
+    color: var(--primary);
+    font-size: 16px;
+    backdrop-filter: none;
+  }
+  & .logo h1 { color: var(--text); font: 600 var(--fluent-body) var(--fluent-font); letter-spacing: 0; }
+  & .logo p { color: var(--text3); font: var(--fluent-caption) var(--fluent-font); }
+  & .fluent-nav-emoji { display: none; }
+  & .logo[role="button"]:hover { background: var(--fluent-neutral-hover); }
+  & .header-controls { flex: 1; gap: 4px; min-width: 0; }
+  & .header-controls .mode-nav {
+    flex: 1;
+    min-width: 0;
+    max-width: 670px;
+    gap: 4px;
+    padding: 3px;
+    border: 0;
+    background: transparent;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  & .header-controls #modeNav :is(.mode-btn, .fluent-home-translation) {
+    position: relative;
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 4px;
+    color: var(--text);
+    background: transparent;
+    font: var(--fluent-body) var(--fluent-font);
+    box-shadow: none;
+  }
+  & .header-controls #modeNav :is(.mode-btn, .fluent-home-translation):hover { background: var(--fluent-neutral-hover); }
+  & .header-controls #modeNav .mode-btn.active { color: var(--text); font-weight: 600; }
+  & .header-controls #modeNav .mode-btn.active::after {
+    content: "";
+    position: absolute;
+    inset: auto 35% 2px;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--primary);
+  }
+  & .header-controls > :is(.toggle-btn, .music-btn, .debug-btn, .new-topic-btn, .mobile-more-btn) {
+    flex: none;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text);
+    font: var(--fluent-body) var(--fluent-font);
+    box-shadow: none;
+    transform: none;
+  }
+  & .header-controls > :is(.toggle-btn, .music-btn, .debug-btn, .mobile-more-btn):hover { background: var(--fluent-neutral-hover); }
+  & .header-controls > :is(.toggle-btn, .music-btn).active { border-color: var(--fluent-control-stroke); color: var(--primary); background: var(--primary-bg); }
+  & .header-controls > .new-topic-btn { color: var(--primary); }
+  & .header-controls > .new-topic-btn:hover { background: var(--primary-bg); }
+  & .header-controls > .sync-ind {
+    max-width: 120px;
+    margin-inline-start: auto;
+    color: var(--text2);
+    border-color: transparent;
+    background: transparent;
+    font: var(--fluent-caption) var(--fluent-font);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  & .header-controls > .user-badge {
+    max-width: 96px;
+    background: var(--fluent-neutral-hover);
+    color: var(--text2);
+    border: 0;
+    font: var(--fluent-caption) var(--fluent-font);
+  }
+  & .ctl > label { color: var(--text2); }
+  & .ctl .difficulty { padding: 3px 6px; color: var(--text); background: var(--fluent-neutral-hover); }
+  & .header .difficulty .lv { min-width: 23px; }
+  & .header .difficulty input { width: clamp(48px, 5vw, 72px); }
+  & .mobile-more-menu {
+    position: absolute;
+    inset: calc(100% + 4px) 8px auto auto;
+    width: min(236px, calc(100vw - 24px));
+    max-height: calc(100dvh - 88px);
+    overflow: auto;
+    z-index: 9600;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+  }
+  & .mobile-more-menu.open { display: block; }
+  & .mobile-more-menu .mmm-item {
+    display: block;
+    width: 100%;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text);
+    font: var(--fluent-body) var(--fluent-font);
+    text-align: start;
+    cursor: pointer;
+  }
+  & .mobile-more-menu .mmm-item:hover { background: var(--fluent-neutral-hover); }
+  & .mobile-more-menu .mmm-item:focus-visible { outline-offset: -2px; }
+  & .mobile-more-menu .mmm-user { padding: 8px; color: var(--text2); border-bottom: 1px solid var(--border); }
+  & .mobile-more-menu .mmm-user:empty { display: none; }
+
+  /* Light sign-in and registration */
+  & .login-overlay {
+    box-sizing: border-box;
+    padding: 16px;
+    overflow: auto;
+    background: var(--bg);
+    color: var(--text);
+    align-items: safe center;
+  }
+  & .login-card {
+    width: min(100%, 408px);
+    padding: clamp(24px, 5vw, 32px);
+    border: 1px solid var(--border);
+    border-radius: var(--fluent-window-radius);
+    color: var(--text);
+    background: var(--surface);
+    box-shadow: none;
+  }
+  & .login-logo {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 12px;
+    border-radius: 8px;
+    background: var(--primary-bg);
+    color: var(--fluent-title);
+    font-size: 20px;
+  }
+  & .login-card h2 { margin-bottom: 4px; font: 600 var(--fluent-title-type) var(--fluent-font); }
+  & .login-sub { margin-bottom: 16px; font: var(--fluent-body) var(--fluent-font); }
+  & .login-card .login-preview-link {
+    border-radius: var(--control-radius);
+    margin: 0 0 16px;
+    padding: 8px 12px;
+    background: var(--surface);
+    font: 600 var(--fluent-body) var(--fluent-font);
+  }
+  & .login-card .login-preview-link:hover { background: var(--fluent-neutral-hover); }
+  & .fluent-auth-label:not([hidden]) { display: block; text-align: start; margin-bottom: 4px; font-weight: 600; }
+  & .login-card input:not([type="checkbox"]) { min-height: 40px; }
+  & .login-card input::placeholder { color: transparent; }
+  & .login-card input[type="checkbox"] { margin: 0; }
+  & .login-card .login-btn { font: 600 var(--fluent-body) var(--fluent-font); }
+  & .login-card .login-hint { display: none; }
+  & .login-card .login-msg:empty { min-height: 8px; }
+  & .login-card .login-btn { min-height: 40px; border-radius: 4px; }
+  & .auth-mode-btn { min-height: 32px; padding: 4px 8px; border-radius: 4px; font: var(--fluent-body) var(--fluent-font); }
+  & .auth-mode-btn:hover { background: var(--primary-bg); }
+
+  /* Home window */
+  & body.home-open > .header { position: fixed; inset: 0 0 auto; z-index: 9002; }
+  & body.home-open > .layout { visibility: hidden; }
+  & body.home-open .header-controls .mode-nav { max-width: none; justify-content: safe center; }
+  & body.home-open .header-controls #modeNav .fluent-home-translation { display: block; cursor: pointer; }
+  & body.home-open .header-controls > :is(#difficultyCtl, #newConvBtn, #autoReadToggle, #musicToggle, [data-action="export-debug"], [data-action="go-home"]) { display: none; }
+  & body.home-open .mobile-more-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; font-size: 20px; }
+  & body.home-open .mobile-more-menu :is(.beta-compact-difficulty, [data-action="go-home"]) { display: none; }
+  & body.home-open .header-controls > .user-badge { order: 1; }
+  & .home-page:has(.beta-home-priorities), & .home-page {
+    padding: 84px 0 0;
+    align-items: flex-start;
+    background: var(--bg);
+    scroll-padding-top: 88px;
+  }
+  & .home-inner.beta-home-priorities {
+    width: min(100% - 40px, 1152px);
+    max-width: none;
+    margin: 0 auto;
+    padding: 16px 0 28px;
+    gap: 24px;
+  }
+  & .home-title {
+    margin: 0;
+    background: none;
+    color: var(--fluent-title);
+    -webkit-text-fill-color: currentColor;
+    font: 600 var(--fluent-large-title) var(--fluent-font);
+    letter-spacing: normal;
+    text-shadow: none;
+  }
+  & .beta-home-priorities .home-sub { margin: -16px 0 0; color: var(--text2); font: var(--fluent-body) var(--fluent-font); }
+  & :is(.home-desc, .home-tagline, .home-sub) { color: var(--text2); text-shadow: none; }
+  & .home-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+  & .home-card::after { display: none; }
+  & .home-card .home-name { color: var(--fluent-title); letter-spacing: 0; }
+  & .home-card:hover { transform: none; background: var(--fluent-neutral-hover); border-color: var(--fluent-control-stroke); }
+  & .home-exam-mark { color: var(--primary); background: var(--primary-bg); box-shadow: none; }
+  & .beta-home-priorities .home-grid { display: none; }
+  & .beta-home-priorities #beta-full-exam-home {
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 8px;
+    gap: 3px 12px;
+  }
+  & .beta-home-priorities #beta-full-exam-home .home-ico { width: 36px; height: 36px; border-radius: 6px; font-size: 10px; }
+  & .beta-home-priorities .beta-book-footer { justify-content: center; }
+  & .beta-home-priorities .beta-book-footer .home-logout, & .home-logout {
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: var(--text2);
+    background: transparent;
+  }
+  & .beta-home-priorities .beta-book-footer .home-logout:hover, & .home-logout:hover {
+    background: var(--fluent-neutral-hover);
+    color: var(--text);
+  }
+
+  & .beta-home-priorities .beta-today {
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--fluent-window-radius);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: none;
+  }
+  & .beta-home-priorities .beta-home-primary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 76px;
+    padding: 16px 24px;
+    border: 0;
+    border-radius: var(--fluent-window-radius);
+    background: transparent;
+    color: var(--fluent-title);
+    text-align: start;
+    box-shadow: none;
+    transform: none;
+  }
+  & .beta-home-priorities .beta-home-primary:hover { background: var(--fluent-neutral-hover); box-shadow: none; transform: none; }
+  & .beta-home-priorities .beta-home-primary:active { background: var(--fluent-neutral-pressed); }
+  & .beta-home-priorities .beta-home-primary::after, & .beta-today-original,
+  & .beta-home-priorities .beta-home-quick { display: none; }
+  & .fluent-home-banner-copy { display: grid; gap: 4px; min-width: 0; }
+  & .fluent-home-banner-copy strong { font: 600 var(--fluent-subtitle) var(--fluent-font); }
+  & .fluent-home-banner-copy small { color: var(--text2); font: var(--fluent-body) var(--fluent-font); overflow-wrap: anywhere; }
+  & .fluent-home-cta { display: inline-flex; flex: none; min-height: 36px; padding-inline: 12px; align-items: center; }
+
+  & .fluent-home-shortcuts {
+    order: 3;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  & :is(.fluent-home-shortcuts, .fluent-tutor-suggestions) button {
+    min-height: 36px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    color: var(--fluent-title);
+    background: transparent;
+    font: var(--fluent-body) var(--fluent-font);
+    cursor: pointer;
+  }
+  & .fluent-home-shortcuts button:hover { background: var(--fluent-neutral-hover); }
+  & .fluent-home-shortcuts .fluent-overview-link { color: var(--primary); font-weight: 600; }
+
+  & .beta-home-dashboard {
+    order: 4;
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+    gap: 24px;
+    text-align: start;
+  }
+  & :is(.beta-home-tutor, .beta-home-plan) {
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--fluent-window-radius);
+    color: var(--fluent-title);
+    background: var(--surface);
+  }
+  & .beta-home-dashboard h2 { font: 600 var(--fluent-subtitle) var(--fluent-font); }
+  & .beta-home-dashboard h3 { font: 600 var(--fluent-body) var(--fluent-font); }
+  & .fluent-home-muted { margin: 4px 0 0; color: var(--text2); font: var(--fluent-body) var(--fluent-font); }
+  & .beta-home-tutor-card {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    background: var(--theme-header);
+  }
+  & .beta-home-tutor-title { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+  & .fluent-tutor-icon {
+    display: inline-grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: var(--control-radius);
+    color: var(--primary);
+    background: var(--primary-bg);
+    font-size: 17px;
+  }
+  & .fluent-tutor-compose { display: flex; align-items: stretch; gap: 8px; }
+  & .fluent-tutor-compose input { flex: 1; min-width: 0; padding: 8px 12px; font: var(--fluent-body) var(--fluent-font); }
+  & .fluent-tutor-compose button { flex: 0 0 auto; padding-inline: 12px; font-weight: 600; cursor: pointer; }
+  & .fluent-tutor-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+  & .fluent-tutor-suggestions button { min-height: 32px; background: var(--surface); border: 1px solid var(--fluent-control-stroke); color: var(--text2); }
+  & .fluent-tutor-suggestions button:hover { background: var(--fluent-neutral-hover); color: var(--text); }
+  & .beta-home-recent { margin-top: 24px; }
+  & #fluentHomeActivity { display: grid; gap: 8px; margin-top: 8px; }
+  & .fluent-home-empty {
+    padding: 12px;
+    border-radius: var(--control-radius);
+    background: var(--theme-header);
+    color: var(--text2);
+    font: var(--fluent-body) var(--fluent-font);
+  }
+  & .beta-home-dashboard :is(.beta-home-recent-row, .beta-home-plan-list button) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    background: var(--surface);
+    color: var(--fluent-title);
+    text-align: start;
+    font: var(--fluent-body) var(--fluent-font);
+    cursor: pointer;
+  }
+  & .beta-home-dashboard :is(.beta-home-recent-row, .beta-home-plan-list button):hover { background: var(--fluent-neutral-hover); border-color: var(--fluent-control-stroke); }
+  & .beta-home-dashboard :is(small, time) { display: block; color: var(--text3); font: var(--fluent-caption) var(--fluent-font); overflow-wrap: anywhere; }
+  & .beta-home-plan-list { display: grid; gap: 8px; margin-top: 16px; }
+  & .beta-home-plan-list button > span { grid-column: 2; grid-row: 1 / span 2; color: var(--primary); }
+  & .beta-home-plan footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text2);
+    font: var(--fluent-body) var(--fluent-font);
+  }
+  & .beta-home-plan footer strong { color: var(--fluent-title); font-variant-numeric: tabular-nums; }
+
+  /* Shared controls, learning panels, and flyouts */
+  & :is(input:not([type]), input[type="text"], input[type="email"], input[type="url"], input[type="search"], input[type="number"], input[type="password"], textarea, select) {
+    min-height: 32px;
+    border: 1px solid var(--fluent-control-stroke);
+    border-bottom-color: var(--fluent-control-edge);
+    border-radius: var(--control-radius);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: none;
+  }
+  & :is(input:not([type]), input[type="text"], input[type="email"], input[type="url"], input[type="search"], input[type="number"], input[type="password"], textarea, select):hover:enabled {
+    border-color: var(--fluent-control-edge);
+  }
+  & :is(input:not([type]), input[type="text"], input[type="email"], input[type="url"], input[type="search"], input[type="number"], input[type="password"], textarea, select):focus {
+    border-color: var(--fluent-control-stroke);
+    border-bottom-color: var(--primary);
+    box-shadow: var(--focus-shadow);
+  }
+  & :is(input:not([type]), input[type="text"], input[type="email"], input[type="url"], input[type="search"], input[type="number"], input[type="password"], textarea, select):disabled {
+    border-color: var(--border);
+    background: var(--fluent-disabled-background);
+    color: var(--fluent-disabled-text);
+  }
+  & :is(input, textarea)::placeholder { color: var(--text3); opacity: 1; }
+  & :is(.a-btn, .dict-btn, .toggle-btn, .pm-tab, .game-tab, .send-btn, .sidebar-new-btn) {
+    border-radius: var(--control-radius);
+    text-shadow: none;
+  }
+  & :is(.a-btn.primary, .login-btn, .fluent-accent, .send-btn) {
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: #fff;
+    background: var(--primary);
+    box-shadow: none;
+  }
+  & :is(.a-btn.primary, .login-btn, button.fluent-accent, .send-btn):hover:enabled,
+  & .beta-home-primary:hover .fluent-home-cta { background: var(--primary-light); }
+  & :is(.a-btn.primary, .login-btn, button.fluent-accent, .send-btn):active:enabled,
+  & .beta-home-primary:active .fluent-home-cta { background: var(--fluent-brand-pressed); }
+  & :is(.sidebar-new-btn, .beta-practice-tools .dict-btn, .qg-selection-tools > .dict-btn, .chat-voice-bar .toggle-btn) {
+    min-height: 32px;
+    border: 1px solid var(--fluent-control-stroke);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: none;
+  }
+  & :is(.sidebar-new-btn, .beta-practice-tools .dict-btn, .qg-selection-tools > .dict-btn, .chat-voice-bar .toggle-btn):hover:enabled {
+    background: var(--fluent-neutral-hover);
+    border-color: var(--fluent-control-edge);
+  }
+  & :is(.header-controls > button, #modeNav > button, .mmm-item, .fluent-home-shortcuts button, .fluent-tutor-suggestions button, .beta-home-plan-list button, .sidebar-new-btn, .beta-practice-tools .dict-btn, .qg-selection-tools > .dict-btn, .auth-mode-btn, .home-card, .modal-close):active:not(:disabled) {
+    background: var(--fluent-neutral-pressed);
+  }
+  & :is(.a-btn, .dict-btn, .toggle-btn, .login-btn, .send-btn, .fluent-accent, .sidebar-new-btn):disabled {
+    border-color: transparent;
+    background: var(--fluent-disabled-background);
+    color: var(--fluent-disabled-text);
+    cursor: default;
+    opacity: 1;
+  }
+  & :is(.fluent-accent, .login-btn, .send-btn, .a-btn.primary):focus-visible {
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--fluent-focus-inner);
+  }
+
+  & :is(.sidebar, .side-panel, .input-area, .chat-voice-bar, .reading-toolbar, .writing-workbar, .writing-actions, .translate-config, .translate-actions, .right-tabs) {
+    border-color: var(--fluent-subtle-stroke);
+    background: var(--surface);
+  }
+  & :is(.input-area, .chat-voice-bar, .panel-topbar) { gap: 8px; }
+  & .input-area { padding-block: 12px; }
+  & .writing-config { align-items: flex-start; padding: 16px; gap: 16px; }
+  & .writing-config label { font: 600 var(--fluent-caption) var(--fluent-font); letter-spacing: normal; }
+  & .writing-config .writing-topic-input-row { align-items: stretch; flex-wrap: wrap; }
+  & .writing-topic-input-row > .writing-topic-actions { gap: 8px; }
+  & .writing-topic-actions > :is(button, label) { min-height: 32px; }
+  & .writing-topic-actions .writing-image-trigger {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--control-radius);
+  }
+  & .writing-image-trigger #wTopicImageInput {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    clip-path: inset(50%);
+  }
+  & .writing-image-trigger:has(:focus-visible) { outline: 2px solid var(--focus); }
+  & #wTopicInput { background: var(--surface); }
+  & .beta-bank-picker, & .qg-listening-player, & .qg-question {
+    background: var(--surface);
+    border-radius: var(--fluent-window-radius);
+  }
+  & .beta-bank-picker > summary {
+    padding: 8px 12px;
+    border-radius: var(--control-radius);
+    font: var(--fluent-body) var(--fluent-font);
+  }
+  & .beta-bank-picker > summary:hover { background: var(--fluent-neutral-hover); }
+  & .beta-bank-picker > .qg-bank-controls {
+    width: auto;
+    margin: 0;
+    padding: 8px 12px 12px;
+    gap: 8px 16px;
+  }
+  & .beta-bank-picker > :is(.qg-selection-tools, .beta-practice-tools) { padding: 0 12px 12px; gap: 8px; }
+  & .qg-bank-controls > label { display: grid; gap: 4px; white-space: normal; }
+  & .pm-deck { margin-bottom: 12px; }
+  & #userInput, & .input-area .send-btn { min-height: 42px; }
+  & .panel-topbar { border-bottom-width: 1px; padding-inline: 8px; }
+  & .panel-topbar .right-tab { min-height: 36px; }
+  & .side-panel .right-tabs.inner-tabs .right-tab { font: var(--fluent-caption) var(--fluent-font); }
+  & .bottom-nav .bn-tab { background: transparent; color: var(--text2); }
+  & .bottom-nav .bn-tab.active { color: var(--primary); background: var(--primary-bg); }
+  & .bottom-nav .bn-tab:focus-visible { outline-offset: -2px; }
+  & :is(.pm-tabs, .game-tabs:not(.game-tabs-overflow)) { border-radius: var(--control-radius); background: var(--surface); }
+  & .pm-tabs { width: auto; padding: 4px; border: 1px solid var(--border); }
+  & .pm-tab { flex: 1; min-height: 36px; color: var(--text2); font: var(--fluent-body) var(--fluent-font); }
+  & .pm-tab.active {
+    color: var(--text);
+    font-weight: 600;
+    background: var(--fluent-neutral-hover);
+    box-shadow: inset 0 -2px var(--primary);
+  }
+  & .game-tab.active { color: var(--primary); }
+  & :is(.pm-card, .pm-deck, .fsrs-stat-card, .fsrs-group-panel, .fsrs-stats-details, .sl-card, .reading-paper, .summary-answer-card, .anki-task-center, .settings-section) {
+    border-color: var(--border);
+    border-radius: 8px;
+  }
+  & :is(.pm-card, .pm-deck, .sl-card, .reading-paper, .summary-answer-card) { background: var(--surface); box-shadow: var(--shadow); }
+  & .fsrs-dashboard { gap: 16px; }
+  & .fsrs-stat-grid { gap: 12px; }
+  & .fsrs-stat-card { padding: 12px 16px; border-top: 1px solid var(--border); box-shadow: none; }
+  & .fsrs-stat-card > strong, & .pm-card-value { font: 600 var(--fluent-title-type) var(--fluent-font); }
+  & .fsrs-stat-card > :is(span, small), & .fsrs-group-heading small { font: var(--fluent-caption) var(--fluent-font); }
+  & .fsrs-queue-line { gap: 8px 16px; border-radius: var(--control-radius); font: var(--fluent-body) var(--fluent-font); }
+  & .fsrs-stats-details > summary { min-height: 36px; padding: 8px 12px; font: 600 var(--fluent-body) var(--fluent-font); }
+  & .fsrs-group-heading { flex-wrap: wrap; }
+  & .fsrs-group-chip { min-height: 44px; border-radius: var(--control-radius); }
+  & .fsrs-group-chip small { font: var(--fluent-caption) var(--fluent-font); }
+  & .fsrs-group-chip.is-active { color: var(--primary); }
+  & #ankiReviewModal.wr-modal { border-radius: var(--fluent-window-radius); padding: 24px; }
+  & #ankiReviewModal :is(.wr-vocab-card, .wr-stem) {
+    background: var(--theme-header);
+    border-color: var(--border);
+    border-radius: var(--fluent-window-radius);
+  }
+  & #ankiReviewModal .wr-vocab-label { color: var(--text2); letter-spacing: normal; font: 600 var(--fluent-caption) var(--fluent-font); }
+  & #ankiReviewModal .wr-vocab-question-word { color: var(--text); letter-spacing: normal; font: 600 var(--fluent-title-type) var(--fluent-font); }
+  & #ankiReviewModal .wr-option { border-radius: var(--control-radius); }
+  & #ankiReviewModal .wr-option:hover { transform: none; }
+  & .sl-heading h2 { font: 600 var(--fluent-title-type) var(--fluent-font); letter-spacing: normal; }
+  & :is(.sl-card-heading h3, .sl-principles-card h3) { font: 600 var(--fluent-subtitle) var(--fluent-font); letter-spacing: normal; }
+  & .sl-eyebrow { color: var(--text3); letter-spacing: normal; font: 600 var(--fluent-caption) var(--fluent-font); }
+  & .sl-activity-card {
+    border: 1px solid var(--border);
+    border-radius: var(--fluent-window-radius);
+    background: var(--surface);
+    box-shadow: none;
+  }
+  & :is(.sl-primary, .sl-activity-actions button.sl-primary) {
+    border: 1px solid transparent;
+    border-radius: var(--control-radius);
+    background: var(--primary);
+    color: white;
+    font: 600 var(--fluent-body) var(--fluent-font);
+    box-shadow: none;
+    transform: none;
+    filter: none;
+  }
+  & :is(.sl-primary, .sl-activity-actions button.sl-primary):hover:enabled { background: var(--primary-light); }
+  & :is(.sl-primary, .sl-activity-actions button.sl-primary):active:enabled { background: var(--fluent-brand-pressed); }
+  & .sl-primary:disabled { background: var(--fluent-disabled-background); color: var(--fluent-disabled-text); opacity: 1; }
+  & :is(.sl-time-option, .sl-goal-presets button) { border-radius: var(--control-radius); }
+  & .sl-time-option:hover { transform: none; }
+  & :is(.modal-card, .wr-modal, .topic-card, .side-panel.panel-mini, .reading-translate-tip, .slash-menu) {
+    border-radius: 8px;
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+  }
+  & .modal-card, & .wr-modal { box-shadow: var(--fluent-dialog-shadow); }
+  & .modal-header { padding: 12px 16px; gap: 8px; }
+  & .modal-header h3 { font: 600 var(--fluent-subtitle) var(--fluent-font); }
+  & .modal-close { min-width: 32px; min-height: 32px; border-radius: var(--control-radius); }
+  & .modal-close:hover { background: var(--fluent-neutral-hover); }
+  & .settings-section > summary {
+    min-height: 40px;
+    background: var(--theme-header);
+    font: 600 var(--fluent-body) var(--fluent-font);
+  }
+  & .settings-section > summary:hover { background: var(--fluent-neutral-hover); }
+  & .settings-section > summary:focus-visible { outline-offset: -3px; }
+  & .anki-sidebar-chart { min-height: 92px; }
+  & .modal-footer { flex-wrap: wrap; padding: 12px 16px; gap: 8px; }
+  & .bottom-nav { box-shadow: none; }
+}
+
+@media (min-width: 1100px) {
+  .beta-appearance-ready[data-beta-layout="classic"][data-beta-theme="fluent2"] {
+    & body.home-open > .header {
+      inset: 20px 2.8vw auto;
+      min-height: 64px;
+      padding-inline: 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--fluent-window-radius);
+      background: var(--surface);
+    }
+    & .home-page:has(.beta-home-priorities) { padding-top: 104px; scroll-padding-top: 108px; }
+  }
+}
+
+@media (width < 900px) {
+  .beta-appearance-ready[data-beta-layout="classic"][data-beta-theme="fluent2"] {
+    & .beta-home-dashboard { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    & .home-inner.beta-home-priorities { gap: 16px; }
+    & .home-title { font: 600 var(--fluent-title-type) var(--fluent-font); }
+    & .beta-home-priorities .home-sub { margin: -8px 0 0; }
+  }
+}
+
+@media (width < 768px) {
+  .beta-appearance-ready[data-beta-layout="classic"][data-beta-theme="fluent2"] {
+    & .header { padding-inline: 8px; }
+    & .header-controls { justify-content: flex-end; }
+    & .home-page:has(.beta-home-priorities) { padding-top: 68px; scroll-padding-top: 64px; }
+    & .home-inner.beta-home-priorities { width: calc(100% - 24px); padding-top: 8px; }
+    & .fluent-home-shortcuts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    & .beta-home-priorities .beta-home-primary { padding: 12px; gap: 12px; }
+    & .fluent-home-banner-copy small { font: var(--fluent-caption) var(--fluent-font); }
+    & .fluent-home-cta { min-height: 36px; padding-inline: 8px; font: var(--fluent-body) var(--fluent-font); }
+    & :is(.beta-home-tutor, .beta-home-plan) { padding: 16px; }
+    & .beta-home-tutor-card { padding: 12px; }
+    & .input-area { padding-inline: 12px; }
+    & .beta-home-priorities #beta-full-exam-home { padding: 12px; }
+    & .mobile-more-menu .fluent-home-only { display: block; }
+    & .beta-home-priorities .home-grid {
+      order: 3;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 4px;
+      border-color: var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    & .beta-home-priorities .home-grid .home-card { min-height: 44px; color: var(--fluent-title); box-shadow: none; }
+    & .beta-home-priorities .home-grid .home-card:is([data-mode="smart-learning"], [data-mode="practice"]) { display: none; }
+    & .beta-home-priorities .home-grid .home-name { font: 600 var(--fluent-body) var(--fluent-font); }
+    & .fluent-home-shortcuts { order: 4; }
+    & .beta-home-dashboard { order: 5; }
+    & .beta-home-priorities #beta-full-exam-home { order: 6; }
+    & .beta-home-priorities .beta-book-footer { order: 7; }
+    & #ankiReviewModal.wr-modal { padding: 16px; }
+    & .writing-config .writing-topic-config { flex-basis: 100%; }
+    & .writing-topic-input-row > .writing-topic-actions { flex: 1 0 100%; flex-direction: row; }
+    & .writing-topic-actions > :is(button, label) { min-height: 44px; }
+    & .qg-bank-controls > label { flex: 1 1 128px; }
+    & .qg-bank-controls > label > select { width: 100%; max-width: 100%; }
+  }
+}
+
+@media (width < 768px), (pointer: coarse) {
+  .beta-appearance-ready[data-beta-layout="classic"][data-beta-theme="fluent2"] {
+    & :is(.fluent-home-shortcuts, .fluent-tutor-suggestions) button,
+    & :is(.login-btn, .auth-mode-btn, .mmm-item, .bottom-nav .bn-tab, .modal-close, .fluent-tutor-compose button, .login-preview-link, .sl-time-option, .sl-primary),
+    & .login-card input:not([type="checkbox"]) { min-height: 44px; }
+    & .header-controls > .mobile-more-btn { min-width: 44px; min-height: 44px; }
+    & .modal-close { min-width: 44px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beta-appearance-ready[data-beta-layout="classic"][data-beta-theme="fluent2"] {
+    & :is(button, a, input, select, textarea, summary, .sidebar, .side-panel, .modal-overlay, .modal-card, .home-page, .login-card) {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .beta-appearance-ready[data-beta-layout="classic"][data-beta-theme="fluent2"] {
+    --focus: Highlight;
+    & :is(.modal-card, .side-panel.panel-mini, .mobile-more-menu) { border: 1px solid CanvasText; }
+    & :is(.a-btn.primary, .login-btn, .fluent-accent, .send-btn) { border-color: ButtonText; }
+    & :is(button, input, textarea, select):disabled { border-color: GrayText; }
+    & #modeNav .mode-btn.active::after { background: Highlight; forced-color-adjust: none; }
+    & :is(.pm-tab.active, .right-tab.active, .bn-tab.active, .game-tab.active) { border-bottom: 2px solid Highlight; }
+  }
+}

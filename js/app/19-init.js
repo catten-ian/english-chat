@@ -331,34 +331,46 @@ registerAction('language-game-accuse', function () { languageGameAccuse(this.get
 registerAction('language-game-voice-listen', function () { languageGameVoiceListen(this.getAttribute('data-arg1')); });
 
 /* ============================================================
-   移动端「更多」溢出菜单（#mobileMoreMenu，仅 ≤767px 显示）
-   顶栏放不下的次要操作（Anki/Auto/音乐/新对话/设置/调试/首页）收进 ⋯ 菜单。
+   顶栏「更多」面板含普通命令与 CEFR 滑块，按 DOM 顺序访问。
    ============================================================ */
 function closeMobileMore() {
   const menu = document.getElementById('mobileMoreMenu');
-  if (menu) menu.classList.remove('open');
+  if (!menu?.classList.contains('open')) return;
+  const trigger = document.querySelector('[aria-controls="mobileMoreMenu"]');
+  menu.classList.remove('open');
+  trigger?.setAttribute('aria-expanded', 'false');
 }
 function toggleMobileMore() {
   const menu = document.getElementById('mobileMoreMenu');
   if (!menu) return;
-  const willOpen = !menu.classList.contains('open');
-  if (willOpen) {
-    const u = document.getElementById('mmmUser');
-    if (u) u.textContent = currentUser() ? ('👤 ' + currentUser()) : '';
-  }
-  menu.classList.toggle('open', willOpen);
+  if (menu.classList.contains('open')) { closeMobileMore(); return; }
+  const user = document.getElementById('mmmUser');
+  if (user) user.textContent = currentUser() || '';
+  menu.classList.add('open');
+  document.querySelector('[aria-controls="mobileMoreMenu"]')?.setAttribute('aria-expanded', 'true');
 }
 function initMobileMore() {
   const menu = document.getElementById('mobileMoreMenu');
-  if (!menu) return;
-  // 点中任一菜单项后收起
+  const trigger = document.querySelector('[aria-controls="mobileMoreMenu"]');
+  if (!menu || !trigger) return;
   menu.addEventListener('click', function (e) {
-    if (e.target.closest('.mmm-item')) closeMobileMore();
+    if (!e.target.closest('.mmm-item')) return;
+    trigger.focus({ preventScroll: true });
+    closeMobileMore();
   });
-  // 点击菜单与 ⋯ 按钮之外的区域收起
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !menu.classList.contains('open')) return;
+    if (e.target !== trigger && !menu.contains(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    trigger.focus({ preventScroll: true });
+    closeMobileMore();
+  });
+  document.addEventListener('focusin', function (e) {
+    if (e.target !== trigger && !menu.contains(e.target)) closeMobileMore();
+  });
   document.addEventListener('click', function (e) {
-    if (!menu.classList.contains('open')) return;
-    if (e.target.closest('#mobileMoreMenu') || e.target.closest('.mobile-more-btn')) return;
+    if (menu.contains(e.target) || trigger.contains(e.target)) return;
     closeMobileMore();
   });
 }
@@ -601,16 +613,25 @@ initResize('panelResize', 'sidePanel', 'panelW', 280, 720, true);
   const loginUser = document.getElementById('loginUser');
   const loginPass = document.getElementById('loginPass');
   const registerPass2 = document.getElementById('registerPass2');
+  const registerPassLabel = document.querySelector('label[for="registerPass2"]');
   const registerProof = document.getElementById('registerProof');
   const userBadge = document.getElementById('userBadge');
   let registerMode = false;
   let registerChallenge = null;
+
+  function setLoginVisible(visible) {
+    loginOverlay.style.display = visible ? 'flex' : 'none';
+    for (const region of document.querySelectorAll('body > :is(.header, .home-page, .layout, .bottom-nav)')) {
+      region.inert = visible;
+    }
+  }
 
   function setRegisterMode(enabled) {
     registerMode = enabled;
     loginBtn.style.display = enabled ? 'none' : '';
     registerBtn.style.display = enabled ? '' : 'none';
     registerPass2.style.display = enabled ? '' : 'none';
+    if (registerPassLabel) registerPassLabel.hidden = !enabled;
     loginPass.autocomplete = enabled ? 'new-password' : 'current-password';
     authModeBtn.textContent = enabled ? '已有账户？登录' : '没有账户？注册';
     loginMsg.textContent = '';
@@ -652,7 +673,7 @@ initResize('panelResize', 'sidePanel', 'panelW', 280, 720, true);
       });
       loginMsg.textContent = '';
       if (userBadge) userBadge.textContent = currentUser();
-      loginOverlay.style.display = 'none';
+      setLoginVisible(false);
       bootApp();
     } catch (e) {
       loginMsg.textContent = e.message || '登录失败';
@@ -673,7 +694,7 @@ initResize('panelResize', 'sidePanel', 'panelW', 280, 720, true);
       await apiRegister(u, p, registerChallenge.id, nonce);
       ensureCacheOwner(currentUser());
       if (userBadge) userBadge.textContent = currentUser();
-      loginOverlay.style.display = 'none';
+      setLoginVisible(false);
       bootApp();
     } catch (e) { loginMsg.textContent = e.message || '注册失败'; registerChallenge = null; }
     finally { registerBtn.disabled = false; }
@@ -849,7 +870,7 @@ input.addEventListener('keydown', function(e) {
           if (userBadge) userBadge.textContent = me.username;
           // token 恢复时服务端用户名是权威值：若与本地缓存归属不一致，先清缓存
            ensureCacheOwner(me.username);
-           loginOverlay.style.display = 'none';
+           setLoginVisible(false);
            bootApp();
            if (typeof restoreNativeSchedulerMode === 'function') restoreNativeSchedulerMode().then(function (enabled) {
              if (enabled) {
@@ -859,14 +880,14 @@ input.addEventListener('keydown', function(e) {
            });
         } else {
           logoutLocal();
-          loginOverlay.style.display = 'flex';
+          setLoginVisible(true);
         }
       }).catch(function() {
         logoutLocal();
-        loginOverlay.style.display = 'flex';
+        setLoginVisible(true);
       });
     } else {
-      loginOverlay.style.display = 'flex';
+      setLoginVisible(true);
     }
   })();
 
