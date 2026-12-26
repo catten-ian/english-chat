@@ -29,6 +29,7 @@ function beginWritingTopic(next) {
     saveBetaWritingDraft();
     const editor = document.getElementById('wText');
     editor.value = '';
+    editor.dispatchEvent?.(new Event('writing-restored'));
     editor.style.display = '';
     const overlay = document.getElementById('wAnnOverlay');
     if (overlay) {
@@ -387,6 +388,7 @@ async function restoreBetaWritingVersion(id) {
   document.getElementById('wTopicInput').value = topic;
   writingAnswerTopic = selectedWritingTopic();
   editor.value = row.text;
+  editor.dispatchEvent?.(new Event('writing-restored'));
   updateTopicDisplay(topic);
   annBackToEdit('w');
   updateWordCount();

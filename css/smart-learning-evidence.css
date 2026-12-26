@@ -1,0 +1,12 @@
+/* Use the existing progress section hierarchy, including at narrow widths. */
+.sl-baseline-section.sl-learning-change > h4 { font-size: 15px; }
+.sl-baseline-section .sl-indirect { font-size: 12px; color: var(--text2); margin: 5px 0; }
+.sl-behavior { color: var(--text2); font-size: 12px; line-height: 1.65; border-block-start: 1px solid var(--border); padding: 10px 0; }
+.sl-behavior > summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; color: var(--text); font-size: 14px; font-weight: 650; }
+.sl-behavior > summary::after { content: '›'; font-size: 16px; color: var(--text2); }
+.sl-behavior[open] > summary::after { transform: rotate(90deg); }
+.sl-behavior > summary > span { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--text2); }
+.sl-behavior > p { margin: 5px 0; }
+.sl-behavior dl { margin: 8px 0; padding: 8px 12px; background: var(--bg); border-radius: 10px; }
+.sl-behavior dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.sl-behavior dd { margin: 0; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }

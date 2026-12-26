@@ -136,17 +136,14 @@ function asyncTaskAnkiRows() {
   return getAnkiTasks().map(task => {
     const progress = Number.isFinite(Number(task.progress)) ? Math.max(0, Math.min(100, Number(task.progress)))
       : task.status === 'done' ? 100 : task.status === 'running' ? 55 : task.status === 'failed' || task.status === 'dead' ? 100 : 12;
-    const stage = task.stage || (task.status === 'pending' ? '排队中' : task.status === 'running' ? '推送中' : task.status === 'done' ? '已完成' : '失败，可重试');
+    const stage = task.stage || (task.status === 'pending' ? '排队中' : task.status === 'running' ? '推送中' : task.status === 'done' ? '已完成' : task.status === 'dead' ? '需要处理' : '失败，可重试');
     return { ...task, id: 'anki:' + task.id, source: 'anki', type: 'anki', label: task.label || task.kind || 'Anki 同步', progress, stage, updatedAt: task.updatedAt || task.createdAt || 0 };
   });
 }
 
-function unifiedAsyncTaskRows(recentlyCreated = false) {
+function unifiedAsyncTaskRows() {
   const rows = [...asyncTaskRead(), ...asyncTaskAnkiRows()];
-  const timestamp = task => recentlyCreated
-    ? Number(task.createdAt || task.startedAt || task.updatedAt || 0)
-    : Number(task.updatedAt || task.createdAt || 0);
-  return rows.sort((a, b) => timestamp(b) - timestamp(a));
+  return rows.sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
 }
 
 function asyncTaskCounts(rows) {
@@ -166,7 +163,7 @@ function asyncTaskStatusText(task) {
   if (task.status === 'partial') return '部分完成';
   if (task.status === 'cancelled') return '已取消';
   if (task.status === 'timeout') return '已超时';
-  if (task.status === 'dead') return '失败';
+  if (task.status === 'dead') return '需要处理';
   return '失败';
 }
 
@@ -174,8 +171,14 @@ function asyncTaskTypeText(type) {
   return ({ anki: '卡片', chat: '对话', grading: '评分', translation: '翻译', dictionary: '词典', audio: '音频', speech: '口语', image: '图片', import: '导入', backup: '备份', websearch: '搜索', ai: 'AI' })[type] || '后台';
 }
 
-function renderAsyncTaskRows(rows, emptyMessage) {
-  return rows.length ? rows.map(task => {
+function renderAsyncTaskSidebar() {
+  const el = document.getElementById('asyncTaskSidebar');
+  if (!el) return;
+  const allRows = unifiedAsyncTaskRows();
+  const rows = allRows.slice(0, 8);
+  const counts = asyncTaskCounts(allRows);
+  const headline = counts.active ? '进行中 ' + counts.active : counts.failed ? '需处理 ' + counts.failed : counts.done ? '最近完成 ' + counts.done : '暂无后台任务';
+  const desktop = rows.length ? rows.map(task => {
     const progress = Math.max(0, Math.min(100, Number(task.progress) || 0));
     const retry = task.source === 'anki' && ['failed', 'dead'].includes(task.status)
       ? '<button class="async-task-retry" data-action="anki-task-retry" data-arg1="' + esc(String(task.id).slice(5)) + '" title="重试任务">重试</button>' : '';
@@ -184,25 +187,10 @@ function renderAsyncTaskRows(rows, emptyMessage) {
       '<div class="async-task-row-head"><span class="async-task-kind">' + esc(asyncTaskTypeText(task.type)) + '</span><span class="async-task-label">' + esc(task.label) + '</span><span class="async-task-stage">' + esc(task.stage || asyncTaskStatusText(task)) + '</span>' + error + retry + '</div>' +
       '<div class="async-task-track' + (task.indeterminate && task.status === 'running' ? ' is-indeterminate' : '') + '"><i style="width:' + progress + '%"></i></div>' +
       '<div class="async-task-row-foot"><span>' + esc(asyncTaskStatusText(task)) + '</span>' + (task.indeterminate && task.status === 'running' ? '' : '<span>' + progress + '%</span>') + '</div></div>';
-  }).join('') : '<div class="async-task-empty">' + esc(emptyMessage || 'AI 请求、评分、翻译、音频和导入会在这里显示进度。') + '</div>';
-}
-
-function renderAsyncTaskSidebar() {
-  const el = document.getElementById('asyncTaskSidebar');
-  if (!el) return;
-  const betaWorkspace = el.dataset?.betaWorkspace === 'true';
-  const allRows = unifiedAsyncTaskRows(betaWorkspace);
-  const counts = asyncTaskCounts(allRows);
-  if (betaWorkspace) {
-    el.dispatchEvent(new CustomEvent('beta-workspace-tasks', { detail: { rows: allRows, counts } }));
-    return;
-  }
-  const rows = allRows.slice(0, 8);
-  const headline = counts.active ? '进行中 ' + counts.active : counts.failed ? '失败 ' + counts.failed : counts.done ? '最近完成 ' + counts.done : '暂无后台任务';
-  const desktop = renderAsyncTaskRows(rows);
+  }).join('') : '<div class="async-task-empty">AI 请求、评分、翻译、音频和导入会在这里显示进度。</div>';
   const active = allRows.find(task => task.status === 'running' || task.status === 'pending');
   const mobileText = active ? active.label + ' · ' + (active.stage || asyncTaskStatusText(active)) : headline;
-  el.innerHTML = '<section class="async-task-section" aria-live="polite"><div class="async-task-heading"><span>后台任务</span><b>' + esc(headline) + '</b></div><div class="async-task-desktop">' + desktop + '</div><div class="async-task-mobile">' + (counts.active ? '<span class="async-task-mobile-count">' + counts.active + '</span>' : '') + '<span class="async-task-mobile-label" title="' + esc(mobileText) + '">' + esc(mobileText) + '</span>' + (counts.active && counts.failed ? '<em>失败 ' + counts.failed + '</em>' : '') + '</div></section>';
+  el.innerHTML = '<section class="async-task-section" aria-live="polite"><div class="async-task-heading"><span>后台任务</span><b>' + esc(headline) + '</b></div><div class="async-task-desktop">' + desktop + '</div><div class="async-task-mobile">' + (counts.active ? '<span class="async-task-mobile-count">' + counts.active + '</span>' : '') + '<span class="async-task-mobile-label" title="' + esc(mobileText) + '">' + esc(mobileText) + '</span>' + (counts.active && counts.failed ? '<em>需处理 ' + counts.failed + '</em>' : '') + '</div></section>';
 }
 
 function asyncTaskRenderOnSidebar() {

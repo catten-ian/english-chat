@@ -1,16 +1,16 @@
 {
-  "paperDocuments": 171,
+  "paperDocuments": 208,
   "byType": {
-    "grammar": 116,
-    "eleven-ten": 112,
-    "cloze": 119,
-    "six-four": 114,
-    "reading": 378,
-    "writing": 140,
-    "translate": 488,
-    "summary": 117,
-    "listening": 58,
-    "speaking": 24
+    "grammar": 148,
+    "eleven-ten": 144,
+    "cloze": 151,
+    "six-four": 146,
+    "reading": 474,
+    "writing": 171,
+    "translate": 616,
+    "summary": 149,
+    "listening": 65,
+    "speaking": 117
   },
   "papers": [
     {
@@ -4277,6 +4277,929 @@
           "imported": 0
         }
       }
+    },
+    {
+      "paper": "2026 二模 · 嘉定",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市嘉定区2025-2026学年高三年级质量调研二模英语试卷\\精品解析：上海市嘉定区2025-2026学年高三年级质量调研二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市嘉定区2025-2026学年高三年级质量调研二模英语试卷\\精品解析：上海市嘉定区2025-2026学年高三年级质量调研二模英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 奉贤",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市奉贤区2025-2026学年高三下学期4月第二学期高中英语练习卷\\精品解析：上海市奉贤区2025-2026学年高三下学期4月第二学期高中英语练习卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市奉贤区2025-2026学年高三下学期4月第二学期高中英语练习卷\\精品解析：上海市奉贤区2025-2026学年高三下学期4月第二学期高中英语练习卷（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 宝山",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市宝山区2025-2026学年第二学期期中（二模）高三年级英语学科教学质量监测试卷\\精品解析：上海市宝山区2025-2026学年第二学期期中（二模）高三年级英语学科教学质量监测试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市宝山区2025-2026学年第二学期期中（二模）高三年级英语学科教学质量监测试卷\\精品解析：上海市宝山区2025-2026学年第二学期期中（二模）高三年级英语学科教学质量监测试卷（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 崇明",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市崇明区下学期高三二模英语试题\\精品解析：2026届上海市崇明区下学期高三二模英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市崇明区下学期高三二模英语试题\\精品解析：2026届上海市崇明区下学期高三二模英语试题（解析版）.docx",
+      "supplementary": [
+        "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市崇明区下学期高三二模英语试题\\第二套【内容一样·可参考】\\【答案】2026届上海市崇明区下学期高三二模英语试题.docx"
+      ],
+      "notes": [
+        "语法第 4 题按另附答案保留两种语法形式及各自英美拼写"
+      ]
+    },
+    {
+      "paper": "2026 二模 · 徐汇",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\上海市徐汇区2025学年第二学期学习能力诊断卷高三英语试卷\\2025-2026学年第二学期徐汇高三英语二模试卷.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\上海市徐汇区2025学年第二学期学习能力诊断卷高三英语试卷\\2025-2026学年第二学期徐汇区学习能力诊断卷 答案.docx",
+      "notes": [
+        "第 53 题指定 such，答案文件示例使用 so，保留原答案",
+        "11–15 题号在答案文件中显示为 15，后接五个答案和 16–20",
+        "语法第 8 题原 Word 与 PDF 均在 process 后、promised 前设空；按原卷保留位置和答案文件的 that/which",
+        "概要指令的 point(s. 同见于本地 Word 与 PDF 原卷，照录源文"
+      ]
+    },
+    {
+      "paper": "2026 二模 · 普陀",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市普陀区2025-2026学年学年第二学期高三命题指导研诊英语样卷\\精品解析：上海市普陀区2025-2026学年学年第二学期高三命题指导研诊英语样卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市普陀区2025-2026学年学年第二学期高三命题指导研诊英语样卷\\精品解析：上海市普陀区2025-2026学年学年第二学期高三命题指导研诊英语样卷（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 杨浦",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市杨浦区2025-2026学年度第二学期高三年级模拟质量调研英语学科试卷\\精品解析：上海市杨浦区2025-2026学年度第二学期高三年级模拟质量调研英语学科试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市杨浦区2025-2026学年度第二学期高三年级模拟质量调研英语学科试卷\\精品解析：上海市杨浦区2025-2026学年度第二学期高三年级模拟质量调研英语学科试卷（解析版）.docx",
+      "incomplete": {
+        "writing": {
+          "detected": 1,
+          "imported": 0,
+          "note": "原卷版和解析版告示均止于 Current Activities，未提供方案 A、B 所需活动列表"
+        }
+      }
+    },
+    {
+      "paper": "2026 二模 · 松江",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市松江区2025-2026学年4月高三总复习阶段模拟练习英语试卷\\精品解析：上海市松江区2025-2026学年4月高三总复习阶段模拟练习英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市松江区2025-2026学年4月高三总复习阶段模拟练习英语试卷\\精品解析：上海市松江区2025-2026学年4月高三总复习阶段模拟练习英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 浦东新区",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市浦东新区高考（二模）英语练习\\精品解析：2026届上海市浦东新区高考（二模）英语练习（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市浦东新区高考（二模）英语练习\\精品解析：2026届上海市浦东新区高考（二模）英语练习（解析版）.docx",
+      "supplementary": [
+        "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市浦东新区高考（二模）英语练习\\第二套【内容一样·可参考】\\26-04 高三英语-批阅指南（浦东）.docx"
+      ],
+      "notes": [
+        "第 56 题保留甲乙二选一要求和两道原题，解析版只附甲题范文",
+        "语法第 2 题按批阅指南收录 what/all。原始 Word 和 PDF 试卷第 38 题选项与解析版同序，答案采用批阅指南的 D，解析版为 A"
+      ]
+    },
+    {
+      "paper": "2026 二模 · 虹口",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市虹口区4月二模考试高三英语试题\\精品解析：2026届上海市虹口区4月二模考试高三英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市虹口区4月二模考试高三英语试题\\精品解析：2026届上海市虹口区4月二模考试高三英语试题（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 金山",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\上海市金山区2025-2026学年高三下学期质量监控（二模）英语试卷\\上海市金山区2025-2026学年高三下学期质量监控（二模）英语试卷【答案在文末】.pdf",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1,
+        "six-four": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "reading",
+        "writing",
+        "translate",
+        "summary",
+        "six-four"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\上海市金山区2025-2026学年高三下学期质量监控（二模）英语试卷\\上海市金山区2025-2026学年高三下学期质量监控（二模）英语试卷【答案在文末】.pdf",
+      "notes": [
+        "扫描卷按原图转写。第 40–50 题核对第 6–9 页，保留 B 篇插图及课程表，答案核对第 11 页。"
+      ]
+    },
+    {
+      "paper": "2026 二模 · 长宁",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026年上海市长宁区第二学期高三教学质量调研英语试卷\\精品解析：2026年上海市长宁区第二学期高三教学质量调研英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026年上海市长宁区第二学期高三教学质量调研英语试卷\\精品解析：2026年上海市长宁区第二学期高三教学质量调研英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 闵行",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市闵行区2025-2026学年第二学期高三年级学业质量调研英语学科试卷\\精品解析：上海市闵行区2025-2026学年第二学期高三年级学业质量调研英语学科试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市闵行区2025-2026学年第二学期高三年级学业质量调研英语学科试卷\\精品解析：上海市闵行区2025-2026学年第二学期高三年级学业质量调研英语学科试卷（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 青浦",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市青浦区2025-2026学年第二学期高三年级学业质量调研英语试卷（二模）\\精品解析：上海市青浦区2025-2026学年第二学期高三年级学业质量调研英语试卷（二模）（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海市青浦区2025-2026学年第二学期高三年级学业质量调研英语试卷（二模）\\精品解析：上海市青浦区2025-2026学年第二学期高三年级学业质量调研英语试卷（二模）（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 静安",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海静安区2025学年度第二学期教学质量调研高三英语试卷\\精品解析：上海静安区2025学年度第二学期教学质量调研高三英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：上海静安区2025学年度第二学期教学质量调研高三英语试卷\\精品解析：上海静安区2025学年度第二学期教学质量调研高三英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 黄浦",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市黄浦区4月二模考试高三英语试题\\精品解析：2026届上海市黄浦区4月二模考试高三英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\精品解析：2026届上海市黄浦区4月二模考试高三英语试题\\精品解析：2026届上海市黄浦区4月二模考试高三英语试题（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 嘉定",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市嘉定区高三下学期二模英语试题【Word试卷版＋答案解析】\\精品解析：2025届上海市嘉定区高三下学期二模英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市嘉定区高三下学期二模英语试题【Word试卷版＋答案解析】\\精品解析：2025届上海市嘉定区高三下学期二模英语试题（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 奉贤",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市奉贤区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市奉贤区高三下学期二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市奉贤区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市奉贤区高三下学期二模英语试卷（解析版）.docx",
+      "supplementary": [
+        "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市奉贤区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\第二套【可参考】\\奉贤区2025.4二模 2025年上海市奉贤区二模英语试卷.docx",
+        "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市奉贤区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\第二套【可参考】\\奉贤区2025.4二模 2025年上海市奉贤区二模英语试卷答案.docx"
+      ],
+      "notes": [
+        "54 题按另附原始试卷校正为“果敢”",
+        "语法第 9 题和概要两篇范文采用另附试卷答案，概要指令采用另附原卷"
+      ]
+    },
+    {
+      "paper": "2025 二模 · 宝山",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市宝山区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市宝山区高三下学期二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1,
+        "listening": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary",
+        "listening"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市宝山区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市宝山区高三下学期二模英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 崇明",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市崇明区高三二模英语试题【Word试卷版＋答案解析】\\精品解析：2025届上海市崇明区高三二模英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市崇明区高三二模英语试题【Word试卷版＋答案解析】\\精品解析：2025届上海市崇明区高三二模英语试题（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 徐汇",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市徐汇区高三下学期二模考试英语试题【Word试卷版＋答案解析】\\精品解析：2025届上海市徐汇区高三下学期二模考试英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市徐汇区高三下学期二模考试英语试题【Word试卷版＋答案解析】\\精品解析：2025届上海市徐汇区高三下学期二模考试英语试题（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 普陀",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市普陀区高三下学期二模英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市普陀区高三下学期二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市普陀区高三下学期二模英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市普陀区高三下学期二模英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 杨浦",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市杨浦区高三下学期二模考试英语试题【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市杨浦区高三下学期二模考试英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市杨浦区高三下学期二模考试英语试题【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市杨浦区高三下学期二模考试英语试题（解析版）.docx",
+      "supplementary": [
+        "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市杨浦区高三下学期二模考试英语试题【Word试卷＋答案解析】（含听力音频）\\第二套【可参考】\\2025年上海市杨浦区二模英语试卷.docx"
+      ],
+      "notes": [
+        "作文时间表据另附教研原卷，第三项 5 月 21 日周三"
+      ]
+    },
+    {
+      "paper": "2025 二模 · 松江",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市松江区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市松江区高三下学期二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1,
+        "listening": 1,
+        "speaking": 3
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary",
+        "listening",
+        "speaking"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市松江区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市松江区高三下学期二模英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 浦东新区",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市浦东新区高三下学期二模（期中）英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市浦东新区高三下学期二模（期中）英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市浦东新区高三下学期二模（期中）英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市浦东新区高三下学期二模（期中）英语试卷（解析版）.docx",
+      "supplementary": [
+        "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市浦东新区高三下学期二模（期中）英语试卷【Word试卷版＋答案解析】\\第二套【可参考】\\2025届上海市浦东新区高三下学期二模（期中）英语试卷【答案在文末】.docx"
+      ],
+      "notes": [
+        "已对照另附教学资源卷文末答案，1–50 题与对应用版一致"
+      ]
+    },
+    {
+      "paper": "2025 二模 · 虹口",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市虹口区高三下学期二模英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市虹口区高三下学期二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市虹口区高三下学期二模英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市虹口区高三下学期二模英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 金山",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市金山区高三下学期二模英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市金山区高三下学期二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市金山区高三下学期二模英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市金山区高三下学期二模英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 长宁",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：上海市长宁区2024-2025学年高三下学期模拟考质量监控英语试卷【Word试卷版＋答案解析】\\精品解析：上海市长宁区2024-2025学年高三下学期模拟考质量监控英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：上海市长宁区2024-2025学年高三下学期模拟考质量监控英语试卷【Word试卷版＋答案解析】\\精品解析：上海市长宁区2024-2025学年高三下学期模拟考质量监控英语试卷（解析版）.docx",
+      "supplementary": [
+        "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：上海市长宁区2024-2025学年高三下学期模拟考质量监控英语试卷【Word试卷版＋答案解析】\\第二套【可参考】\\【官答】长宁参考答案.docx"
+      ],
+      "notes": [
+        "已对照独立官答。语法第 7 题共享助动词，展开为 has inspired/has been inspiring"
+      ]
+    },
+    {
+      "paper": "2025 二模 · 闵行",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市闵行区高三二模英语试卷【Word试卷＋答案解析】\\精品解析：2025届上海市闵行区高三二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市闵行区高三二模英语试卷【Word试卷＋答案解析】\\精品解析：2025届上海市闵行区高三二模英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 青浦",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市青浦区高三下学期二模英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市青浦区高三下学期二模英语试卷（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市青浦区高三下学期二模英语试卷【Word试卷版＋答案解析】\\精品解析：2025届上海市青浦区高三下学期二模英语试卷（解析版）.docx"
+    },
+    {
+      "paper": "2025 二模 · 静安",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市静安区高三下学期二模英语试题【Word试卷版＋答案解析】\\精品解析：2025届上海市静安区高三下学期二模英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市静安区高三下学期二模英语试题【Word试卷版＋答案解析】\\精品解析：2025届上海市静安区高三下学期二模英语试题（解析版）.docx",
+      "supplementary": [
+        "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市静安区高三下学期二模英语试题【Word试卷版＋答案解析】\\第二套【可参考】\\2025届上海市静安区高三下学期二模英语试题【答案在文末】.docx"
+      ],
+      "notes": [
+        "另附答案在文末版语法第 4 题为 nothing，解析版为 everything，保留两份本地答案。第 47–50 题另附卷为 FECA，解析版为 DFEA，采用有逐题解析的 DFEA。两份卷的选项顺序一致"
+      ]
+    },
+    {
+      "paper": "2025 二模 · 黄浦",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市黄浦区高三下学期4月模拟考试英语试题【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市黄浦区高三下学期4月模拟考试英语试题（原卷版）.docx",
+      "found": {
+        "grammar": 1,
+        "eleven-ten": 1,
+        "cloze": 1,
+        "six-four": 1,
+        "reading": 3,
+        "writing": 1,
+        "translate": 4,
+        "summary": 1,
+        "listening": 1
+      },
+      "sections": [
+        "grammar",
+        "eleven-ten",
+        "cloze",
+        "six-four",
+        "reading",
+        "writing",
+        "translate",
+        "summary",
+        "listening"
+      ],
+      "answerOrigin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市黄浦区高三下学期4月模拟考试英语试题【Word试卷＋答案解析】（含听力音频）\\精品解析：2025届上海市黄浦区高三下学期4月模拟考试英语试题（解析版）.docx"
+    },
+    {
+      "paper": "2026 二模 · 徐汇",
+      "origin": "2012-2026年【英语二模】\\2026届上海高考【英语】二模试卷\\上海市徐汇区2025学年第二学期学习能力诊断卷高三英语试卷\\2025-2026学年徐汇区二模听说能力诊断卷.docx",
+      "found": {
+        "listening": 1,
+        "speaking": 6
+      },
+      "sections": [
+        "listening",
+        "speaking"
+      ]
+    },
+    {
+      "paper": "2025 二模 · 奉贤",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市奉贤区高三下学期二模英语试卷【Word试卷＋答案解析】（含听力音频）\\听力材料\\奉贤区2025.4二模 奉贤区二模听说.docx",
+      "found": {
+        "listening": 1,
+        "speaking": 6
+      },
+      "sections": [
+        "listening",
+        "speaking"
+      ]
+    },
+    {
+      "paper": "2025 二模 · 杨浦",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市杨浦区高三下学期二模考试英语试题【Word试卷＋答案解析】（含听力音频）\\听力部分资料\\2025年上海市杨浦区二模英语试卷听力部分.docx",
+      "found": {
+        "listening": 1
+      },
+      "sections": [
+        "listening"
+      ]
+    },
+    {
+      "paper": "2025 二模 · 闵行",
+      "origin": "2012-2026年【英语二模】\\2025年上海市高考英语二模试卷（16份）\\精品解析：2025届上海市闵行区高三二模英语试卷【Word试卷＋答案解析】\\2025届上海市闵行区高三二模英语试卷【Word试卷含答案＋听力音频及原文】\\闵行二模2024B 2025年上海市闵行区二模英语试卷（听说部分）.docx",
+      "found": {
+        "listening": 1,
+        "speaking": 6
+      },
+      "sections": [
+        "listening",
+        "speaking"
+      ]
+    },
+    {
+      "paper": "口语试卷 PDF",
+      "origin": "口语试卷.pdf",
+      "found": {
+        "speaking": 72
+      },
+      "sections": [
+        "speaking"
+      ]
     }
   ]
 }

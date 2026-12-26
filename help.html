@@ -18,6 +18,17 @@
       color: var(--ink);
       background: var(--paper);
     }
+    :root[data-layout="book"] {
+      --paper: #f9edcd;
+      --ink: #382319;
+      --muted: #60432b;
+      --line: #bd986a;
+      --accent: #7f3039;
+      --tint: #eddbb1;
+      font-family: Georgia, "Songti SC", SimSun, serif;
+      background: radial-gradient(ellipse at center, #fff7df, var(--paper));
+    }
+    :root[data-layout="book"] .bar { border-bottom: 3px double var(--line); }
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; overflow-wrap: anywhere; }
     a { color: var(--accent); text-underline-offset: .2em; }

@@ -4,7 +4,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
-const { chivoxCore, chivoxMockRequest } = require('../server/services/chivox-mock');
+const { createHash } = require('node:crypto');
+const { chivoxCore, chivoxMockRequest, nativeChivoxUrl, requestChivoxMock } = require('../server/services/chivox-mock');
 const { normalizeChivox } = require('../server/services/speaking-assessment');
 
 test('2027 native mock uses the captured A–F engines and official paper structures', () => {
@@ -58,3 +59,40 @@ test('native Chivox preserves half marks and only accepts scaled dimensions with
   assert.equal(normalizeChivox({ ...payload, result: { ...payload.result, isRejected: true } }, options), null);
 });
 
+test('native Chivox sends signed start, binary audio, stop and waits for the final result', async t => {
+  const credentials = { url: 'wss://assessment.example.test/path/', appKey: 'fake-app', secretKey: 'fake-secret' };
+  const request = chivoxMockRequest({ kind: 'scenario', references: ['Give a response.'] });
+  const frames = [];
+  const url = nativeChivoxUrl(credentials, request.coreType);
+  assert.equal(url.href, 'wss://assessment.example.test/path/en.scne.exam?appkey=fake-app');
+  assert.equal(nativeChivoxUrl({ ...credentials, url: 'ws://assessment.example.test' }, request.coreType), null);
+  const original = globalThis.WebSocket;
+  t.after(() => { globalThis.WebSocket = original; });
+  globalThis.WebSocket = class {
+    constructor(target) {
+      assert.equal(target.href, url.href);
+      this.handlers = {};
+      queueMicrotask(() => this.handlers.open());
+    }
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+    send(data) {
+      frames.push(typeof data === 'string' ? JSON.parse(data) : data);
+      if (Buffer.isBuffer(frames.at(-1)) && frames.at(-1).length === 0) {
+        this.handlers.message({ data: JSON.stringify({ eof: 0, result: { overall: 0 } }) });
+        this.handlers.message({ data: JSON.stringify({ eof: 1, request, result: { rank: 100, precision: 0.5, overall: 80.5 } }) });
+      }
+    }
+    close() { this.handlers.close?.(); }
+  };
+  const returned = await requestChivoxMock(url, credentials, request, Buffer.alloc(5000, 1));
+  assert.equal(returned.result.overall, 80.5);
+  assert.equal(frames[0].cmd, 'connect');
+  assert.equal(frames[1].cmd, 'start');
+  const app = frames[0].param.app;
+  assert.deepEqual(frames[1].param.app, app);
+  assert.equal(app.sig, createHash('sha256').update('fake-app' + app.timestamp + 'fake-secret').digest('hex'));
+  assert.equal(frames[1].param.request.result.details.use_inherit_rank, 1);
+  assert.equal(frames[1].param.request.precision, 0.5);
+  assert.ok(frames[1].param.request.tokenId);
+  assert.deepEqual(frames.slice(2, -1).map(frame => frame.length), [4096, 904]);
+});

@@ -104,7 +104,7 @@ test('speaking UI keeps the target prompt prominent and exposes scoped full-exam
   const combined = readFileSync(path.join(root, 'js/app/49-speaking-combined.js'), 'utf8');
   const css = readFileSync(path.join(root, 'css/style.css'), 'utf8');
   const settings = readFileSync(path.join(root, 'js/app/12-settings.js'), 'utf8');
-  const server = readFileSync(path.join(root, 'server/routes/registry.js'), 'utf8');
+  const server = readFileSync(path.join(root, 'server/app.js'), 'utf8');
   const staticRoutes = readFileSync(path.join(root, 'server/routes/static.js'), 'utf8');
   assert.match(app, /qg-speaking-target/);
   assert.match(app, /统一评分（整套）/);

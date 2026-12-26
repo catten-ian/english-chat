@@ -157,35 +157,6 @@ describe('Anki 代理：白名单与归属', () => {
     assertDenied(await call({ action: 'cardsInfo', version: 6, params: { cards: Array(501).fill(1) } }), 'cardsInfo 超量');
   });
 
-  test('最近一次实际作答仅从当前用户的卡片获取，忽略手动重排日志', async () => {
-    const calls = [];
-    const bridge = require('node:http').createServer(async (req, res) => {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const payload = JSON.parse(Buffer.concat(chunks));
-      calls.push(payload);
-      const result = payload.action === 'findCards' ? [1, 2] : {
-        1: [{ id: 1000, ease: 3 }, { id: 1200, ease: 0 }, { id: 900, ease: 2 }],
-        2: []
-      };
-      res.end(JSON.stringify({ error: null, result }));
-    });
-    await new Promise(resolve => bridge.listen(0, '127.0.0.1', resolve));
-    const send = cards => call({
-      action: 'getLatestCardReviews', version: 6, params: { cards },
-      connectionPreference: 'private', privateUrl: 'http://127.0.0.1:' + bridge.address().port, neverPublic: true
-    });
-    try {
-      assert.strictEqual((await send([-1])).status, 400);
-      assert.strictEqual((await send([1, 3])).status, 403);
-      assert.deepStrictEqual(calls.map(call => call.action), ['findCards']);
-      assert.strictEqual(calls[0].params.query, 'deck:' + OWNED_ROOT);
-      const valid = await send([1, 2]);
-      assert.strictEqual(valid.status, 200);
-      assert.deepStrictEqual(JSON.parse(valid.body).result.result, { 1: 1000, 2: null });
-    } finally { await new Promise(resolve => bridge.close(resolve)); }
-  });
-
   test('findNotes 限定本人牌组，notesInfo 校验 id（生词去重用）', async () => {
     assertPassedGuard(await call({ action: 'findNotes', version: 6, params: { query: 'deck:' + OWNED_ROOT + '::词汇 tag:vocabulary' } }), 'findNotes 本人');
     assertDenied(await call({ action: 'findNotes', version: 6, params: { query: 'deck:*' } }), 'findNotes 全库');

@@ -42,8 +42,10 @@ function restoreImportedWritingPrompt(topic, bankId) {
 const EXAM_IMAGE_MARKER = /\[\[exam-image:([a-f0-9]{16}\.(?:png|jpe?g|webp|gif))\]\]/g;
 
 function renderImportedExamText(text, rich = false) {
-  const inline = value => esc(value).replace(EXAM_IMAGE_MARKER, (_, filename) =>
-    '<img src="img/exam-assets/' + filename + '" alt="原卷配图" class="exam-figure" decoding="async">');
+  const inline = value => esc(value)
+    .replace(/\[\[exam-u:([^\[\]\r\n]{1,500})\]\]/g, '<u>$1</u>')
+    .replace(EXAM_IMAGE_MARKER, (_, filename) =>
+      '<img src="img/exam-assets/' + filename + '" alt="原卷配图" class="exam-figure" decoding="async">');
   if (!rich) return inline(text);
   return String(text || '').split(/\r?\n/).map(line => {
     if (line.startsWith('[[exam-table:') && line.endsWith(']]')) {
@@ -133,44 +135,6 @@ function questionGameBankSelects(type, entries, selectedId, custom) {
     select('选择题目', 'question-game-bank-item', titles, selected?.id || '');
 }
 
-function questionGamePracticeEntries(type, source = questionBankEntries(type)) {
-  let entries = type === 'six-four' ? sixFourBankCandidates(source) : source;
-  const query = String(getSetting('qgBankRegex:' + type, '') || '');
-  const terms = typeof questionBankSearchTerms === 'function' ? questionBankSearchTerms(query) : [];
-  if (terms.error) return [];
-  if (terms.length && typeof questionBankMatches === 'function') entries = entries.filter(item => questionBankMatches(terms,
-    item.title, item.category, item.detail, item.paperTitle, item.sourceLabel, item.year,
-    item.prompt, item.taskPrompt, item.passage, item.paragraphs, item.script, item.options,
-    ...(Array.isArray(item.questions) ? item.questions.flatMap(q => [q?.q, q?.question, q?.sentence]) : [])));
-  if (type === 'six-four' || type === 'writing' || typeof gamePracticeHistory !== 'function') return entries;
-  const mode = getSetting('qgBankRange:' + type, 'all');
-  if (!['new', 'old'].includes(mode)) return entries;
-  const seen = new Set(gamePracticeHistory().filter(row => row.type === type && row.exerciseId).map(row => row.exerciseId));
-  return entries.filter(item => mode === 'old' ? seen.has(item.id) : !seen.has(item.id));
-}
-
-function questionGameOrder(type) {
-  const saved = getSetting('qgQuestionOrder:' + type, null);
-  if (saved === 'random' || saved === 'sequential') return saved;
-  if (type === 'six-four' && getSetting('qgSixRandom', false)) return 'random';
-  return 'random';
-}
-
-function questionGameSelectionTools(type) {
-  if (typeof betaPracticeEnabled !== 'function' || !betaPracticeEnabled() || type === 'speaking') return '';
-  const order = questionGameOrder(type);
-  const ranges = ['reading', 'cloze', 'grammar', 'eleven-ten', 'listening'].includes(type)
-    ? '<label>题目范围 <select data-action="question-game-range" data-qg-bank-type="' + type + '" aria-label="题目范围">' +
-      [['all', '全部题目'], ['new', '只做未做过'], ['old', '只做做过的']].map(([value, label]) => '<option value="' + value + '"' + (getSetting('qgBankRange:' + type, 'all') === value ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>' : '';
-  const error = typeof questionBankSearchTerms === 'function'
-    ? questionBankSearchTerms(getSetting('qgBankRegex:' + type, '')).error : '';
-  return '<div class="qg-selection-tools" data-qg-tools="' + type + '">' +
-    '<label>题目筛选 <input type="search" maxlength="200" data-action="question-game-filter" data-qg-bank-type="' + type + '" value="' + esc(getSetting('qgBankRegex:' + type, '')) + '" placeholder="关键词或 /正则/i" aria-label="题目筛选"></label>' +
-    (error ? '<span role="status" class="qg-filter-error">' + esc(error) + '</span>' : '') + ranges +
-    '<label>抽题顺序 <select data-action="question-game-order" data-qg-bank-type="' + type + '" aria-label="抽题顺序"><option value="random"' + (order === 'random' ? ' selected' : '') + '>随机</option><option value="sequential"' + (order === 'sequential' ? ' selected' : '') + '>按题库顺序</option></select></label>' +
-    '<button type="button" class="dict-btn" data-action="question-game-next" data-arg1="' + type + '">下一题</button></div>';
-}
-
 function questionGameBankControls(type, selectedId, custom = false) {
   const entries = questionGamePracticeEntries(type);
   const controls = '<div class="qg-bank-controls">' + questionGameBankSelects(type, entries, selectedId, custom) + '</div>';
@@ -182,6 +146,51 @@ function questionGameBankControls(type, selectedId, custom = false) {
     : type === 'speaking' ? '<details class="beta-bank-picker qg-speaking-picker" data-beta-bank><summary>选择口语题目</summary>' + controls + '</details>' : controls;
   return wrapped +
     (type === 'writing' ? '' : gamePracticeHistoryMarkup(type));
+}
+
+function questionGamePracticeEntries(type, source = questionBankEntries(type)) {
+  let entries = type === 'six-four' ? sixFourBankCandidates(source) : source;
+  const filter = String(getSetting('qgBankRegex:' + type, '') || '');
+  const terms = typeof questionBankSearchTerms === 'function'
+    ? questionBankSearchTerms(filter)
+    : Object.assign(filter.toLowerCase().trim().split(/\s+/).filter(Boolean), { error: '', regex: null });
+  if (terms.error) return [];
+  if (terms.length) entries = entries.filter(item => {
+    const questions = Array.isArray(item.questions) ? item.questions : [];
+    const values = [item.title, item.category, item.detail, item.paperTitle, item.sourceLabel,
+      item.year, item.prompt, item.taskPrompt, item.passage, item.paragraphs, item.script, item.options,
+      ...questions.flatMap(q => q ? [q.q, q.question, q.sentence] : [])];
+    if (typeof questionBankMatches === 'function') return questionBankMatches(terms, values);
+    const content = values.flat(2).filter(value => typeof value === 'string' || typeof value === 'number').join(' ').toLowerCase();
+    return terms.every(term => content.includes(term));
+  });
+  if (type === 'six-four' || type === 'writing' || typeof gamePracticeHistory !== 'function') return entries;
+  const mode = getSetting('qgBankRange:' + type, 'all');
+  if (!['new', 'old'].includes(mode)) return entries;
+  const historyType = type === 'eleven-ten' ? 'cloze' : type;
+  const seen = new Set(gamePracticeHistory().filter(row => row.type === historyType && row.exerciseId).map(row => row.exerciseId));
+  return entries.filter(item => mode === 'old' ? seen.has(item.id) : !seen.has(item.id));
+}
+
+function questionGameOrder(type) {
+  const saved = getSetting('qgQuestionOrder:' + type, null);
+  if (saved === 'random' || saved === 'sequential') return saved;
+  if (type === 'six-four') return getSetting('qgSixRandom', false) ? 'random' : 'sequential';
+  return 'random';
+}
+
+function questionGameSelectionTools(type) {
+  if (typeof betaPracticeEnabled !== 'function' || !betaPracticeEnabled() || type === 'speaking') return '';
+  const order = questionGameOrder(type);
+  const ranges = ['reading', 'cloze', 'grammar', 'eleven-ten', 'listening'].includes(type)
+    ? '<label>题目范围 <select data-action="question-game-range" data-qg-bank-type="' + type + '" aria-label="题目范围">' +
+      [['all', '全部题目'], ['new', '只做未做过'], ['old', '只做做过的']].map(([value, label]) => '<option value="' + value + '"' + (getSetting('qgBankRange:' + type, 'all') === value ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>' : '';
+  const error = typeof questionBankSearchTerms === 'function' ? questionBankSearchTerms(getSetting('qgBankRegex:' + type, '')).error : '';
+  return '<div class="qg-selection-tools" data-qg-tools="' + type + '">' +
+    '<label>题目筛选 <input type="search" maxlength="200" data-action="question-game-filter" data-qg-bank-type="' + type + '" value="' + esc(getSetting('qgBankRegex:' + type, '')) + '" placeholder="关键词或 /正则/i" aria-label="题目筛选"></label>' +
+    (error ? '<span role="status" class="qg-filter-error">' + esc(error) + '</span>' : '') + ranges +
+    '<label>抽题顺序 <select data-action="question-game-order" data-qg-bank-type="' + type + '" aria-label="抽题顺序"><option value="random"' + (order === 'random' ? ' selected' : '') + '>随机</option><option value="sequential"' + (order === 'sequential' ? ' selected' : '') + '>按题库顺序</option></select></label>' +
+    '<button type="button" class="dict-btn" data-action="question-game-next" data-arg1="' + type + '">下一题</button></div>';
 }
 
 function sixFourBankToolsMarkup() {
@@ -218,6 +227,7 @@ function sixFourSettingsChanged(input) {
   const key = input?.dataset?.qgSetting;
   if (key === 'source') setSetting('qgSixSource', input.value === 'ai' ? 'ai' : 'bank');
   else if (key === 'mode') setSetting('qgSixQuestionMode', ['new', 'old', 'all'].includes(input.value) ? input.value : 'all');
+  else if (key === 'random') { setSetting('qgSixRandom', !!input.checked); return; }
   else return;
   const root = document.getElementById('questionGameContent');
   refreshSixFourBankSelects(root);
@@ -231,29 +241,13 @@ function renderElevenTenBankControls() {
 }
 
 function nextElevenTenBankItem() {
-  const entries = questionBankEntries('eleven-ten');
-  const current = entries.find(item => item.id === getSetting('questionGameElevenTenSelection', '')) || entries[0];
-  const group = entries.filter(item => item.category === current.category);
-  if (group.length < 2) { toastMsg('该来源只有一组题，可切换来源或生成新题。'); return; }
-  selectQuestionGameBankItem('eleven-ten', group[(group.indexOf(current) + 1) % group.length]);
+  questionGameNext('eleven-ten');
 }
 
 function questionBankEntries(type) {
   if (type === 'translate') return Object.entries(TRANSLATION_BANK || {}).flatMap(([key, bank]) => (bank.items || []).map((item, index) => ({ id: key + ':' + index, category: bank.label || key, title: item.zh, detail: item.ref || '' })));
   const imported = importedShanghaiExercises(type);
-  if (type === 'writing') {
-    const seen = new Set(imported.map(item => String(item.prompt || '').normalize('NFKC').replace(/\s+/g, ' ').trim()));
-    const curated = (WRITING_TOPICS || []).flatMap(title => {
-      const prompt = String(title || '').replace(/^\[[^\]]+\]\s*/, '').trim();
-      const key = prompt.normalize('NFKC').replace(/\s+/g, ' ');
-      if (!key || seen.has(key)) return [];
-      seen.add(key);
-      let hash = 2166136261;
-      for (const char of key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-      return [{ id: 'writing:curated:' + (hash >>> 0).toString(16), category: String(title).match(/^\[([^\]]+)\]/)?.[1] || '作文话题精选', title: prompt, prompt, detail: '自选作文话题' }];
-    });
-    return [...imported, ...curated];
-  }
+  if (type === 'writing') return [...imported, ...(WRITING_TOPICS || []).map((title, index) => ({ id: 'writing:' + index, category: title.match(/^\[([^\]]+)\]/)?.[1] || '作文话题精选', title, detail: '点击后带入作文练习' }))];
   if (type === 'reading') return [...imported.map(item => ({ ...item, category: item.category + ' · ' + item.readingType + ' 篇' })),
     ...(typeof READING_PREPARED_ARTICLES === 'undefined' ? [] : READING_PREPARED_ARTICLES).map((article, index) => {
     const group = Object.keys(READING_TYPE_GROUPS).find(key => READING_TYPE_GROUPS[key].includes(article.title)) || 'C';
@@ -272,7 +266,7 @@ function questionBankEntries(type) {
     .map(item => ({ ...item, category: item.category || '11选10 · 练习记录' })) : [])];
   if (type === 'listening') {
     const stored = Array.isArray(userItems) ? userItems.filter(isValidListeningExercise) : [];
-    return [...imported.filter(paper => paper.audioFile), ...SHANGHAI_LISTENING_BANK, ...stored];
+    return [...imported.filter(paper => paper.practiceOnly ? hasListeningPracticeAudio(paper) : paper.audioFile), ...SHANGHAI_LISTENING_BANK, ...stored];
   }
   return [...imported, ...(Array.isArray(userItems) ? userItems.map(item => ({ ...item, category: item.category || 'AI 生成题库' })) : [])];
 }
@@ -290,7 +284,7 @@ function renderQuestionBankMode() {
   if (type === 'translate') { renderTrBankPanel(); return; }
   if (type === 'gaokao') {
     for (const id of ['bankCatSel', 'bankStatusSel', 'bankScoreSort']) document.getElementById(id).style.display = 'none';
-    document.getElementById('bankSearch').placeholder = '🔍 搜索试卷名称或年份…';
+    document.getElementById('bankSearch').placeholder = '🔍 搜索试卷名称或年份' + (betaPracticeEnabled() ? '或 /正则/i' : '') + '…';
     loadGaokaoList(true);
     return;
   }
@@ -314,7 +308,7 @@ function renderQuestionBankMode() {
   }
   if (status) status.style.display = 'none';
   if (sort) sort.style.display = 'none';
-  if (search) search.placeholder = '🔍 搜索' + (QUESTION_BANK_META[type]?.label || '题库') + '…';
+  if (search) search.placeholder = '🔍 搜索' + (QUESTION_BANK_META[type]?.label || '题库') + (betaPracticeEnabled() ? '或 /正则/i' : '') + '…';
   renderGenericQuestionBank(type);
 }
 
@@ -324,10 +318,7 @@ function renderGenericQuestionBank(type) {
   const terms = questionBankSearchTerms(document.getElementById('bankSearch')?.value);
   updateQuestionBankSearchStatus(document.getElementById('bankSearch')?.value);
   const chosenCategory = document.getElementById('bankCatSel')?.value || 'all';
-  if (terms.error) {
-    root.innerHTML = '<div class="empty qb-empty" role="status">' + esc(terms.error) + '</div>';
-    return;
-  }
+  if (terms.error) { root.innerHTML = '<div class="empty qb-empty" role="status">' + esc(terms.error) + '</div>'; return; }
   const entries = questionBankEntries(type).filter(item => {
     if (chosenCategory !== 'all' && item.category !== chosenCategory) return false;
     if (!terms.length) return true;
@@ -349,7 +340,9 @@ function openBankItem(type, id) {
   const item = questionBankEntries(type).find(entry => String(entry.id) === String(id));
   if (!item) { toastMsg('没有找到这道题'); return; }
   if (type === 'translate') {
-    const [key, rawIndex] = id.split(':');
+    // Imported categories themselves can contain colons (sh-paper:2025 二模).
+    const separator = id.lastIndexOf(':');
+    const key = id.slice(0, separator), rawIndex = id.slice(separator + 1);
     switchMode('translation');
     setTimeout(() => trSelectQuestion(key, Number(rawIndex)), 60);
   } else if (type === 'writing') {
@@ -377,6 +370,12 @@ function applyQuestionGameWritingItem(item) {
   pickWritingTopic(item.prompt || item.title);
   updateWordCount();
 }
+
+registerAction('pick-writing-bank-topic', function () {
+  const item = questionBankEntries('writing').find(row => row.id === this.dataset.arg1);
+  if (!item) { toastMsg('没有找到这道作文题'); return; }
+  applyQuestionGameWritingItem(item);
+});
 
 function renderWritingBankControls() {
   const root = document.getElementById('writingBankControls');
@@ -411,7 +410,10 @@ function selectQuestionGameBankItem(type, item) {
   }
   if (type === 'listening') setSetting('questionGameListeningSelection', item.id);
   if (type === 'six-four') setSetting('questionGameSixFour', item.id.startsWith('sh-exam:') ? { id: item.id } : item);
-  if (type === 'speaking') setSetting('questionGameSpeakingSelection', item.id);
+  if (type === 'speaking') {
+    setSetting('questionGameSpeakingSelection', item.id);
+    if (item.speakingSection && typeof selectSpeakingPracticeGroup === 'function') selectSpeakingPracticeGroup(item);
+  }
   switchGameTab(game);
 }
 
@@ -440,7 +442,7 @@ function questionGameCurrentId(type) {
 
 function questionGameNext(type, forceFirst = false) {
   const rows = questionGamePracticeEntries(type);
-  if (!rows.length) { toastMsg('当前筛选条件下没有可做的题目'); return; }
+  if (!rows.length) { toastMsg('当前筛选条件下没有可做的题'); return; }
   const currentId = questionGameCurrentId(type);
   const currentIndex = rows.findIndex(item => item.id === currentId);
   let item;
@@ -449,7 +451,7 @@ function questionGameNext(type, forceFirst = false) {
   } else {
     const alternatives = rows.filter(row => row.id !== currentId);
     const pool = alternatives.length ? alternatives : rows;
-    item = forceFirst ? rows[0] : pool[Math.floor(Math.random() * pool.length)];
+    item = pool[Math.floor(Math.random() * pool.length)];
   }
   selectQuestionGameBankItem(type, item);
 }
@@ -459,28 +461,35 @@ function refreshQuestionGamePicker(type) {
     : type === 'writing' ? document.getElementById('writingBankControls') : document.getElementById('questionGameContent');
   const picker = type === 'writing' ? root : root?.querySelector('[data-beta-bank] .qg-bank-controls') || root?.querySelector('.qg-bank-controls');
   if (!picker) return;
-  const entries = questionGamePracticeEntries(type);
-  picker.innerHTML = questionGameBankSelects(type, entries, questionGameCurrentId(type), type === 'writing' && !questionGameCurrentId(type));
+  const currentId = questionGameCurrentId(type);
+  picker.innerHTML = questionGameBankSelects(type, questionGamePracticeEntries(type), currentId, type === 'writing' && !currentId);
 }
 
 function questionGameFilterChanged(input, event) {
-  const type = input.dataset.qgBankType;
-  const save = () => {
+  const apply = () => {
+    const type = input.dataset.qgBankType;
     setSetting('qgBankRegex:' + type, input.value.trim());
     refreshQuestionGamePicker(type);
     const tools = input.closest('[data-qg-tools]');
-    if (tools) {
-      const old = tools.querySelector('.qg-filter-error');
-      const error = questionBankSearchTerms(input.value).error;
-      if (old) old.remove();
-      if (error) tools.insertAdjacentHTML('afterbegin', '<span role="status" class="qg-filter-error">' + esc(error) + '</span>');
-    }
+    if (!tools) return;
+    tools.querySelector('.qg-filter-error')?.remove();
+    const error = typeof questionBankSearchTerms === 'function' ? questionBankSearchTerms(input.value).error : '';
+    if (error) tools.insertAdjacentHTML('afterbegin', '<span role="status" class="qg-filter-error">' + esc(error) + '</span>');
   };
-  if (event.type === 'change' || event.type === 'search') save();
-  else {
+  if (event.type === 'input') {
     clearTimeout(input._qgFilterTimer);
-    input._qgFilterTimer = setTimeout(save, 180);
-  }
+    input._qgFilterTimer = setTimeout(apply, 180);
+  } else apply();
+}
+
+function trPickBankItem() {
+  const pool = trBankCandidates(false);
+  if (!pool.length) return undefined;
+  const order = getSetting('qgQuestionOrder:translation', 'random');
+  if (order !== 'sequential') return pool[Math.floor(Math.random() * pool.length)];
+  const current = currentTranslation?._catKey + ':' + currentTranslation?._catIdx;
+  const index = pool.findIndex(row => row.catKey + ':' + row.catIdx === current);
+  return pool[(index + 1) % pool.length];
 }
 
 function startFocusedReadingGame(game, generate = false) {
@@ -600,11 +609,6 @@ function renderFocusedQuestions(root, header, questions, type, title, passage = 
   root.innerHTML = header + (inline ? '<article class="qg-passage reading-inline-copy">' + body + '</article>' : body) +
     '<button class="send-btn" data-action="focused-reading-submit">提交答案</button><div id="qgFeedback" class="qg-feedback" aria-live="polite"></div>';
   root.focusedQuestions = { questions, type, title, passage, id };
-  if (typeof beginLearningTiming === 'function') beginLearningTiming(root.focusedQuestions, questions.length);
-  (root.querySelectorAll?.('[name^="focused-answer-"]') || []).forEach(control => control.addEventListener('input', () => {
-    const index = Number(control.name.slice('focused-answer-'.length));
-    if (control.value) markLearningResponse(root.focusedQuestions, index);
-  }));
   if (typeof bindBetaPracticeAttempt === 'function') bindBetaPracticeAttempt(root, root.focusedQuestions, type,
     questionBankEntries(type).find(item => item.id === id) || { id, title }, questions.length);
 }
@@ -627,8 +631,7 @@ function submitFocusedReading() {
     return [{
       number: index + 1, question: item.q, options: item.options, correct, note: item.explanation,
       response: type === 'grammar' ? String(value || '').trim().slice(0, 1000) : gamePracticeAnswer(item.options, value ? Number(value) : -1),
-      expected: type === 'grammar' ? item.answer : gamePracticeAnswer(item.options, item.answer),
-      responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(exercise, index) : null
+      expected: type === 'grammar' ? item.answer : gamePracticeAnswer(item.options, item.answer)
     }];
   });
   saveGamePracticeAttempt(exercise, { type, title, exerciseId: exercise.id, passage: exercise.passage, score, maxScore: rows.length, rows });
@@ -646,7 +649,11 @@ async function questionGameNew(game) {
   }
   if (game === 'six-four') {
     if (getSetting('qgSixSource', 'bank') === 'ai') await renderQuestionGame(game, true);
-    else questionGameNext('six-four');
+    else sixFourNextFromBank();
+    return;
+  }
+  if (['cloze-practice', 'grammar-practice', 'listening', 'cloze'].includes(game)) {
+    questionGameNext(({ 'cloze-practice': 'cloze', 'grammar-practice': 'grammar', listening: 'listening', cloze: 'eleven-ten' })[game]);
     return;
   }
   if (game === 'speaking') {
@@ -655,10 +662,6 @@ async function questionGameNew(game) {
     selectQuestionGameBankItem('speaking', rows[(current + 1) % rows.length]);
     return;
   }
-  if (game === 'cloze-practice') { questionGameNext('cloze'); return; }
-  if (game === 'grammar-practice') { questionGameNext('grammar'); return; }
-  if (game === 'listening') { questionGameNext('listening'); return; }
-  if (game === 'cloze') { questionGameNext('eleven-ten'); return; }
   switchGameTab(game || currentGameTab);
 }
 
@@ -667,7 +670,6 @@ function loadElevenTenBankItem(item) {
   clState = { questions: item.questions.map((question, index) => ({ ...question, sentence: question.sentence || '第 ' + (index + 1) + ' 空', showCorrect: false })),
     id: item.id, title: item.title, passage: item.passage, options: item.options, distractor: item.distractor,
     answers: item.answers || item.questions.map(question => question.answer) };
-  if (typeof beginLearningTiming === 'function') beginLearningTiming(clState, clState.questions.length);
   clChoices = {};
   clRenderCandidates();
   clRenderQuestions();
@@ -689,14 +691,16 @@ async function renderQuestionGame(game, generate = false) {
   const renderId = ++questionGameRenderId;
   if (game === 'speaking') { renderSpeakingGame(root); return; }
   if (game === 'listening') {
+    const entries = questionGamePracticeEntries('listening');
     const selectedId = getSetting('questionGameListeningSelection', null);
-    const selected = questionBankEntries('listening').find(paper => paper.id === selectedId);
-    renderListeningExercise(root, selected || questionBankEntries('listening')[0]);
+    const selected = entries.find(paper => paper.id === selectedId);
+    if (!selected && !entries.length) { root.innerHTML = '<p class="qg-status">当前筛选条件下没有可做的题。</p>' + questionGameBankControls('listening', ''); return; }
+    renderListeningExercise(root, selected || entries[0]);
     return;
   }
   const title = '🔀 六选四';
   const stored = getSetting('questionGameSixFour', null);
-  const bank = questionBankEntries(game);
+  const bank = questionGamePracticeEntries(game);
   const storedId = typeof stored === 'string' ? stored : stored?.id;
   // A previously opened question or a retry remains selectable. Filters
   // apply when picking the next question.
@@ -736,6 +740,15 @@ async function renderQuestionGame(game, generate = false) {
     const status = root.querySelector('.qg-status');
     if (status) status.textContent = '生成失败：' + (error.message || '请稍后重试');
   }
+}
+
+function hasListeningPracticeAudio(paper) {
+  return paper?.format === 'shanghai-gaokao-listening-original' && paper.practiceOnly === true &&
+    paper.hasRecording === false && paper.audioProvider === 'elevenlabs' &&
+    /^img\/listening\/exams\/[a-f0-9]{16}\.mp3$/.test(paper.audioFile) && !!paper.script?.trim() &&
+    paper.questions?.length === 20 && Array.isArray(paper.practiceCues) && paper.practiceCues.length === 13 &&
+    paper.practiceCues.every((cue, index) => cue && Number.isFinite(cue.start) && Number.isFinite(cue.end) &&
+      cue.start === (index ? paper.practiceCues[index - 1].end : 0) && cue.end > cue.start);
 }
 
 function listeningAudioText(exercise) {
@@ -781,17 +794,17 @@ function listeningSpeechText(exercise) {
 function renderSixFourExercise(root, exercise) {
   root.sixFourExercise = exercise;
   root.sixFourAttempt = {};
-  if (typeof beginLearningTiming === 'function') beginLearningTiming(root.sixFourAttempt, exercise.answers.length);
   const letter = index => String.fromCharCode(65 + index);
   const gapOptions = exercise.options.map((_, index) =>
     '<option value="' + index + '">' + letter(index) + '</option>').join('');
-  const passage = esc(exercise.passage).replace(/\[(\d)\]/g,
+  const passage = renderImportedExamText(exercise.passage).replace(/\[(\d)\]/g,
     '<label class="qg-gap">($1)<select data-six-gap="$1" aria-label="第 $1 空"><option value="">选择句子</option>' +
       gapOptions + '</select></label>');
   const options = exercise.options.map((option, index) =>
-    '<li><b>' + letter(index) + '</b><span>' + esc(option) + '</span></li>').join('');
+    '<li><b>' + letter(index) + '</b><span>' + renderImportedExamText(option) + '</span></li>').join('');
   root.innerHTML = '<div class="qg-head"><div><h2>🔀 六选四</h2><p>选出四个能衔接上下文的完整句子</p></div>' +
-    (getSetting('qgSixSource', 'bank') === 'ai' ? '<button class="send-btn" data-action="question-game-new" data-arg1="six-four">AI 出题</button>' : '') + '</div>' +
+    '<button class="send-btn" data-action="question-game-new" data-arg1="six-four">' +
+    (getSetting('qgSixSource', 'bank') === 'ai' ? 'AI 出题' : '换一题') + '</button></div>' +
     questionGameBankControls('six-four', exercise.id) +
     '<div class="qg-six-layout"><div class="qg-six-columns">' +
     '<aside class="qg-six-options" aria-label="候选句子"><h3>候选句子</h3>' +
@@ -802,9 +815,6 @@ function renderSixFourExercise(root, exercise) {
     '<button class="send-btn" data-action="six-four-submit">提交答案</button>' +
     '<div id="qgFeedback" class="qg-feedback"></div></div></div></div>';
   if (typeof bindBetaPracticeAttempt === 'function') bindBetaPracticeAttempt(root, root.sixFourAttempt, 'six-four', exercise, exercise.answers.length);
-  (root.querySelectorAll?.('[data-six-gap]') || []).forEach(control => control.addEventListener('change', () => {
-    if (control.value) markLearningResponse(root.sixFourAttempt, Number(control.dataset.sixGap) - 1);
-  }));
 }
 
 function submitSixFour() {
@@ -818,7 +828,7 @@ function submitSixFour() {
     return [{
       number: index + 1, question: '第 ' + (index + 1) + ' 空', correct: selected === answer,
       response: gamePracticeAnswer(exercise.options, selected), expected: gamePracticeAnswer(exercise.options, answer),
-      note: exercise.explanations?.[index], responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(root.sixFourAttempt, index) : null
+      note: exercise.explanations?.[index]
     }];
   });
   const score = rows.filter(row => row.correct).length;
@@ -885,8 +895,7 @@ function submitListening() {
       number: index + 1, question: question.question, options: question.options, correct: ok, note: question.explanation,
       flagged: Boolean(session.flagged?.has(index)),
       response: gamePracticeAnswer(question.options, Number(selected[index].value)),
-      expected: gamePracticeAnswer(question.options, question.answer),
-      responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(session, index) : null
+      expected: gamePracticeAnswer(question.options, question.answer)
     }];
   });
   const maxPoints = exercise.questions.reduce((total, question, index) => total + (included(index) ? question.points || 1 : 0), 0);
@@ -910,12 +919,15 @@ registerAction('open-bank-item', function () { openBankItem(this.getAttribute('d
 registerAction('question-game-bank-source', function (event) { if (event.type === 'change') changeQuestionGameBank(this, true); });
 registerAction('question-game-bank-item', function (event) { if (event.type === 'change') changeQuestionGameBank(this, false); });
 registerAction('question-game-new', function () { questionGameNew(this.getAttribute('data-arg1')); });
-registerAction('question-game-next', function () { questionGameNext(this.getAttribute('data-arg1')); });
+registerAction('question-game-next', function () {
+  const type = this.getAttribute('data-arg1');
+  if (type === 'six-four' && getSetting('qgSixSource', 'bank') === 'ai' && !questionGamePracticeEntries(type).length) { questionGameNew(type); return; }
+  questionGameNext(type);
+});
 registerAction('question-game-order', function (event) {
   if (event.type !== 'change') return;
   const type = this.dataset.qgBankType;
   setSetting('qgQuestionOrder:' + type, this.value === 'sequential' ? 'sequential' : 'random');
-  if (type === 'six-four') setSetting('qgSixRandom', this.value !== 'sequential');
 });
 registerAction('question-game-range', function (event) {
   if (event.type !== 'change') return;
@@ -924,11 +936,6 @@ registerAction('question-game-range', function (event) {
   questionGameNext(type, true);
 });
 registerAction('question-game-filter', function (event) { questionGameFilterChanged(this, event); });
-registerAction('pick-writing-bank-topic', function () {
-  const item = questionBankEntries('writing').find(row => row.id === this.dataset.arg1);
-  if (!item) { toastMsg('没有找到这道作文题'); return; }
-  applyQuestionGameWritingItem(item);
-});
 registerAction('six-four-settings', function (event) { if (event.type === 'change') sixFourSettingsChanged(this); });
 registerAction('six-four-options', function () {
   const panel = this.closest('.qg-six-options');
@@ -953,6 +960,6 @@ const originalRenderTranslationBankPanel = renderTrBankPanel;
 renderTrBankPanel = function () {
   ['bankCatSel', 'bankStatusSel', 'bankScoreSort'].forEach(id => { const element = document.getElementById(id); if (element) element.style.display = ''; });
   const search = document.getElementById('bankSearch');
-  if (search) search.placeholder = '🔍 搜索题目…';
+  if (search) search.placeholder = '🔍 搜索题目' + (betaPracticeEnabled() ? '或 /正则/i' : '') + '…';
   return originalRenderTranslationBankPanel();
 };

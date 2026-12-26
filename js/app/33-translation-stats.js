@@ -2,7 +2,7 @@
    翻译练习统计与题目提示
    由 js/app.js 拆分而来
 ============================================================ */
-function trStatKey(catKey, idx) { return globalThis.TranslationFeature?.history.statKey(catKey, idx) || catKey + ':' + idx; }
+function trStatKey(catKey, idx) { return catKey + ':' + idx; }
 
 /* 渲染必用词 chips；userAnswer 可选，用于高亮已使用/未使用的词。 */
 function renderTrQuestionWords(words, usedText) {
@@ -30,12 +30,10 @@ function renderTrQuestionWords(words, usedText) {
 }
 
 function trNormalizeQuestionText(text) {
-  if (globalThis.TranslationFeature?.history.normalizePrompt) return globalThis.TranslationFeature.history.normalizePrompt(text);
   return String(text || '').normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
 function trUniqueTranslationEntries(entries) {
-  if (globalThis.TranslationFeature?.history.uniqueEntries) return globalThis.TranslationFeature.history.uniqueEntries(entries);
   const seen = new Set();
   return (Array.isArray(entries) ? entries : []).filter(entry => {
     const key = trNormalizeQuestionText(entry && entry.item && entry.item.zh);
@@ -54,7 +52,6 @@ function trTranslationCategoryEntries(catKey) {
 
 function trTranslationCategoryLabel(catKey) {
   const bank = TRANSLATION_BANK[catKey];
-  if (globalThis.TranslationFeature?.history.categoryLabel) return globalThis.TranslationFeature.history.categoryLabel(catKey, bank);
   return String(bank?.label || catKey).replace(/\s*[（(]\s*\d+\s*题\s*[）)]/g, '').trim();
 }
 
@@ -167,7 +164,8 @@ function trReconcileStatsFromHistory() {
   return stats;
 }
 
-function trGetStat(catKey, idx, stats = trReconcileStatsFromHistory()) {
+function trGetStat(catKey, idx) {
+  const stats = trReconcileStatsFromHistory();
   let lookup = trStatLookupCache.get(stats);
   if (!lookup) { lookup = new Map(); trStatLookupCache.set(stats, lookup); }
   const lookupKey = trStatKey(catKey, idx);
@@ -176,20 +174,13 @@ function trGetStat(catKey, idx, stats = trReconcileStatsFromHistory()) {
   const items = TRANSLATION_BANK[catKey] && TRANSLATION_BANK[catKey].items;
   const questionKey = trNormalizeQuestionText(items && items[idx] && items[idx].zh);
   if (!questionKey || !items) { lookup.set(lookupKey, primary); return primary; }
-  // Index duplicates once per bank and stats snapshot, not once per question.
-  let byPrompt = lookup.get(items);
-  if (!byPrompt) {
-    byPrompt = new Map();
-    items.forEach((item, itemIdx) => {
+  const matches = items.reduce((out, item, itemIdx) => {
+    if (trNormalizeQuestionText(item && item.zh) === questionKey) {
       const stat = stats[trStatKey(catKey, itemIdx)];
-      if (!stat) return;
-      const key = trNormalizeQuestionText(item && item.zh);
-      if (!byPrompt.has(key)) byPrompt.set(key, []);
-      byPrompt.get(key).push(stat);
-    });
-    lookup.set(items, byPrompt);
-  }
-  const matches = byPrompt.get(questionKey) || [];
+      if (stat) out.push(stat);
+    }
+    return out;
+  }, []);
   if (matches.length < 2) { lookup.set(lookupKey, primary); return primary; }
   const latest = matches.reduce((best, stat) => (Number(stat.lastTime) || 0) > (Number(best && best.lastTime) || 0) ? stat : best, null);
   const result = {

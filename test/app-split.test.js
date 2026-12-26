@@ -233,7 +233,6 @@ describe('app.js 拆分完整性', () => {
     // coordinated change can preserve the exact script order and coverage.
     const boundedLegacyLimits = new Map([
       ['12-settings.js', 1300],
-      ['17-practice.js', 1200],
       ['46-speaking.js', 1500]
     ]);
     const sizes = parts.map((p) => ({

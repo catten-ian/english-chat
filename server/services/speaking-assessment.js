@@ -13,7 +13,7 @@ const ISE_CATEGORIES = { sentence: 'read_sentence', paragraph: 'read_chapter', s
   retell: 'retell', picture: 'picture_talk', topic: 'topic' };
 const CHIVOX_FUNCTIONS = { 'en.sent.score': 'en_sentence_eval', 'en.sent.child': 'en_sentence_eval', 'en.pred.score': 'en_paragraph_eval', 'en.pred.exam': 'en_paragraph_eval',
   'en.scne.exam': 'en_semi_open_eval', 'en.prtl.exam': 'en_open_eval' };
-const XML = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '' });
+const XML = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '', processEntities: false });
 const DIMENSIONS = ['pronunciation', 'fluency', 'integrity', 'content', 'grammar', 'vocabulary'];
 // Keep the rollout opt-in per service; ISE keypoints do not guarantee paraphrase scoring.
 const ISE_KEYPOINTS_ENABLED = typeof process !== 'undefined' && process.env.XFYUN_ISE_SEND_KEYPOINTS === '1';
@@ -93,24 +93,12 @@ function normalizeIseWord(word, fallbackIndex = 0) {
   return result;
 }
 
-function iseWordHasEvidence(word) {
-  if (word.score !== null) return true;
-  const alignment = finiteNumber(word.flags.dp_message);
-  if (alignment !== null && alignment !== 0) return true;
-  if (String(word.flags.werr_msg || '').trim()) return true;
-  return word.syllables.some(syllable => syllable.score !== null ||
-    (finiteNumber(syllable.flags.serr_msg) ?? 0) !== 0 ||
-    syllable.phones.some(phone => Object.keys(phone.nativeScores).length > 0 ||
-      (finiteNumber(phone.flags.dp_message) ?? 0) !== 0));
-}
-
 function normalizeIseDetails(report) {
   const sentences = arrayOf(report?.sentence);
   const alignedWords = sentences.length
     ? sentences.flatMap(sentence => arrayOf(sentence?.word))
     : arrayOf(report?.word);
-  const words = alignedWords.map((word, index) => normalizeIseWord(word, index))
-    .filter(word => word.text && iseWordHasEvidence(word));
+  const words = alignedWords.map((word, index) => normalizeIseWord(word, index)).filter(word => word.text);
   return {
     words: words.slice(0, 200),
     nativeScores: nativeScores(report, ['total_score', 'accuracy_score', 'fluency_score', 'integrity_score', 'standard_score', 'content_score', 'phone_score', 'grammar_score', 'vocabulary_score']),
@@ -203,20 +191,19 @@ function iseReport(xml, category) {
     const paper = node?.rec_paper;
     const report = [paper, ...Object.values(paper || {})].find(value =>
       value && typeof value === 'object' && (value.total_score != null || value.except_info != null));
-    if (report) return { category: kind, report, direct: report === paper };
+    if (report) return { category: kind, report };
   }
   return null;
 }
 
 function normalizeIse(xml, category) {
-  const { category: reportedCategory, report, direct } = iseReport(xml, category) || {};
+  const { category: reportedCategory, report } = iseReport(xml, category) || {};
   if (!report || /^(true|1)$/i.test(String(report.is_rejected)) || Number(report.except_info || 0) !== 0) return null;
   const overall = scaledScore(report.total_score, 5);
   if (overall === null) return null;
   // Sentence content is alignment against the reference, even for skipped words.
   const transcript = report.recognition ?? report.rec_text ?? report.recognized_text ??
-    (direct && reportedCategory === 'simple_expression' && (!category || category === reportedCategory)
-      ? report.content : undefined);
+    (reportedCategory === 'simple_expression' && (!category || category === reportedCategory) ? report.content : undefined);
   const details = normalizeIseDetails(report);
   return {
     overall,

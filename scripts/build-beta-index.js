@@ -22,8 +22,7 @@ function injectBetaAppearance(html) {
     output = output.replace('<div class="home-grid">', '<div class="home-grid">\n\n      ' + featured.trimStart());
   }
   if (!output.includes('id="beta-full-exam-preview"')) {
-    output = output.replace('<p class="login-sub">Login to start · 七大功能模块 · 数据按账户隔离存储</p>',
-      '<p class="login-sub">Login to start · 七大功能模块 · 数据按账户隔离存储</p>\n\n    ' + preview.trimEnd());
+    output = output.replace(/<p class="login-sub">[^<]*<\/p>/, line => line + '\n\n    ' + preview.trimEnd());
   }
   return output
     .replace('</head>', intro + '</head>');

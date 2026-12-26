@@ -140,11 +140,7 @@ button, kbd, .wg-touch { -webkit-user-select: none; user-select: none; -webkit-t
 .wg-translate-tip { position: absolute; z-index: 10; left: 50%; bottom: 76px; display: grid; gap: 7px; width: min(340px, calc(100vw - 28px)); padding: 15px 38px 15px 15px; transform: translateX(-50%); border: 1px solid #d9c197a3; border-radius: 5px; background: #17211ff5; box-shadow: 0 12px 42px #060d0dc9; color: #f5ecdd; }
 .wg-translate-tip strong { color: #e7c58f; }
 .wg-translate-tip span { font-size: 14px; line-height: 1.5; }
-#wg-translate-close { position: absolute; top: 8px; right: 8px; border: 0; background: none; color: inherit; font-size: 19px; }
-.wg-translate-tip div button { border: 1px solid #cfab79; border-radius: 4px; padding: 7px; background: transparent; color: inherit; cursor: pointer; }
-.wg-translate-tip span:empty { display: none; }
-.wg-translate-tip { max-height: min(420px, 70dvh); overflow: auto; overflow-wrap: anywhere; }
-#wg-journal-panel .wg-translate-tip { position: fixed; }
+.wg-translate-tip button { position: absolute; top: 8px; right: 8px; border: 0; background: none; color: inherit; font-size: 19px; }
 .wg-feedback.is-compact { width: min(330px, calc(100vw - 32px)); height: min(390px, calc(100dvh - 32px)); bottom: auto; }
 .wg-feedback header { cursor: grab; touch-action: none; }
 .wg-feedback header:active { cursor: grabbing; }

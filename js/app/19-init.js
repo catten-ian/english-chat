@@ -109,9 +109,9 @@ registerAction('open-reading-picker', function () { openReadingPicker(); });
 registerAction('open-recite', function () { openReciteInMain(); });
 registerAction('reset-reading-picker', function () { resetReadingPicker(); });
 registerAction('start-reading-paste', function () { startReadingFromPaste(); });
-registerAction('start-web-review', function () { startWebReview(undefined, this.dataset.reviewMode || 'full'); });
-registerAction('browse-review-cards', function () { openReviewBrowser(); });
-registerAction('open-review-options', function () { openReviewBrowser(true); });
+registerAction('start-web-review', function () { startWebReview(); });
+registerAction('fsrs-start-selected-review', function () { fsrsStartSelectedReview(); });
+registerAction('fsrs-toggle-group', function () { fsrsToggleGroup(this.getAttribute('data-arg1')); });
 registerAction('enable-native-scheduler', async function () {
   const status = document.getElementById('nativeSchedulerStatus');
   try {
@@ -210,8 +210,6 @@ registerAction('bank-search', function (event) {
 });
 registerAction('toggle-mobile-panel', function () { toggleMobilePanel(); });
 registerAction('add-from-tip', function () { addFromTip(); });
-registerAction('note-from-tip', function () { readingTipAddNote(tipSelected); hideTip(); });
-registerAction('translate-selection', function () { translateTipSelection(); });
 registerAction('hide-tip', function () { hideTip(); });
 registerAction('close-topic-modal', function () { closeTopicModal(); });
 // 文件上传（change 委托）：原 inline onchange="fn(event)"
@@ -230,11 +228,7 @@ registerAction('retry-analysis', function () { retryAnalysis(this.getAttribute('
 registerAction('remove-word', function () { removeWord(+this.getAttribute('data-arg1')); });
 registerAction('delete-weak-point', function () { deleteWeakPoint(this.getAttribute('data-arg1')); });
 // Anki（06-anki.js）
-registerAction('anki-sync', async function () {
-  await syncAnkiReviewData();
-  renderAnkiSidebar();
-  if (document.getElementById('pmAnkiDeck')) renderPracticeStats();
-});
+registerAction('anki-sync', function () { syncAnkiReviewData(); renderAnkiSidebar(); });
 registerAction('web-review-show-answer', function () { webReviewShowAnswer(); });
 registerAction('close-web-review', function () { closeWebReview(); });
 registerAction('web-review-answer', function () { webReviewAnswer(+this.getAttribute('data-arg1')); });
@@ -282,10 +276,6 @@ registerAction('music-prev', function () { musicPrev(); });
 registerAction('settings-music-toggle', function () { settingsMusicToggle(); });
 registerAction('music-next', function () { musicNext(); });
 registerAction('music-cycle-mode', function () { cycleMusicMode(); });
-registerAction('music-set-filter', function () { musicSetFilter(this.value); });
-registerAction('music-favorite', function () { musicToggleTrackPreference('favorites'); });
-registerAction('music-hide', function () { musicToggleTrackPreference('hidden'); });
-registerAction('music-restore-hidden', function () { musicRestoreHidden(); });
 registerAction('music-seek', function () { musicSeekTo(this.value); });
 registerAction('send-strategist-instruction', function () { sendStrategistInstruction(); });
 registerAction('check-anki-connect', function () { checkAnkiConnect(); });
@@ -323,6 +313,12 @@ registerAction('charade-improve', function () { charadeImprove(); });
 registerAction('charade-skip', function () { charadeSkip(); });
 registerAction('cloze-pick', function () { clPickCandidate(this, this.getAttribute('data-arg1')); });
 registerAction('wl-key', function () { wlKey(this.getAttribute('data-arg1')); });
+registerAction('language-game-start', function () { languageGameStart(this.getAttribute('data-arg1')); });
+registerAction('language-game-send', function () { languageGameSend(this.getAttribute('data-arg1')); });
+registerAction('language-game-finish', function () { languageGameFinish(this.getAttribute('data-arg1')); });
+registerAction('language-game-mode', function () { languageGameSetMode(this.getAttribute('data-arg1'), this.getAttribute('data-arg2')); });
+registerAction('language-game-accuse', function () { languageGameAccuse(this.getAttribute('data-arg1')); });
+registerAction('language-game-voice-listen', function () { languageGameVoiceListen(this.getAttribute('data-arg1')); });
 
 /* ============================================================
    移动端「更多」溢出菜单（#mobileMoreMenu，仅 ≤767px 显示）
@@ -753,19 +749,24 @@ input.addEventListener('keydown', function(e) {
       document.getElementById('wExamType')?.addEventListener('change', updateWordCount);
       document.getElementById('wTopicInput')?.addEventListener('input', updateWordCount);
 
-      // The same explicit actions as chat and reading.
-      function handlePanelSelection(e) {
+      // Click-to-translate on feedback panel and dict result
+      document.getElementById('sidePanel').addEventListener('mouseup', function(e) {
         const selection = window.getSelection();
         const selected = selection.toString().trim();
         if (!selected || selected.length > 200) return;
         if (e.target.closest('input, textarea, button, select')) return;
-        const range = selection.getRangeAt(0);
-        if (!e.currentTarget.contains(range.commonAncestorContainer)) return;
-        const context = range.startContainer.parentElement?.innerText || selected;
-        showSelectionActions(range.getBoundingClientRect(), selected, '\n\nContext:\n' + context.slice(0,1500), context);
-      }
-      document.getElementById('sidePanel').addEventListener('mouseup', handlePanelSelection);
-      document.getElementById('sidePanel').addEventListener('touchend', handlePanelSelection);
+        tipSelected = selected;
+        const rect = selection.getRangeAt(0).getBoundingClientRect();
+        showTip(rect, selected);
+        const wordCount = selected.trim().split(/\s+/).length;
+        const hasSentencePunct = /[,.!?;:。！？]/.test(selected);
+        const hasChinese = /[\u4e00-\u9fff]/.test(selected);
+        const isPhrase = wordCount >= 2 && wordCount <= 4 && !hasSentencePunct && !hasChinese;
+        const isSentence = wordCount > 4 || hasSentencePunct || hasChinese;
+        const ctx = getActivePath().slice(-6).map(m => (m.role === 'user' ? 'User: ' : 'Alex: ') + (m.content || '')).join('\n');
+        const contextBlock = ctx ? '\n\nRelevant conversation context:\n' + ctx : '';
+        translateSelection(selected, isSentence, isPhrase, contextBlock);
+      });
 
       renderVocab();
       renderWeak();
@@ -815,13 +816,13 @@ input.addEventListener('keydown', function(e) {
         }
       });
       const savedGameTab = localStorage.getItem('ai_en_game_tab');
-      if (savedGameTab && ['charade', 'cloze', 'wordle', 'reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking', 'super-reading'].includes(savedGameTab)) currentGameTab = savedGameTab;
+      if (savedGameTab && ['charade', 'cloze', 'wordle', 'reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking', 'translation', 'super-reading', 'lie-detector', 'emergency-command', 'teach-human'].includes(savedGameTab)) currentGameTab = savedGameTab;
       if (savedGameTab === 'summary' && typeof isBetaSummaryEnabled === 'function' && isBetaSummaryEnabled()) currentGameTab = 'summary';
       if (savedGameTab === 'paper' && typeof betaPracticeEnabled === 'function' && betaPracticeEnabled()) currentGameTab = 'paper';
       const savedPracticeTab = localStorage.getItem('ai_en_practice_tab');
       if (savedPracticeTab && ['overview', 'review', 'cost'].includes(savedPracticeTab)) currentPracticeTab = savedPracticeTab;
       const savedMode = localStorage.getItem('ai_en_mode');
-      const validModes = ['chat', 'reading', 'practice', 'writing', 'translation', 'game'];
+      const validModes = ['chat', 'reading', 'practice', 'writing', 'translation', 'game', 'smart-learning'];
       const reportId = typeof speakingReportRoute === 'function' ? speakingReportRoute() : '';
       if (reportId || location.hash === '#speaking') {
         currentGameTab = 'speaking';
@@ -929,59 +930,56 @@ function createAuthenticatedNativeSchedulerAdapter() {
     createNote: payload => request('/api/native-anki/notes', payload || {}),
     dueCards: payload => request('/api/native-anki/cards/due', payload || {}),
     allCards: payload => request('/api/native-anki/cards/all', payload || {}),
-    recordLearning: payload => request('/api/native-anki/learning/events', payload),
-    paceEstimate: payload => request('/api/native-anki/pace', payload || {}),
-    crossScenarioMastery: payload => request('/api/native-anki/mastery', payload || {}),
-    browseCards: payload => request('/api/native-anki/cards/browse', payload || {}),
-    updateCard: payload => request('/api/native-anki/cards/update', payload || {}),
-    suspendCard: payload => request('/api/native-anki/cards/suspend', payload),
-    deckOptions: payload => request('/api/native-anki/deck-options/get', payload),
-    saveDeckOptions: payload => request('/api/native-anki/deck-options/save', payload),
-    optimizeDeckOptions: payload => request('/api/native-anki/deck-options/optimize', payload),
     preview: payload => request('/api/native-anki/cards/preview', payload || {}),
     answer: (cardId, payload) => request('/api/native-anki/cards/' + encodeURIComponent(cardId) + '/answer', payload || {})
   };
 }
 function nativeSchedulerNotePayload(note) {
   const fields = note && note.fields && typeof note.fields === 'object' ? note.fields : {};
+  const tags = Array.isArray(note && note.tags) ? [...note.tags] : [];
+  if (typeof currentMode !== 'undefined' && currentMode === 'smart-learning' && !tags.includes('smart-learning')) tags.push('smart-learning');
   return {
     deck: note && (note.deckName || note.deck) || '',
     model: note && (note.modelName || note.model) || 'Basic',
     fields,
-    tags: Array.isArray(note && note.tags) ? note.tags : []
+    tags
   };
+}
+function nativeSchedulerCardForWeakPoint(card) {
+  const tags = Array.isArray(card && card.tags) ? card.tags : [];
+  const prefix = 'wp_' + (typeof currentUser === 'function' ? (currentUser() || 'default') : 'default') + '_';
+  return { card, weakPointIds: tags.filter(tag => String(tag).startsWith(prefix)).map(tag => String(tag).slice(prefix.length)) };
 }
 async function syncNativeSchedulerReviewData() {
   if (!isNativeSchedulerMode()) return;
-  const user = currentUser();
-  const adapter = nativeSchedulerAdapter;
-  const options = { deck_name: ankiWeakDeck(), limit: 200 };
-  const response = typeof adapter.allCards === 'function'
-    ? await adapter.allCards(options)
-    : await adapter.dueCards(options);
-  if (adapter !== nativeSchedulerAdapter) return;
-  const cards = Array.isArray(response && response.data) ? [...response.data] : [];
-  while (adapter.allCards && cards.length && cards.length < response.total) {
-    const page = await adapter.allCards({...options,offset:cards.length});
-    if (adapter !== nativeSchedulerAdapter || user !== currentUser()) return;
-    if (!page?.data?.length) break;
-    cards.push(...page.data);
+  const response = typeof nativeSchedulerAdapter.allCards === 'function'
+    ? await nativeSchedulerAdapter.allCards({ limit: 200 })
+    : await nativeSchedulerDueCards({ limit: 200 });
+  const cards = Array.isArray(response && response.data) ? response.data : [];
+  const weak = typeof getWeak === 'function' ? getWeak() : {};
+  let changed = false;
+  for (const item of cards.map(nativeSchedulerCardForWeakPoint)) {
+    for (const id of item.weakPointIds) {
+      const point = weak[id];
+      if (!point) continue;
+      const card = item.card;
+      point.interval = Math.max(1, Number(card.scheduled_days) || point.interval || 1);
+      point.last_quizzed = new Date().toISOString();
+      changed = true;
+    }
   }
-  applyWeakReviewCards(cards, { user, source: 'fsrs', syncedAt: new Date().toISOString() });
+  if (changed && typeof saveWeak === 'function') saveWeak(weak);
 }
 async function nativeSchedulerCreateNotes(notes) {
   if (!isNativeSchedulerMode()) throw new Error('native scheduler mode is disabled');
-  const adapter = nativeSchedulerAdapter, owner = currentUser();
   const created = [], skipped = [], order = new Array(Array.isArray(notes) ? notes.length : 0).fill(null);
   for (const [index, note] of (Array.isArray(notes) ? notes : []).entries()) {
-    if (owner !== currentUser() || adapter !== nativeSchedulerAdapter) throw new Error('账户已切换，已停止同步');
     try {
-      const result = await adapter.createNote(nativeSchedulerNotePayload(note));
+      const result = await nativeSchedulerAdapter.createNote(nativeSchedulerNotePayload(note));
       const card = result && result.data;
-      if (card?.id && !card.duplicate) { created.push(card.id); order[index] = card.id; } else skipped.push(note);
+      if (card && card.id) { created.push(card.id); order[index] = card.id; } else skipped.push(note);
     } catch (_) { skipped.push(note); }
   }
-  if (owner !== currentUser() || adapter !== nativeSchedulerAdapter) throw new Error('账户已切换，已停止同步');
   return { added: created.length, skipped: skipped.length, noteIds: created, order };
 }
 async function nativeSchedulerCreateQuizNotes(notes) {
@@ -1002,11 +1000,9 @@ async function enableNativeSchedulerMode() {
 }
 async function restoreNativeSchedulerMode() {
   if (!prefersNativeSchedulerMode()) return false;
-  const previous = nativeSchedulerAdapter;
   try {
     return await enableNativeSchedulerMode();
   } catch (_) {
-    if (nativeSchedulerAdapter !== previous) return isNativeSchedulerMode();
     nativeSchedulerAdapter = null;
     nativeSchedulerMode = false;
     return false;
@@ -1026,15 +1022,7 @@ async function nativeSchedulerPreview(payload) {
 }
 async function nativeSchedulerAnswer(cardId, payload) {
   if (!isNativeSchedulerMode()) throw new Error('native scheduler mode is disabled');
-  const user = currentUser();
-  const result = await nativeSchedulerAdapter.answer(cardId, payload || {});
-  const { card, review } = result?.data || {};
-  if (card) {
-    try {
-      applyWeakReviewCards([{ ...card, last_review_at: card.last_review_at || review?.reviewed_at }], { user, source: 'fsrs' });
-    } catch (e) { dbg('FSRS_WEAK_REVIEW_CACHE', e.message); }
-  }
-  return result;
+  return nativeSchedulerAdapter.answer(cardId, payload || {});
 }
 
 

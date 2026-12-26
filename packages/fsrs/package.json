@@ -1,9 +1,0 @@
-{
-  "name": "@english/fsrs",
-  "private": true,
-  "main": "index.cjs",
-  "dependencies": {
-    "@open-spaced-repetition/binding": "0.6.3",
-    "ts-fsrs": "6.0.1"
-  }
-}

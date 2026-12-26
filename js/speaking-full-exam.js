@@ -54,7 +54,9 @@
   // C–F also contain question material, so keep their original question audio.
   const videoReplacesFirstAudio = new Set([0, 1]);
   const navigatorPanel = document.querySelector('#exam-navigation');
-  const appVersion = speakingAppVersion();
+  const appVersion = /^(beta|dev)$/.test(new URLSearchParams(location.search).get('version') || '')
+    ? new URLSearchParams(location.search).get('version')
+    : location.pathname.startsWith('/english-dev/') ? 'dev' : 'beta';
   let setup;
   let live;
   let trialOutput;
@@ -216,7 +218,7 @@
     const speakingPreview = defaultMode !== 'listening' && paper.length
       ? '<details><summary>预览口语题目</summary><ol>' + paper.map(task =>
         '<li><strong>' + esc(task.directions || task.title) + '</strong><p>' + renderImportedExamText(task.scenario) + '</p>' +
-        (task.figures || []).map((figure, index) => '<img class="exam-figure" loading="lazy" src="' +
+        (task.examFigures?.slice(1) || task.figures || []).map((figure, index) => '<img class="exam-figure" loading="lazy" src="' +
           esc(figure) + '" alt="故事配图 ' + (index + 1) + '">').join('') + '</li>').join('') + '</ol></details>' : '';
     return '<div class="exam-paper-preview">' + listeningPreview + speakingPreview + '</div>';
   }
@@ -1256,10 +1258,12 @@
   async function runOral(view) {
     setScreen('oral', '听说');
     const recorded = view.paperId === latest?.paperId;
+    const originalOpening = paper[0]?.examOpening;
     const resumeAt = view.nextOral;
-    if (recorded && resumeAt === 0) {
+    if (resumeAt === 0 && (recorded || originalOpening)) {
       partTitle('Ⅱ. Listening and Speaking');
-      await playRecordedAudio(view, [latest.cue('beikong/LS_begin')], '');
+      if (recorded) await playRecordedAudio(view, [latest.cue('beikong/LS_begin')], '');
+      else await playSpeakingClips(view, [originalOpening]);
     }
     let section = -1;
     let item = 0;
@@ -1268,7 +1272,13 @@
       const firstInGroup = task.groupId !== paper[index - 1]?.groupId;
       if (firstInGroup) {
         if (index >= resumeAt) {
-          if (recorded && index && index !== resumeAt) await recordedRest(view, 10);
+          if (index && index !== resumeAt) {
+            if (recorded) await recordedRest(view, 10);
+            else if (originalOpening) {
+              setScreen('break', '听说');
+              await countdown(view, '请等待', 10);
+            }
+          }
           setScreen('oral', '听说');
         }
         section++;
@@ -1276,9 +1286,9 @@
       }
       item++;
       if (index < resumeAt) continue;
-      const heading = (task.part || 'II') + '-Section ' + (task.section || String.fromCharCode(65 + section));
+      const heading = (task.examPart || task.part || 'II') + '-Section ' + (task.section || String.fromCharCode(65 + section));
       title(heading);
-      if (recorded) {
+      if (recorded || originalOpening) {
         if (task.introVideo) await playOralDirections(view, task.introVideo, { showClock: task.introVideoHasDuration });
         await renderRecordedOralTask(view, task, heading, item, resumeAt > 0 && index === resumeAt);
       } else {
@@ -1340,7 +1350,11 @@
           }
         }
       }
-      if (skipped) continue;
+      if (skipped) {
+        view.video?.remove();
+        view.video = null;
+        continue;
+      }
       // An aborted MediaRecorder can still produce a partial blob.
       speakingThrowIfAborted(view.controller.signal);
       if (!recording.size) throw new Error('本题未收到有效录音，续做时会从本题重来。');
@@ -1372,15 +1386,16 @@
       await playOralDirections(view, task.promptVideo, { keepFrame: true, showClock: true });
       return;
     }
-    if (task.figures?.length) {
-      renderStoryFrame(task.figures[0]);
+    const figures = task.examFigures || task.figures;
+    if (figures?.length) {
+      renderStoryFrame(figures[0]);
       await playRecordedAudio(view, task.audio.map(clip => clip.file));
       await countdown(view, '答题准备', 10);
-      for (const image of task.figures.slice(1)) {
+      for (const image of figures.slice(1)) {
         renderStoryFrame(image);
         await countdown(view, '答题准备', 5);
       }
-      renderStoryFrame(task.figures[0]);
+      renderStoryFrame(figures[0]);
       await countdown(view, '答题准备', 30);
       return;
     }
@@ -1630,15 +1645,19 @@
     ] : [];
     const files = new Set([
       ...(view.mode !== 'speaking' ? (recorded ? recordedListening : [listening.audioFile, latest.cue('tlksjs')]) : []),
-      ...(view.mode !== 'listening' ? paper.flatMap(task => [task.intro, ...task.audio.filter(() => !task.promptVideo)].filter(Boolean).map(clip => clip.file)) : []),
+      ...(view.mode !== 'listening' ? paper.flatMap(task => [
+        task.examOpening || (!task.introVideo ? task.intro : null),
+        ...(task.promptVideo ? [] : task.audio)
+      ].filter(Boolean).map(clip => clip.file)) : []),
       ...(recorded && view.mode !== 'listening' ? [latest.cue('beikong/LS_begin'), latest.cue('beikong/start'),
         latest.cue('beikong/stop'), latest.cue('break')] : []),
       ...(view.mode === 'full' && latest ? [latest.cue('break30')] : [])
     ]);
-    const videos = new Set(recorded && view.mode !== 'listening'
+    const videos = new Set(view.mode !== 'listening'
       ? paper.flatMap(task => [task.introVideo, task.promptVideo]).filter(Boolean) : []);
     const images = new Set(view.mode === 'listening' ? [] : paper.flatMap(task => [
-      ...(task.figures || []), ...Array.from(task.scenario.matchAll(EXAM_IMAGE_MARKER), match => 'img/exam-assets/' + match[1])
+      ...(task.examFigures || task.figures || []),
+      ...Array.from(task.scenario.matchAll(EXAM_IMAGE_MARKER), match => 'img/exam-assets/' + match[1])
     ]));
     if (view.mode === 'full' && recorded) {
       images.add('img/exam-assets/shanghai-2027-1/oralstu-examination/beikong/break3.png');

@@ -129,6 +129,11 @@ test('original listening supports partial HTTP reads for playback seeking', asyn
   const bytes = Number(full.headers.get('content-length'));
   assert.ok(bytes > 100);
   await full.body.cancel();
+  const metadata = await fetch(url, { method: 'HEAD' });
+  assert.equal(metadata.status, 200);
+  assert.equal(metadata.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(Number(metadata.headers.get('content-length')), bytes);
+  assert.equal((await metadata.arrayBuffer()).byteLength, 0);
   for (const [range, expected] of [
     ['bytes=100-199', 'bytes 100-199/' + bytes],
     ['bytes=-100', 'bytes ' + (bytes - 100) + '-' + (bytes - 1) + '/' + bytes]

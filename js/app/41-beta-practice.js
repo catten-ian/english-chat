@@ -5,7 +5,7 @@
 
 function betaPracticeEnabled() {
   const url = new URL(location.href);
-  return url.searchParams.get('version') !== 'old' && !/^\/english-old(?:\/|$)/.test(url.pathname);
+  return url.searchParams.get('version') === 'beta' || /^\/english-beta(?:\/|$)/.test(url.pathname);
 }
 
 const BETA_DRAFT_KEY = 'betaPracticeDrafts';
@@ -178,7 +178,7 @@ registerAction('beta-practice-reference', function (event) {
 function initBetaPracticeNavigation() {
   if (!betaPracticeEnabled()) return;
   document.body.classList.add('beta-practice-ui');
-  const labels = { chat: '对话', game: '练习', practice: '复习', reading: '文章精读', translation: '翻译', writing: '作文' };
+  const labels = { chat: '对话', game: '练习', practice: '复习', reading: '精读', 'smart-learning': '智能学习', writing: '作文' };
   document.querySelectorAll('.mode-btn[data-mode],.home-card[data-mode]').forEach(button => {
     const label = labels[button.dataset.mode];
     if (!label) return;
@@ -187,7 +187,7 @@ function initBetaPracticeNavigation() {
     else button.textContent = button.textContent.split(' ')[0] + ' ' + label;
   });
   const bottom = document.querySelector('.bottom-nav');
-  for (const mode of ['practice', 'chat', 'game']) {
+  for (const mode of ['game', 'chat', 'practice', 'smart-learning']) {
     const button = bottom?.querySelector('[data-mode="' + mode + '"]');
     if (button) button.parentElement.prepend(button);
   }
@@ -248,7 +248,7 @@ function initBetaPracticeNavigation() {
     const exam = home.querySelector('#beta-full-exam-home');
     if (exam) home.before(exam);
     home.setAttribute('role', 'navigation');
-    home.setAttribute('aria-label', '练习模块');
+  home.setAttribute('aria-label', '学习功能');
   }
 }
 

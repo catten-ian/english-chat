@@ -14,16 +14,22 @@
 <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 <link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 
-<link rel="stylesheet" href="css/style.css?v=1e5ad2d0c0661741">
-<link rel="stylesheet" href="css/world-game.css?v=e3f7451200552c6e">
-<link rel="stylesheet" href="css/beta-practice.css?v=56ba85f8933e717c">
+<link rel="stylesheet" href="css/style.css?v=31e363bc4926645e">
+<link rel="stylesheet" href="css/smart-learning-voice.css?v=45c4d1479756a6a4">
+<link rel="stylesheet" href="css/smart-learning-fields.css?v=5561ef6d62e4e766">
+<link rel="stylesheet" href="css/smart-learning.css?v=3cb6111fa81181bb">
+<link rel="stylesheet" href="css/smart-learning-exam.css?v=2c80d688ed2450c5">
+<link rel="stylesheet" href="css/smart-learning-sandbox.css?v=d3bc0161a208a02f">
+<link rel="stylesheet" href="css/smart-learning-tools.css?v=7f99049dcff67849">
+<link rel="stylesheet" href="css/smart-learning-mission.css?v=f84e52ef0bde61ef">
+<link rel="stylesheet" href="css/smart-learning-evidence.css?v=3040c86c89448678">
+<link rel="stylesheet" href="css/world-game.css?v=59a55e77e3fd6ff4">
+<link rel="stylesheet" href="css/beta-practice.css?v=5ec332e7395e17f7">
 
 <link rel="stylesheet" href="vendor/katex/katex.min.css?v=717bc9ae7853b61f">
 
-<link rel="stylesheet" href="css/beta-appearance.css?v=aa3ed63cf3a19813">
-<script defer src="js/beta-appearance.js?v=4b9e6c10b6ad4af1"></script>
-<link rel="stylesheet" href="css/review.css?v=e782c89d89035f04">
-<script defer src="js/review-shell.js?v=385e2f790a69951f"></script>
+<link rel="stylesheet" href="css/beta-appearance.css?v=7a1a5d3db18bf691">
+<script defer src="js/beta-appearance.js?v=9f2cfdc496e77262"></script>
 </head>
 
 <body><div class="header">
@@ -37,7 +43,7 @@
 
       <h1>AI 英语教练</h1>
 
-      <p>Speak with AI · 七大功能模块</p>
+      <p>Speak with AI · 英语学习空间</p>
 
     </div>
 
@@ -55,9 +61,9 @@
 
       <button class="mode-btn" data-mode="writing" data-action="switch-mode">✍️ Writing</button>
 
-      <button class="mode-btn" data-mode="translation" data-action="switch-mode">🌐 Translation</button>
-
       <button class="mode-btn" data-mode="game" data-action="switch-mode">🎮 Game</button>
+
+      <button class="mode-btn" data-mode="smart-learning" data-action="switch-mode">✨ Smart Learning</button>
 
     </div>
 
@@ -120,9 +126,9 @@
 
     <div class="home-logo">🇺🇸</div>
 
-    <h1 class="home-title">AI English Coach</h1>
+    <h1 class="home-title">AI 英语学习中心</h1>
 
-    <p class="home-sub">Welcome, <span id="homeUser" style="font-weight:700"></span> · Pick a mode to start</p>
+    <p class="home-sub">欢迎回来，<span id="homeUser" style="font-weight:700"></span> · 选择一个模块开始学习</p>
 
     <p class="home-tagline">实时 AI 反馈 · 内联批注 · 个性化 Anki 复习 · 多模态评分</p>
 
@@ -166,6 +172,16 @@
 
       </button>
 
+      <button class="home-card home-card-featured" data-mode="smart-learning" data-action="switch-mode" type="button">
+
+        <div class="home-ico" aria-hidden="true">✦</div>
+
+        <div class="home-name">SMART LEARNING</div>
+
+        <div class="home-desc">为你的目标持续规划内容、练习与复盘，按今天可用的时间灵活调整。</div>
+
+      </button>
+
       <button class="home-card" data-mode="writing" data-action="switch-mode" type="button">
 
         <div class="home-ico"><img class="home-ico-img" src="img/icons/writing.jpg" alt=""></div>
@@ -173,16 +189,6 @@
         <div class="home-name">WRITING</div>
 
         <div class="home-desc">Write essays on any topic for 高考 / CET / 考研, then get detailed feedback.</div>
-
-      </button>
-
-      <button class="home-card" data-mode="translation" data-action="switch-mode" type="button">
-
-        <div class="home-ico"><img class="home-ico-img" src="img/icons/translation.jpg" alt=""></div>
-
-        <div class="home-name">TRANSLATION</div>
-
-        <div class="home-desc">Practice Chinese → English translation. Question bank or AI-generated.</div>
 
       </button>
 
@@ -398,9 +404,7 @@
           <div id="practiceStats"></div>
 
           <div class="pm-actions">
-            <button class="a-btn primary" data-action="start-web-review">开始网页复习</button>
-            <button class="a-btn" data-action="browse-review-cards">浏览卡片</button>
-            <button class="a-btn" data-action="open-review-options">排程设置</button>
+            <button class="a-btn primary" data-action="start-web-review">✅ 开始网页复习</button>
             <button class="a-btn" data-action="push-all-anki">📚 一键同步到 Anki</button>
             <button class="a-btn ghost" data-action="anki-sync">🔄 拉取复习数据</button>
             <button class="a-btn ghost" data-action="toggle-anki">⚙️ 切换自动添加</button>
@@ -429,6 +433,269 @@
     </div>
 
 
+
+    <!-- Smart learning is a standalone top-level mode. -->
+    <section class="module-area smart-learning-area" id="smartLearningArea" aria-labelledby="smartLearningHeading" style="display:none;flex-direction:column;height:100%">
+      <div class="sl-shell">
+        <header class="sl-heading">
+          <div>
+            <h2 id="smartLearningHeading">智能学习</h2>
+            <p id="smartLearningGoalSummary">告诉导师你想学什么，或选择一个常用目标。</p>
+          </div>
+          <div class="sl-heading-actions">
+            <button type="button" data-action="smart-learning-edit-goal">目标与偏好</button>
+            <button type="button" data-action="smart-learning-view-progress">水平观察</button>
+            <button type="button" data-action="smart-learning-view-plan">学习计划</button>
+            <button type="button" data-action="smart-learning-view-materials">我的资料</button>
+          </div>
+        </header>
+
+        <div class="sl-grid">
+          <main class="sl-main">
+            <section class="sl-card sl-tutor-card" aria-labelledby="smartLearningTutorHeading">
+              <div class="sl-card-heading">
+                <div><span class="sl-eyebrow">AI TUTOR</span><h3 id="smartLearningTutorHeading">这次学多久？</h3></div>
+                <button type="button" class="sl-request-diagnostic" data-action="smart-learning-request-diagnostic">测测我的水平</button>
+              </div>
+              <div class="sl-time-options" role="group" aria-label="本次可用学习时间">
+                <button type="button" class="sl-time-option" data-action="smart-learning-time" data-arg1="5" aria-label="5 分钟">5<span> 分钟</span></button>
+                <button type="button" class="sl-time-option" data-action="smart-learning-time" data-arg1="10" aria-label="10 分钟">10<span> 分钟</span></button>
+                <button type="button" class="sl-time-option active" data-action="smart-learning-time" data-arg1="15" aria-label="15 分钟">15<span> 分钟</span></button>
+                <button type="button" class="sl-time-option" data-action="smart-learning-time" data-arg1="20" aria-label="20 分钟">20<span> 分钟</span></button>
+                <button type="button" class="sl-time-option" data-action="smart-learning-time" data-arg1="30" aria-label="30 分钟">30<span> 分钟</span></button>
+                <button type="button" class="sl-time-option" data-action="smart-learning-time" data-arg1="45" aria-label="45 分钟">45<span> 分钟</span></button>
+                <label class="sl-custom-time"><span>自定</span> <input type="number" id="smartLearningMinutes" min="1" max="180" value="15" inputmode="numeric" aria-label="自定义本次学习分钟数" data-action="smart-learning-custom-time"> 分钟</label>
+              </div>
+              <div class="sl-conditions" role="group" aria-label="本次学习环境">
+                <span>仅本次</span>
+                <button type="button" data-action="smart-learning-condition" data-arg1="noMic" aria-pressed="false">不方便开口</button>
+                <button type="button" data-action="smart-learning-condition" data-arg1="quiet" aria-pressed="false">只用文字</button>
+                <button type="button" data-action="smart-learning-condition" data-arg1="lowInput" aria-pressed="false">少打字</button>
+              </div>
+              <div class="sl-now-footer">
+                <div id="smartLearningNowSummary" class="sl-now-summary" role="status" aria-live="polite">随时可以开始，导师会根据你的时间安排学习。</div>
+                <button type="button" class="sl-primary" id="smartLearningStartNow" data-action="smart-learning-start-now">现在开始 <span aria-hidden="true">↗</span></button>
+              </div>
+              <div id="smartLearningSession" class="sl-session" hidden>
+                <span id="smartLearningSessionTime"></span>
+                <button type="button" data-action="smart-learning-extend">再学 5 分钟</button>
+                <button type="button" data-action="smart-learning-finish">先到这里</button>
+              </div>
+              <div class="sl-waiting" id="smartLearningWaiting" role="status" hidden>
+                <span>导师在结合你的目标和最近表现安排学习…</span>
+                <button type="button" data-action="smart-learning-cancel-request">停止</button>
+              </div>
+              <div id="smartLearningMission" hidden></div>
+              <div id="smartLearningSet" hidden></div>
+              <div id="smartLearningScene" class="sl-scene" hidden></div>
+              <div class="sl-chat-feed" id="smartLearningChat" role="log" aria-live="polite" aria-relevant="additions text"></div>
+              <section class="sl-live-activity" id="smartLearningActivityHost" aria-live="polite" aria-label="当前学习活动"></section>
+              <div id="smartLearningActionStream" class="sl-act-panel" hidden></div>
+              <div class="sl-chat-composer" id="smartLearningComposer">
+                <textarea id="smartLearningMessage" rows="2" maxlength="6000" placeholder="告诉导师想学什么、喜欢怎样学，或随时追问……" aria-label="给智能学习导师发消息"></textarea>
+                <div class="sl-chat-compose-footer">
+                  <button type="button" class="sl-act-switch" id="smartLearningActionsToggle" data-action="smart-learning-actions-toggle" aria-pressed="true" aria-controls="smartLearningActionStream">导师动作</button>
+                  <span>Enter 发送 · Shift + Enter 换行</span>
+                  <button type="button" class="sl-primary" data-action="smart-learning-send" aria-label="发送">发送 <span aria-hidden="true">↗</span></button>
+                </div>
+              </div>
+              <div class="sl-quick-prompts" aria-label="快速开始">
+                <button type="button" data-action="smart-learning-quick-message" data-arg1="先问我一个问题，了解我的目标和起点，再带我开始。">先了解我</button>
+                <button type="button" data-action="smart-learning-quick-message" data-arg1="换一种学法，换个更能让我投入的情境或互动形式，保留学习目的。">换种学法</button>
+                <button type="button" data-action="smart-learning-quick-message" data-arg1="请用一个具体例子帮我讲明白刚才最难的地方，然后让我自己试试。">举个例子</button>
+                <button type="button" data-action="smart-learning-quick-message" data-arg1="检查一下我们目前的学习安排是否合理，结合我最近的表现告诉我下一步。">检查学习安排</button>
+              </div>
+              <details class="sl-practice-menu">
+                <summary>更多练法</summary>
+                <div id="smartLearningPracticeChoices" class="sl-message-actions"></div>
+                <p class="sl-muted">也可以先在输入框写下情境、难度或时限，再选练法。</p>
+              </details>
+            </section>
+            <section class="sl-card sl-plan-card" aria-labelledby="smartLearningPlanHeading">
+              <div class="sl-card-heading">
+                <div><span class="sl-eyebrow">ADAPTIVE PLAN</span><h3 id="smartLearningPlanHeading">学习计划</h3></div>
+                <span class="sl-task-count" id="smartLearningTaskCount">尚未生成</span>
+              </div>
+              <span class="sl-plan-status" id="smartLearningPlanStatus" role="status">从一次对话开始</span>
+              <div id="smartLearningPlanSummary" class="sl-plan-summary">
+                <p>先描述一个真实目标。计划会把结果拆成可验证的里程碑和灵活任务，不要求每天按固定时刻打卡。</p>
+              </div>
+              <div id="smartLearningPath" class="sl-path" hidden></div>
+              <div id="smartLearningMilestones" class="sl-milestone-list" aria-live="polite"></div>
+              <section class="sl-integrated-practice" aria-labelledby="smartLearningRecallHeading">
+                <div class="sl-integrated-practice-heading">
+                  <h4 id="smartLearningRecallHeading">需要巩固</h4>
+                  <span class="sl-task-count" id="smartLearningRecallCount">0 张待回想</span>
+                </div>
+                <p>回想学过的要点，或换个情境试试能否独立运用。</p>
+                <div id="smartLearningRecall" class="sl-recall-content" aria-live="polite"></div>
+              </section>
+              <div id="smartLearningTasks" class="sl-task-list" aria-live="polite"></div>
+            </section>
+          </main>
+          <aside class="sl-side">
+            <section class="sl-card sl-profile-card" aria-labelledby="smartLearningProfileHeading">
+              <div class="sl-card-heading">
+                <div><span class="sl-eyebrow">MY GOAL</span><h3 id="smartLearningProfileHeading">目标与偏好</h3></div>
+                <button type="button" class="sl-request-diagnostic" data-action="smart-learning-new-goal">＋ 新目标</button>
+              </div>
+              <label class="sl-field">你想达成什么？
+                <textarea id="smartLearningGoal" rows="2" maxlength="1200" placeholder="例如：三个月内能用英语做 10 分钟产品演示，并听懂客户追问。也可以写一个完全不常见的目标。"></textarea>
+              </label>
+              <details class="sl-goal-templates" id="smartLearningGoalTemplates">
+              <summary>常用目标</summary>
+              <div class="sl-goal-presets" aria-label="常见英语学习目标">
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="shanghai-120">上海高考 120/150</button>
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="shanghai-130">上海高考 130/150</button>
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="shanghai-140">上海高考 140/150</button>
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="cefr-a1">CEFR A1</button>
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="cefr-a2">CEFR A2</button>
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="cefr-b1">CEFR B1</button>
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="cefr-b2">CEFR B2</button>
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="cefr-c1">CEFR C1</button>
+                <button type="button" data-action="smart-learning-goal-preset" data-arg1="cefr-c2">CEFR C2</button>
+              </div>
+              </details>
+              <label class="sl-field">怎样算达成？
+                <textarea id="smartLearningOutcome" rows="2" maxlength="700" placeholder="例如：能独立完成演示，回答三个没有提前准备的问题；不知道也能自然澄清。"></textarea>
+              </label>
+              <details class="sl-preferences sl-other-goals" id="smartLearningOtherGoals" hidden></details>
+              <details class="sl-preferences" id="smartLearningPreferences">
+                <summary>起点、期限和学习风格</summary>
+              <div class="sl-field-row">
+                <label class="sl-field">希望何时达成
+                  <input id="smartLearningHorizon" type="text" maxlength="120" placeholder="例如：六周后、明年暑假、没有截止日期">
+                </label>
+                <label class="sl-field" id="smartLearningEnglishLevelFields">自评 CEFR（选填）
+                  <select id="smartLearningLevel">
+                    <option value="">尚未自评</option>
+                    <option value="A1">A1 · 入门</option><option value="A2">A2 · 初级</option><option value="B1">B1 · 中级</option>
+                    <option value="B2">B2 · 中高级</option><option value="C1">C1 · 高级</option><option value="C2">C2 · 熟练</option>
+                  </select>
+                </label>
+              </div>
+              <p class="sl-private-note" id="smartLearningLevelNote">自评只作参考，导师会根据实际作答调整练习。</p>
+              <label class="sl-field">学习领域或对象（可以留空）
+                <input id="smartLearningDomain" type="text" maxlength="160" placeholder="例如：高考英语、临床统计、钢琴即兴、准备产品发布">
+              </label>
+              <label class="sl-field" id="smartLearningFocusFields">重点能力（选填）
+                <input id="smartLearningFocusSkills" type="text" maxlength="480" placeholder="用顿号分隔，如组织证据、应对追问、提炼行动项">
+              </label>
+              <label class="sl-field">你现在从哪里开始？
+                <textarea id="smartLearningStartingPoint" rows="2" maxlength="700" placeholder="写下已有基础、做过的尝试、最卡住的地方；还不清楚也可以留空，导师会判断先练还是需要短诊断"></textarea>
+              </label>
+              <label class="sl-field">你喜欢怎样学？
+                <textarea id="smartLearningStyle" rows="3" maxlength="700" placeholder="例如：先做题再讲解；任务短一些；多讨论科技；纠错直接一点。"></textarea>
+              </label>
+              <label class="sl-field">和导师的长期约定
+                <textarea id="smartLearningAgreements" rows="3" maxlength="2400" placeholder="可以从对话里保留原话。例如每次先让我独立判断，再用反例追问，最后一起复盘。"></textarea>
+              </label>
+              <p class="sl-private-note">约定只跟随当前目标，可随时修改或清空后保存。</p>
+              <label class="sl-field">兴趣、限制或特别要求
+                <textarea id="smartLearningInterests" rows="2" maxlength="700" placeholder="例如：喜欢电影和设计；通勤时只能听音频；不方便开口；希望练习贴近真实工作。"></textarea>
+              </label>
+              <label class="sl-field">不能接受的安排
+                <textarea id="smartLearningConstraints" rows="2" maxlength="700" placeholder="例如：不做固定打卡；不要超出当前基础太多；需要标明不确定的信息"></textarea>
+              </label>
+              </details>
+              <div class="sl-profile-actions">
+                <button type="button" class="a-btn" data-action="smart-learning-save-profile">保存偏好</button>
+                <button type="button" class="sl-primary" data-action="smart-learning-generate-plan">生成 / 更新计划</button>
+              </div>
+            </section>
+            <section class="sl-card sl-progress-card" aria-labelledby="smartLearningProgressHeading">
+              <div class="sl-card-heading">
+                <h3 id="smartLearningProgressHeading"><button type="button" class="sl-progress-toggle" id="smartLearningProgressToggle" aria-expanded="false" aria-controls="smartLearningProgress" data-action="smart-learning-toggle-progress">水平观察<span aria-hidden="true"></span></button></h3>
+                <span class="sl-task-count" id="smartLearningProgressCount">等待第一次学习证据</span>
+              </div>
+              <div id="smartLearningProgress" hidden class="sl-progress-content" aria-live="polite"></div>
+            </section>
+            <section class="sl-card sl-tools-card" aria-label="导师与我">
+              <details id="smartLearningBookPanel" class="sl-book-panel">
+                <summary>导师记忆 <span id="smartLearningNoteCount"></span></summary>
+                <div id="smartLearningNotebook"></div>
+              </details>
+              <details class="sl-book-panel">
+                <summary>练法比较</summary>
+                <div id="smartLearningMethods"></div>
+              </details>
+              <details class="sl-book-panel">
+                <summary>数据分析 <span id="smartLearningAnalysisSummary"></span></summary>
+                <div id="smartLearningAnalysisOptions" class="sl-analysis-options">
+                  <p class="sl-muted">导师可以写程序分析本目标的作答、词汇抽样和选中的资料。英语目标还可核对本站练习及全真模拟的历史成绩。计算结果会返回给导师。</p>
+                  <label><input type="checkbox" data-action="smart-learning-analysis-options" data-arg1="javascript" checked> 允许导师使用 JavaScript</label>
+                  <label class="sl-analysis-budget">本机计算
+                    <select data-action="smart-learning-analysis-options" data-arg1="localBudget" aria-label="本机计算资源">
+                      <option value="light">轻量</option>
+                      <option value="standard" selected>标准</option>
+                      <option value="extended">扩展</option>
+                    </select>
+                    <span class="sl-muted" id="smartLearningLocalBudget"></span>
+                  </label>
+                  <div id="smartLearningAnalysisAdmin" hidden>
+                    <strong>管理员选项</strong>
+                    <label><input type="checkbox" data-action="smart-learning-analysis-options" data-arg1="server"> 在服务器运行 JavaScript</label>
+                    <label><input type="checkbox" data-action="smart-learning-analysis-options" data-arg1="python"> 允许导师使用后台 Python</label>
+                    <label class="sl-analysis-budget">后台计算
+                      <select data-action="smart-learning-analysis-options" data-arg1="serverBudget" aria-label="后台计算资源">
+                        <option value="light">轻量</option>
+                        <option value="standard" selected>标准</option>
+                        <option value="extended">扩展</option>
+                      </select>
+                      <span class="sl-muted" id="smartLearningServerBudget"></span>
+                    </label>
+                    <p class="sl-muted">选择后台计算时，程序和本次选用的数据会发到服务器。Python 支持基本语法和内置函数。</p>
+                  </div>
+                  <p class="sl-muted" id="smartLearningAnalysisLimits"></p>
+                  <button type="button" class="a-btn" data-action="smart-learning-analyze">分析近期表现</button>
+                </div>
+              </details>
+              <details class="sl-book-panel">
+                <summary>联网查阅 <span id="smartLearningWebSummary"></span></summary>
+                <div class="sl-analysis-options sl-web-options">
+                  <label><input type="checkbox" id="smartLearningWebEnabled" data-action="smart-learning-web-options"> 允许导师查阅公开网页</label>
+                  <label>搜索服务
+                    <select id="smartLearningWebProvider" data-action="smart-learning-web-options">
+                      <option value="">跟随网站设置</option>
+                      <option value="minimax">MiniMax</option>
+                      <option value="bing">Bing</option>
+                      <option value="brave">Brave</option>
+                      <option value="tavily">Tavily</option>
+                      <option value="serper">Serper</option>
+                    </select>
+                  </label>
+                  <p class="sl-muted">搜索词会发送给所选服务，须已配置对应凭证。导师可读取搜索结果或你本轮提供的公开 HTTPS 链接，正文片段会交给导师。请勿粘贴私密链接。</p>
+                </div>
+              </details>
+              <details id="smartLearningGapPanel" class="sl-book-panel">
+                <summary>工具需求 <span id="smartLearningGapCount"></span></summary>
+                <div id="smartLearningGaps"></div>
+              </details>
+            </section>
+            <section class="sl-card sl-source-card" aria-labelledby="smartLearningSourcesHeading">
+              <div class="sl-card-heading">
+                <div><span class="sl-eyebrow">MATERIALS</span><h3 id="smartLearningSourcesHeading">我的资料</h3></div>
+                <span class="sl-task-count" id="smartLearningSourceCount">0 条资料</span>
+              </div>
+              <p class="sl-muted">可粘贴导师讲解、讲义、自己做的笔记或项目背景。导师能从这份资料设计回想、解释和迁移活动。</p>
+              <label class="sl-field">资料名称
+                <input id="smartLearningSourceTitle" type="text" maxlength="100" placeholder="例如：导师第 3 次课 · 混杂变量">
+              </label>
+              <label class="sl-field">资料摘录或笔记
+                <textarea id="smartLearningSourceText" rows="5" maxlength="9000" placeholder="粘贴你想真正记住、理解并能应用的内容。可以是非英语或不常见主题。"></textarea>
+              </label>
+              <div class="sl-profile-actions">
+                <button type="button" class="a-btn" data-action="smart-learning-source-save">保存资料</button>
+                <button type="button" class="sl-primary" data-action="smart-learning-source-practice">从这段资料生成练习</button>
+              </div>
+              <p class="sl-private-note">资料保存在当前账户。选中的摘录会随导师对话和练习请求发送给你配置的 AI 服务。不要粘贴不希望发送的内容。</p>
+              <div id="smartLearningSourcesList" class="sl-source-list" aria-live="polite"></div>
+            </section>
+
+          </aside>
+        </div>
+      </div>
+    </section>
 
     <!-- Writing -->
 
@@ -540,78 +807,6 @@
 
 
 
-    <!-- Translation -->
-
-    <div class="module-area" id="translateArea" style="display:none;flex-direction:column;height:100%">
-
-      <div class="translate-config">
-        <div class="translate-config-main">
-          <strong>🌐 中译英练习</strong>
-          <div class="translate-source-controls" role="group" aria-label="题目来源">
-            <button class="toggle-btn" id="trBankBtn" data-action="translate-source" data-arg1="bank">📚 题库</button>
-            <button class="toggle-btn ai-btn" id="trAiBtn" data-action="translate-source" data-arg1="ai">🤖 AI 出题</button>
-          </div>
-          <select id="trCategorySelect" data-action="tr-category-changed" aria-label="翻译题库分类"></select>
-          <button class="dict-btn tr-next-btn" data-action="next-translate">下一题 →</button>
-        </div>
-        <div class="translate-config-tools">
-          <label class="tr-filter-field"><span>练习范围</span>
-            <select id="trQuestionMode" data-action="tr-question-mode-changed" aria-label="选择新旧题范围">
-              <option value="new">只做新题</option><option value="old">只做旧题</option><option value="all">都做</option>
-            </select>
-          </label>
-          <details class="tr-advanced-filters">
-            <summary>筛选条件</summary>
-            <div class="tr-filter-popover">
-              <label class="tr-score-filter"><input type="checkbox" id="trUnderScoreEnabled" data-action="tr-score-filter-toggled"> 历史最高分低于
-                <input type="number" id="trUnderScore" min="0" max="10" step="0.5" value="8" aria-label="历史最高分阈值" data-action="tr-filter-changed"> 分
-              </label>
-              <label class="tr-regex-filter">正则匹配题目
-                <input type="text" id="trQuestionRegex" placeholder="例如：环保|环境" autocomplete="off" data-action="tr-filter-changed">
-              </label>
-              <small>正则会匹配中文题目、参考译文和必用词；不填则不筛选。</small>
-              <div id="trFilterStatus" role="status" aria-live="polite"></div>
-            </div>
-          </details>
-          <div class="tr-bank-tools">
-            <label class="toggle-btn" title="导入自定义题库（JSON 文件）">
-              <input type="file" id="trImportInput" accept="application/json,.json" style="display:none" data-action="import-tr-bank">📥 导入
-            </label>
-            <button class="toggle-btn" data-action="export-tr-bank" title="导出当前题库为 JSON">💾 导出</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="trQuestionProgress" style="padding:0 20px;flex-shrink:0"></div>
-
-      <div id="trQuestion" class="tr-question" style="padding:20px 24px;font-size:18px;line-height:1.6;text-align:center;flex-shrink:0">点击「下一题」开始</div>
-
-      <div id="trQuestionWords" style="padding:0 24px 6px;display:none;flex-wrap:wrap;gap:6px;justify-content:center;font-size:12px"></div>
-
-      <div class="answer-area" id="trAnswerArea">
-
-        <textarea id="trInput" placeholder="Write your English translation here..." aria-label="翻译作答区"></textarea>
-
-        <div class="ann-overlay" id="trAnnOverlay" aria-label="翻译标注视图"></div>
-
-      </div>
-
-      <div class="translate-actions" style="padding:8px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0">
-
-        <button class="send-btn" data-action="submit-translate" style="padding:6px 18px;font-size:14px">✅ 提交</button>
-
-        <button class="dict-btn" data-action="show-translate-answer" style="font-size:12px">显示参考答案</button>
-
-        <button class="dict-btn" data-action="toggle-tr-history" style="font-size:12px;margin-left:auto">📋 历史 <span id="trHistCount" style="color:var(--text3)">(0)</span></button>
-
-      </div>
-
-      <div id="trHistoryList" style="display:none;padding:8px 16px;max-height:30vh;overflow-y:auto;border-top:1px solid var(--border);flex-shrink:0;background:var(--bg)"></div>
-
-    </div>
-
-
-
     <!-- Game 中心（Charade / Cloze / Wordle）-->
 
     <div class="module-area" id="gameArea" style="display:none;flex-direction:column;height:100%">
@@ -630,7 +825,9 @@
         <button class="game-tab" data-game="listening" data-action="switch-game-tab">🎧 听力</button>
         <button class="game-tab" data-game="speaking" data-action="switch-game-tab">🎙️ 口语</button>
 
-        <button class="game-tab" data-game="wordle" data-action="switch-game-tab">🟩 Wordle</button><button class="game-tab" data-game="super-reading" data-action="switch-game-tab">📚 超级阅读</button><button class="game-tab" id="gameSummaryTab" data-game="summary" data-action="switch-game-tab" style="display:none">✍️ Summary</button>
+        <button class="game-tab" data-game="translation" data-action="switch-game-tab">🌐 翻译</button>
+
+        <button class="game-tab" data-game="wordle" data-action="switch-game-tab">🟩 Wordle</button><button class="game-tab" data-game="super-reading" data-action="switch-game-tab">📚 超级阅读</button><button class="game-tab" data-game="lie-detector" data-action="switch-game-tab">🕵️ Lie Detector</button><button class="game-tab" data-game="emergency-command" data-action="switch-game-tab">🚨 Emergency Command</button><button class="game-tab" data-game="teach-human" data-action="switch-game-tab">🤖 Teach Me Human</button><button class="game-tab" id="gameSummaryTab" data-game="summary" data-action="switch-game-tab" style="display:none">✍️ Summary</button>
 
         <label class="game-tab-select-wrap" hidden><span class="sr-only">选择练习类型</span><select id="gameTabSelect" class="game-tab-select" data-action="switch-game-select" aria-label="选择练习类型"></select></label>
 
@@ -654,6 +851,15 @@
 
       <!-- Charade -->
 
+      <section class="game-module language-game-area" id="lie-detectorArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
+        <div class="language-game-shell"><div class="language-game-heading"><div><span class="language-game-kicker">CASE FILE</span><h2>Who Is Lying?</h2><p>Question the suspects in English, then decide when you have enough evidence.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="lie-detector">New case</button></div><div id="lie-detectorContent" class="language-game-content"></div></div>
+      </section>
+      <section class="game-module language-game-area" id="emergency-commandArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
+        <div class="language-game-shell"><div class="language-game-heading"><div><span class="language-game-kicker">DISPATCH</span><h2>Emergency Command Center</h2><p>Coordinate the response in English. Choose text or a full-session voice connection.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="emergency-command">New incident</button></div><div id="emergency-commandContent" class="language-game-content"></div></div>
+      </section>
+      <section class="game-module language-game-area" id="teach-humanArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
+        <div class="language-game-shell"><div class="language-game-heading"><div><span class="language-game-kicker">CONCEPT LAB</span><h2>Teach Me Human</h2><p>Explain a human concept in precise English and handle the robot's follow-up questions.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="teach-human">New concept</button></div><div id="teach-humanContent" class="language-game-content"></div></div>
+      </section>
       <div class="game-module" id="charadeArea" style="display:flex;flex-direction:column;flex:1;min-height:0">
 
         <div class="charade-config" style="padding:12px 16px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -820,6 +1026,77 @@
         <div id="questionGameContent"></div>
       </section>
 
+
+
+    <!-- 翻译练习作为「练习」中的一个题型 -->
+
+    <div class="game-module translation-game-area" id="translateArea" style="display:none;flex-direction:column;height:100%">
+
+      <div class="translate-config">
+        <div class="translate-config-main">
+          <strong>🌐 中译英练习</strong>
+          <div class="translate-source-controls" role="group" aria-label="题目来源">
+            <button class="toggle-btn" id="trBankBtn" data-action="translate-source" data-arg1="bank">📚 题库</button>
+            <button class="toggle-btn ai-btn" id="trAiBtn" data-action="translate-source" data-arg1="ai">🤖 AI 出题</button>
+          </div>
+          <select id="trCategorySelect" data-action="tr-category-changed" aria-label="翻译题库分类"></select>
+          <button class="dict-btn tr-next-btn" data-action="next-translate">下一题 →</button>
+        </div>
+        <div class="translate-config-tools">
+          <label class="tr-filter-field"><span>练习范围</span>
+            <select id="trQuestionMode" data-action="tr-question-mode-changed" aria-label="选择新旧题范围">
+              <option value="new">只做新题</option><option value="old">只做旧题</option><option value="all">都做</option>
+            </select>
+          </label>
+          <details class="tr-advanced-filters">
+            <summary>筛选条件</summary>
+            <div class="tr-filter-popover">
+              <label class="tr-score-filter"><input type="checkbox" id="trUnderScoreEnabled" data-action="tr-score-filter-toggled"> 历史最高分低于
+                <input type="number" id="trUnderScore" min="0" max="10" step="0.5" value="8" aria-label="历史最高分阈值" data-action="tr-filter-changed"> 分
+              </label>
+              <label class="tr-regex-filter">正则匹配题目
+                <input type="text" id="trQuestionRegex" placeholder="例如：环保|环境" autocomplete="off" data-action="tr-filter-changed">
+              </label>
+              <small>正则会匹配中文题目、参考译文和必用词；不填则不筛选。</small>
+              <div id="trFilterStatus" role="status" aria-live="polite"></div>
+            </div>
+          </details>
+          <div class="tr-bank-tools">
+            <label class="toggle-btn" title="导入自定义题库（JSON 文件）">
+              <input type="file" id="trImportInput" accept="application/json,.json" style="display:none" data-action="import-tr-bank">📥 导入
+            </label>
+            <button class="toggle-btn" data-action="export-tr-bank" title="导出当前题库为 JSON">💾 导出</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="trQuestionProgress" style="padding:0 20px;flex-shrink:0"></div>
+
+      <div id="trQuestion" class="tr-question" style="padding:20px 24px;font-size:18px;line-height:1.6;text-align:center;flex-shrink:0">点击「下一题」开始</div>
+
+      <div id="trQuestionWords" style="padding:0 24px 6px;display:none;flex-wrap:wrap;gap:6px;justify-content:center;font-size:12px"></div>
+
+      <div class="answer-area" id="trAnswerArea">
+
+        <textarea id="trInput" placeholder="Write your English translation here..." aria-label="翻译作答区"></textarea>
+
+        <div class="ann-overlay" id="trAnnOverlay" aria-label="翻译标注视图"></div>
+
+      </div>
+
+      <div class="translate-actions" style="padding:8px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0">
+
+        <button class="send-btn" data-action="submit-translate" style="padding:6px 18px;font-size:14px">✅ 提交</button>
+
+        <button class="dict-btn" data-action="show-translate-answer" style="font-size:12px">显示参考答案</button>
+
+        <button class="dict-btn" data-action="toggle-tr-history" style="font-size:12px;margin-left:auto">📋 历史 <span id="trHistCount" style="color:var(--text3)">(0)</span></button>
+
+      </div>
+
+      <div id="trHistoryList" style="display:none;padding:8px 16px;max-height:30vh;overflow-y:auto;border-top:1px solid var(--border);flex-shrink:0;background:var(--bg)"></div>
+
+    </div>
 
     </div>
 
@@ -1011,15 +1288,11 @@
 
   <div class="tip-body">
 
-    <div class="meaning" id="tipMeaning"></div>
-    <label id="tipLemma" hidden><input type="checkbox" id="tipUseLemma"> 收录为 <strong></strong></label>
+    <div class="meaning" id="tipMeaning"><span class="loading">翻译中\.\.\.</span></div>
 
     <div class="tip-actions">
 
-      <button class="tip-translate" id="tipTranslate" data-action="translate-selection">划词翻译</button>
-
       <button class="tip-add" id="tipAdd" data-action="add-from-tip">加入生词本</button>
-      <button class="tip-note" id="tipNote" data-action="note-from-tip" hidden>加笔记</button>
 
       <button class="tip-close" data-action="hide-tip">关闭</button>
 
@@ -1035,79 +1308,113 @@
 
 <script src="vendor/katex/katex.min.js?v=e6bfe5deebd4c7cc"></script>
 
-<script src="js/config.js?v=3b44ca89d59a1e1d"></script>
+<script src="js/config.js?v=2d44e1604b712f64"></script>
 
-<script src="js/tavern-card.js?v=e258dcfc327dfbc4"></script>
+<script src="js/tavern-card.js?v=6ecbee20c42c8cfd"></script>
 
 <script src="js/shgaoka_bank.js?v=6ed628c927a267ca"></script>
-<script src="js/shanghai-practice-bank.js?v=d919fa98eaa53479"></script>
-<script src="js/shanghai-2027-exam.js?v=71359349a4672752"></script>
+<script src="js/shanghai-practice-bank.js?v=54af16887dcc009e"></script>
+<script src="js/shanghai-2027-exam.js?v=14805367ddec7b71"></script>
 <script src="js/summary-bank.js?v=c6dd6503c548139c"></script>
 
-<script src="js/storage.js?v=863ab0798e13bc4b"></script>
+<script src="js/storage.js?v=a02db1983b28f3c9"></script>
 
 <!-- app.js 已按领域拆分到 js/app/。
      顺序不可调整：存在顶层 IIFE、事件绑定与 const 声明的执行顺序依赖。
      校验见 test/app-split.test.js（文件齐全 / 无重复顶层声明 / 拼接可解析）。 -->
-<script src="js/app/01-core.js?v=5099d439695ce89c"></script>
-<script src="js/app/02-agents.js?v=8eb25e3b12138d01"></script>
-<script src="js/app/03-parse.js?v=f4934c65ae781681"></script>
-<script src="js/app/04-chat-tree.js?v=b623d574e2627c09"></script>
-<script src="js/app/05-chat-view.js?v=f4ddc1429fd18122"></script>
-<script src="js/app/06-anki.js?v=b950d43b31817ac9"></script>
-<script src="js/app/07-chat-actions.js?v=2d8d2fb4ed7a2e00"></script>
-<script type="module" src="js/cards/vocabulary.js?v=a2bfc15dbdafb2ae"></script>
-<script type="module" src="js/cards/translation.js?v=bb67e50e649546a9"></script>
-<script type="module" src="js/cards/reading.js?v=5762baf7af24efae"></script>
+<script src="js/app/01-core.js?v=0ca7ae7893696fed"></script>
+<script src="js/app/02-agents.js?v=474dee05aacf35e0"></script>
+<script src="js/app/03-parse.js?v=2d05b4e245b22c88"></script>
+<script src="js/app/04-chat-tree.js?v=2958f56ef4cbc634"></script>
+<script src="js/app/05-chat-view.js?v=73d587d901c11e3b"></script>
+<script src="js/app/06-anki.js?v=1368bc6b71b944f2"></script>
+<script src="js/app/07-chat-actions.js?v=bbb54f54dc88cea6"></script>
 <script src="js/app/08-selection.js?v=909f158009d3479b"></script>
-<script src="js/app/09-gaokao.js?v=2edddbef52447b1b"></script>
-<script src="js/app/10-dictionary.js?v=27579a13a8506b6f"></script>
-<script src="js/app/11-ui-panels.js?v=c939f0beefe22932"></script>
-<script src="js/app/12-settings.js?v=0430da90a116e88c"></script>
-<script src="js/app/13-banks.js?v=5e560c8432ad71be"></script>
+<script src="js/app/09-gaokao.js?v=9960398cee086d21"></script>
+<script src="js/app/10-dictionary.js?v=24a6632fdb5ae3fc"></script>
+<script src="js/app/11-ui-panels.js?v=9f44204c52e3f335"></script>
+<script src="js/app/12-settings.js?v=b56d7e9758b0b2b0"></script>
+<script src="js/app/13-banks.js?v=14dbddccecb1c55c"></script>
 <script src="js/shanghai_exam_bank.js?v=bec5ff4e42d8f4d4"></script>
-<script src="js/app/14-music.js?v=7bd00a9821069e63"></script>
-<script src="js/app/15-modes.js?v=d6cf114cb5fa6922"></script>
-<script src="js/app/16-reading.js?v=691ed8cf71a0a370"></script>
-<script src="js/app/17-practice.js?v=3601dfe275cabffe"></script>
-<script src="js/app/18-games.js?v=107b2a6c0f24cc39"></script>
-<script src="js/app/19-init.js?v=d70c5121bd5dd90e"></script>
-<script src="js/app/20-progress.js?v=481270ef907eb5a6"></script>
-<script src="js/app/21-anki-tasks.js?v=7d67215318cd87f3"></script>
-<script src="js/app/22-web-review.js?v=5292d9e85231c633"></script>
-<script src="js/app/23-cost.js?v=9ce2d368ff935508"></script>
-<script src="js/app/24-anki-templates.js?v=6063aa0929429645"></script>
-<script src="js/app/25-feedback.js?v=c4fe8ec0e8b20b69"></script>
-<script src="js/app/26-game-reading.js?v=6ae78eea03c938b7"></script>
-<script src="js/app/27-strategist.js?v=66e917cad51a33b8"></script>
-<script src="js/app/28-reading-exports.js?v=ce99fb7f3656ea26"></script>
-<script src="js/app/29-provider-settings.js?v=4dcac11748cc864e"></script>
+<script src="js/app/14-music.js?v=5df1c235007edd1a"></script>
+<script src="js/app/15-modes.js?v=90181b682ee4d055"></script>
+<script src="js/app/16-reading.js?v=5bcf27a6236f7624"></script>
+<script src="js/app/17-practice.js?v=3bf1e4e1a126edc7"></script>
+<script src="js/app/18-games.js?v=dde66f8e54ee51ab"></script>
+<script src="js/app/19-init.js?v=341ff825ce819fca"></script>
+<script src="js/app/20-progress.js?v=79c03129f00f3b8c"></script>
+<script src="js/app/21-anki-tasks.js?v=d344dca9fd98f1b6"></script>
+<script src="js/app/22-web-review.js?v=c83193336bcfacf9"></script>
+<script src="js/app/23-cost.js?v=4bf4076808bd2d87"></script>
+<script src="js/app/24-anki-templates.js?v=cf8dcf97b3f91f25"></script>
+<script src="js/app/25-feedback.js?v=55ab1fd95aeaa1d2"></script>
+<script src="js/app/26-game-reading.js?v=c89428077750640d"></script>
+<script src="js/app/27-strategist.js?v=d1a8d2c65968a567"></script>
+<script src="js/app/28-reading-exports.js?v=b92c1b43cef15190"></script>
+<script src="js/app/29-provider-settings.js?v=b7ade3deca8c14aa"></script>
 <script src="js/app/30-admin.js?v=7781951f8bc6f120"></script>
-<script src="js/app/31-chat-modes.js?v=eead33c4cc08a8d7"></script>
-<script src="js/app/32-settings-import.js?v=9c0d11b08b25ee65"></script>
-<script src="js/app/33-translation-stats.js?v=8d54cecf7bb33b5f"></script>
-<script src="js/app/34-review-fsrs.js?v=4a5871b074d8ec26"></script>
-<script src="js/app/35-vocab-actions.js?v=a643beb65cf71286"></script>
-<script src="js/app/36-anki-quality.js?v=9bd34eb0c326efca"></script>
-<script src="js/app/37-translation-grading.js?v=bcaed3eb4ae63086"></script>
-<script src="js/world-game.js?v=21e295bbd8e10c7f"></script>
-<script src="js/app/38-game-summary.js?v=d7acf4f6d7cd563d"></script>
-<script src="js/listening-bank.js?v=0b4c97a2d2600be2"></script>
-<script src="js/app/39-question-banks.js?v=0e7a55c1ede420f9"></script>
-<script src="js/app/40-game-practice-history.js?v=a26263f4d46f1036"></script>
-<script src="js/app/41-beta-practice.js?v=a5017cf43ab9de72"></script>
-<script src="js/app/42-beta-reading.js?v=1533f7c5831f6b3b"></script>
-<script src="js/beta-reading-bank.js?v=f07138480055a251"></script>
-<script src="js/app/43-beta-revisions.js?v=42afd0d5a3e81aaa"></script>
-<script src="js/app/44-beta-paper.js?v=ca02ab7e475a9ba3"></script>
-<script src="js/app/45-listening-player.js?v=d38fc384d80138c3"></script>
-<script src="js/speaking-paper-bank.js?v=332329af804f2b47"></script>
-<script src="js/app/46-speaking.js?v=b58a0ea70b3d0c2b"></script>
-<script src="js/app/47-chat-voice.js?v=21b8ce92f22e734a"></script>
-<script src="js/app/48-async-tasks.js?v=5ad1ce54060d7cdd"></script>
+<script src="js/app/31-chat-modes.js?v=4529dfa948a8fa3e"></script>
+<script src="js/app/32-settings-import.js?v=78b236e4e80991cb"></script>
+<script src="js/app/33-translation-stats.js?v=77b1a7e25d7a20cf"></script>
+<script src="js/app/34-review-fsrs.js?v=656e0ca98beeb637"></script>
+<script src="js/app/35-vocab-actions.js?v=1e0d804ca99bfb1b"></script>
+<script src="js/app/36-anki-quality.js?v=225b827d04cf1b5d"></script>
+<script src="js/app/37-translation-grading.js?v=5b8ab4703fddae82"></script>
+<script src="js/world-game.js?v=48bd8a160e02d731"></script>
+<script src="js/app/38-game-summary.js?v=f4037d0a5f2532d7"></script>
+<script src="js/listening-bank.js?v=50f3b3ed027af72c"></script>
+<script src="js/app/39-question-banks.js?v=197bf0466ed6024a"></script>
+<script src="js/app/40-game-practice-history.js?v=552610929d93d75d"></script>
+<link rel="stylesheet" href="css/language-games.css?v=1">
+<script src="js/language-games.js?v=1"></script>
+<script src="js/app/41-beta-practice.js?v=ebbc84ce5394fe07"></script>
+<script src="js/app/42-beta-reading.js?v=c1145d38f6ef8997"></script>
+<script src="js/beta-reading-bank.js?v=c8df57c3a06faa32"></script>
+<script src="js/app/43-beta-revisions.js?v=9cd36837d486fe42"></script>
+<script src="js/app/44-beta-paper.js?v=620d2614d77de9c3"></script>
+<script src="js/app/45-listening-player.js?v=d540e7557a8d6168"></script>
+<script src="js/speaking-paper-bank.js?v=005429ab9cc24ca8"></script>
+<script src="js/app/46-speaking.js?v=2a5de3334277ed9d"></script>
+<script src="js/app/47-chat-voice.js?v=bfdbb361ad444112"></script>
+<script src="js/app/48-async-tasks.js?v=012f1fbf7ada237c"></script>
 <link rel="stylesheet" href="css/speaking-review.css?v=fe8c568292757d97">
-<script src="js/speaking-review.js?v=860f388404306d56"></script>
-<script src="js/app/49-speaking-combined.js?v=90e9eeeb3cea5d21"></script>
+<script src="js/speaking-review.js?v=28d885d6c89aa68b"></script>
+<script src="js/app/49-speaking-combined.js?v=30a3a9a490933a41"></script>
+<script src="js/app/50-smart-learning.js?v=81684bcc8a647921"></script>
+<script src="js/app/51-smart-learning-activities.js?v=2e78240bb59eb188"></script>
+<script src="js/app/52-smart-learning-bank.js?v=ccd414fce9f6ccf3"></script>
+<script src="js/app/53-smart-learning-diagnostics.js?v=14d765c844c40ff6"></script>
+<script src="js/app/54-smart-learning-session.js?v=c708a8fd9049f74b"></script>
+<script src="js/app/55-smart-learning-voice.js?v=b86265d7a730e12c"></script>
+<script src="js/app/56-smart-learning-history.js?v=80781b6020153b36"></script>
+<script src="js/app/57-smart-learning-tutor.js?v=cd096c4b9ce40409"></script>
+<script src="js/app/58-smart-learning-memory.js?v=860b08defcc85f14"></script>
+<script src="js/smart-learning-vocabulary-data.js?v=0e8b26fdc6e760df"></script>
+<script src="js/smart-learning-vocabulary-extra.js?v=bfb860bc621e9637"></script>
+<script src="js/app/59-smart-learning-vocabulary.js?v=cde9a8eb5f2b26fd"></script>
+<script src="js/app/60-smart-learning-fields.js?v=c123e39b5aefaec7"></script>
+<script src="js/app/61-smart-learning-dialogue.js?v=9497ba1c1cfd0a05"></script>
+<script src="js/app/62-smart-learning-tools.js?v=3d83a8ee217e5f5a"></script>
+<script src="js/app/63-smart-learning-dictation.js?v=8464d648ba88c33f"></script>
+<script src="js/app/64-smart-learning-exam-fields.js?v=a1c9a681f4d1cf62"></script>
+<script src="js/app/65-smart-learning-agent.js?v=63ef9ff02e49a2d1"></script>
+<script src="js/app/66-smart-learning-notebook.js?v=45ca6c09a27c5114"></script>
+<script src="js/app/67-smart-learning-workspace.js?v=9badb9688ecd4f97"></script>
+<script src="js/app/68-smart-learning-sandbox.js?v=d343f168478aa10b"></script>
+<script src="js/app/69-smart-learning-analysis.js?v=9196e8b0dd32cafd"></script>
+<script src="js/app/70-smart-learning-simulation.js?v=77e02a7819eaa13a"></script>
+<script src="js/app/71-smart-learning-passages.js?v=46890bef1fb19dd9"></script>
+<script src="js/app/72-smart-learning-originals.js?v=1bf6e80690b21bb2"></script>
+<script src="js/app/73-smart-learning-web.js?v=2d59d6f45c0a559c"></script>
+<script src="js/app/74-smart-learning-actions.js?v=eef9cf6deabd6b16"></script>
+<script src="js/app/75-smart-learning-mission.js?v=1e5380643510ece5"></script>
+<script src="js/app/76-smart-learning-evidence.js?v=379b3c98ad0b38e7"></script>
+<script src="js/app/77-smart-learning-participation.js?v=b768154326f7d1f0"></script>
+<script src="js/app/78-smart-learning-statistics.js?v=c26fba9546a784a8"></script>
+<script src="js/app/79-smart-learning-sets.js?v=96342958233b88f4"></script>
+<script src="js/app/80-smart-learning-framework.js?v=50fa68546992019a"></script>
+<script src="js/app/81-smart-learning-analysis-limits.js?v=1"></script>
+<script src="js/app/82-fsrs-dashboard.js?v=1"></script>
 
 
 
@@ -1121,7 +1428,7 @@
 
     <h2>AI English Coach</h2>
 
-    <p class="login-sub">Login to start · 七大功能模块 · 数据按账户隔离存储</p>
+    <p class="login-sub">Login to start · 数据按账户隔离存储</p>
 
     <a id="beta-full-exam-preview" class="login-preview-link" href="speaking-exam.html?version=beta">
       先预览全真模拟题型与试卷内容 <span aria-hidden="true">→</span>
@@ -1191,8 +1498,8 @@
   <button class="mode-btn bn-tab" data-mode="reading" data-action="switch-mode" type="button"><span class="bn-ico">📖</span><span class="bn-label">Reading</span></button>
   <button class="mode-btn bn-tab" data-mode="practice" data-action="switch-mode" type="button"><span class="bn-ico">📊</span><span class="bn-label">学习</span></button>
   <button class="mode-btn bn-tab" data-mode="writing" data-action="switch-mode" type="button"><span class="bn-ico">✍️</span><span class="bn-label">Writing</span></button>
-  <button class="mode-btn bn-tab" data-mode="translation" data-action="switch-mode" type="button"><span class="bn-ico">🌐</span><span class="bn-label">翻译</span></button>
   <button class="mode-btn bn-tab" data-mode="game" data-action="switch-mode" type="button"><span class="bn-ico">🎮</span><span class="bn-label">Game</span></button>
+  <button class="mode-btn bn-tab" data-mode="smart-learning" data-action="switch-mode" type="button"><span class="bn-ico">✨</span><span class="bn-label">智能学习</span></button>
 </nav>
 
 </body>

@@ -46,13 +46,11 @@ function collectFrontendApiPaths() {
    这里用「路径前缀是否出现在 server.js 中」作为存在性判据，
    并对动态段做等价映射。 */
 const DYNAMIC_ROUTES = [
-  { prefix: '/api/native-anki/cards/', evidence: /\/api\\\/native-anki\\\/cards\\\/\(\[\^\/\]\+\)\\\/answer/ },
   { prefix: '/api/db/', evidence: /\/api\\\/db\\\/\(\\w\+\)|\^\\\/api\\\/db\\\// },
   { prefix: '/api/gaokao/exam/', evidence: /\/api\\\/gaokao\\\/exam\\\// },
   { prefix: '/api/gaokao/question/', evidence: /\/api\\\/gaokao\\\/question\\\// },
   { prefix: '/api/proxy/tts/', evidence: /\/api\\\/proxy\\\/tts\\\// },
   { prefix: '/api/keys/test/', evidence: /\/api\\\/keys\\\/test\\\/\(\\w\+\)/ }
-  ,{ prefix: '/api/native-anki/cards/', evidence: /\/api\\\/native-anki\\\// }
 ];
 
 function routeExists(apiPath) {

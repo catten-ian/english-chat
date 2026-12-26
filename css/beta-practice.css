@@ -38,13 +38,7 @@
 }
 .beta-bank-picker > .super-reading-controls { margin: 4px 10px 8px; }
 .beta-bank-picker > .send-btn { margin: 0 10px 10px; }
-.qg-selection-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px;
-  padding: 0 10px 10px;
-}
+.qg-selection-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 0 10px 10px; }
 .qg-selection-tools label,
 .summary-controls label { display: grid; gap: 4px; min-width: 125px; color: var(--text2); font-size: 12px; }
 .qg-selection-tools input,

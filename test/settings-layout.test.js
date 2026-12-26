@@ -31,3 +31,18 @@ test('settings retain independent TTS, music and model sections without assignin
   assert.equal(document.querySelector('[data-section="llm"]').closest('details').querySelector('summary').textContent, '🤖 模型与搜索');
   assert.ok(document.querySelector('.modal-body').textContent.includes('未知的设置区域'));
 });
+
+test('Anki preferences and server backup remain inside one expandable section', () => {
+  const start = source.indexOf('modal.innerHTML = `');
+  const end = source.indexOf('</div>`;', start);
+  const { document } = parseHTML('<div id="modal">' + source.slice(start, end) + '</div>');
+  const context = { document, console };
+  vm.runInNewContext(source.slice(source.indexOf('function restructureSettingsModal('), source.indexOf('/* ---------- AnkiConnect')), context);
+  context.restructureSettingsModal(document.getElementById('modal'));
+  const group = document.querySelector('#setAnkiPreference').closest('details');
+  assert.ok(group);
+  for (const id of ['ankiStatus', 'setAnkiPrivateUrl', 'storageStatus', 'backendStatus', 'backupStatus']) {
+    assert.equal(document.getElementById(id).closest('details'), group);
+  }
+  assert.equal(document.querySelector('.modal-body > div'), null);
+});

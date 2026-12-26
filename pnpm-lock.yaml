@@ -8,21 +8,28 @@ importers:
 
   .:
     dependencies:
+      '@jitl/quickjs-singlefile-browser-release-sync':
+        specifier: 0.32.0
+        version: 0.32.0
       '@mozilla/readability':
         specifier: ^0.6.0
         version: 0.6.0
+      '@pydantic/monty':
+        specifier: 1.7.0
+        version: 1.7.0
       fast-xml-parser:
         specifier: ^5.11.2
         version: 5.12.1
       linkedom:
         specifier: ^0.18.13
         version: 0.18.15
-      ts-fsrs:
-        specifier: 6.0.1
-        version: 6.0.1
-      wink-lexicon:
-        specifier: 2.2.0
-        version: 2.2.0
+      quickjs-emscripten-core:
+        specifier: 0.32.0
+        version: 0.32.0
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   apps/web:
     dependencies:
@@ -51,9 +58,6 @@ importers:
 
   packages/fsrs:
     dependencies:
-      '@open-spaced-repetition/binding':
-        specifier: 0.6.3
-        version: 0.6.3
       ts-fsrs:
         specifier: 6.0.1
         version: 6.0.1
@@ -86,14 +90,64 @@ packages:
     resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
 
-  '@emnapi/core@2.0.0-beta.3':
-    resolution: {integrity: sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg==}
+  '@bytecodealliance/jco-node-fs-darwin-arm64@0.3.2':
+    resolution: {integrity: sha512-WXQq1tRVUWhbK+ImH0G8Kni2AR0sdokLf/KyXRw5P6n4A9ZbgMHOuPfN/PEsYgw4eosuTAonutK0xILk/hA81A==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [darwin]
 
-  '@emnapi/runtime@2.0.0-beta.3':
-    resolution: {integrity: sha512-ayb/PyyLzpwRyFVxeC0uoEHu59QlB1iWGcGsOpXQcaB/Dc+uGfBmNmpCHp3HmTT0t8lSsMmg3j7+tdJW/TlHjQ==}
+  '@bytecodealliance/jco-node-fs-darwin-x64@0.3.2':
+    resolution: {integrity: sha512-Fy/OjHnto7hNE5ksewVkmAMXG/uXyj+RAKFZWQFTzFkp73UyT5vuPjKq3nvx9KolUGWBG37BudEMb4ZAoD9TbQ==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [darwin]
 
-  '@emnapi/wasi-threads@2.2.0':
-    resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
+  '@bytecodealliance/jco-node-fs-linux-arm64-gnu@0.3.2':
+    resolution: {integrity: sha512-OafRtRu3tfOFQARfkia/LDEqSo2R3yAL1xPwzf4RcRW6JqkOY7qKWsUS5+LPVo/aFaSkMX7F7bdFGpFPmcoZJg==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@bytecodealliance/jco-node-fs-linux-arm64-musl@0.3.2':
+    resolution: {integrity: sha512-JblDiwD7+Y+w0d/tjaNDX4QdGvh5lyuDc+S/jDeT7sYA1caA9yiwIjLa8PC/lm2xudqSxD+Cuy4AosXvl+qI0g==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@bytecodealliance/jco-node-fs-linux-x64-gnu@0.3.2':
+    resolution: {integrity: sha512-6FzmHoLOsa6b4X9AuFLsvlpNF66Dt4sRRftZHaT1I1pYzCWrJkkpgNJhRXxf67ZPmOwBZJT4dan/g752Rx4xRw==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@bytecodealliance/jco-node-fs-linux-x64-musl@0.3.2':
+    resolution: {integrity: sha512-SbAJG2PDV8YAHBESHU9sVSckOitJyvlezdF4CGP5/mOp01JnijVkLVXzGK62yVSfa5TpAybbSd1rk+v36NAW/Q==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@bytecodealliance/jco-node-fs-win32-arm64-msvc@0.3.2':
+    resolution: {integrity: sha512-nUWYdFysRQJGsIOCk0KAYN2smkNYiHG7rZ7m+0ZXqP+5wqWxKEjkDsORwXiBjdaWFLVww0anZ3SBxrju6P7hXQ==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@bytecodealliance/jco-node-fs-win32-x64-msvc@0.3.2':
+    resolution: {integrity: sha512-RsPj2t8TvltsMWK7/Z7JcVC/IWPMi07/AJkNLiNTCuGTdT/sseqTThJJwhuz3sjFw7dJdxA+bSGT+23y/KT0fw==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [win32]
+
+  '@bytecodealliance/jco-node-fs@0.3.2':
+    resolution: {integrity: sha512-yxvqQreNcOQdMsEKZomkSqThtkxrAz3f1Cmy8BsV0UHi9saa2/D1KDB14IAXPYwDq/maS6lCzS+MuMQx6QkUgA==}
+    engines: {node: '>=20'}
+
+  '@bytecodealliance/preview2-shim@0.31.1':
+    resolution: {integrity: sha512-uDVB/IhExDW70TquqVx2l2Q5uwwpH7r5M2ltYccux+0YxXBm4TvqyNHTyYxcoLBsoAar28o7uZSj7GOKVx9uvA==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -272,6 +326,12 @@ packages:
   '@fastify/proxy-addr@5.1.3':
     resolution: {integrity: sha512-ptgIgB+abBNTs5lsKNvFaKMCauPaTOE6ZIjxJr3FxCLehmYQQKYGg4srwwNICR9QQlFrYw59jWAo+i9GalVCaw==}
 
+  '@jitl/quickjs-ffi-types@0.32.0':
+    resolution: {integrity: sha512-v9T+GQpmk43VDJ7d72sf0Nexhk+ArvtUihW27dy7lqAl0zBObFKtSBBIm5RBjwIhE8VwsPPm9PNuvPvNqLWUEg==}
+
+  '@jitl/quickjs-singlefile-browser-release-sync@0.32.0':
+    resolution: {integrity: sha512-Hfdl7rh8dzxNWFRiYAYNbhn0RMF1/tO6SMH2mUW0aTibqwaAtqPRbi4WkwaIDlhNz8Z4dksJi1Zjl1R54Jsc/Q==}
+
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
 
@@ -279,92 +339,73 @@ packages:
     resolution: {integrity: sha512-juG5VWh4qAivzTAeMzvY9xs9HY5rAcr2E4I7tiSSCokRFi7XIZCAu92ZkSTsIj1OPceCifL3cpfteP3pDT9/QQ==}
     engines: {node: '>=14.0.0'}
 
-  '@napi-rs/wasm-runtime@1.2.6':
-    resolution: {integrity: sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==}
-    engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
-    peerDependencies:
-      '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
-      '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
-
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
-
-  '@open-spaced-repetition/binding-android-arm64@0.6.3':
-    resolution: {integrity: sha512-PA2Aeu7R1oAMeOrDdT+XFnhjpgcOt21DiivAxCJobCDUGEqPFeoJ/L6MwqddtQft+GwCZqFzCCRWag5xmb4CEQ==}
-    engines: {node: '>=24'}
-    cpu: [arm64]
-    os: [android]
-
-  '@open-spaced-repetition/binding-darwin-arm64@0.6.3':
-    resolution: {integrity: sha512-jUBK0TeVYX9ZaOEoZUVtE7WA/t81NGP8/YiiWAWkiC+l9y/BNCt++vfPnnPulD/czhdUj2EcgNQ0AHbvBQhmOw==}
-    engines: {node: '>=24'}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@open-spaced-repetition/binding-darwin-x64@0.6.3':
-    resolution: {integrity: sha512-GVBJn9viGR5Um3ZALNXfuMbHW3ba6uKGT1APonxMKojKYa05zoqbpWJ4EN8ea8oVRB9QlhsGbnxdhluzWhBI1g==}
-    engines: {node: '>=24'}
-    cpu: [x64]
-    os: [darwin]
-
-  '@open-spaced-repetition/binding-linux-arm64-gnu@0.6.3':
-    resolution: {integrity: sha512-hbwqIZCGOIUdQuQ7mD4W3sYkKeobkSEZlwRmi/18v1lbNS22jK+QTWrYSd3AjEdGk9SdIFZFL9MqVp9Y/JuJTQ==}
-    engines: {node: '>=24'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@open-spaced-repetition/binding-linux-arm64-musl@0.6.3':
-    resolution: {integrity: sha512-YCuTVO1ZiQ9P1L/HLfaqs8H/ULTVJtaSyZUDY2Fa09Y+6YV5z+NvGYthw8Jn4fCUEZGuqdl27ThWbo7KG1/Tkw==}
-    engines: {node: '>=24'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-
-  '@open-spaced-repetition/binding-linux-x64-gnu@0.6.3':
-    resolution: {integrity: sha512-jP8hyvq15yEPVzSzOFLodcsAhSdqhHAC9YcgiJTjPR0si6mm4y8E/24by0dWvPqbllZSL1nwrDAeRSUHFHcGaQ==}
-    engines: {node: '>=24'}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  '@open-spaced-repetition/binding-linux-x64-musl@0.6.3':
-    resolution: {integrity: sha512-VCcwUwpoIiao5lkRGQHkhCpN9xj9BK8X+z0YntQGS9um9R91+Y4yr8pdR9ATIWDG7fm9pD5oPqpS1IPw17gmZg==}
-    engines: {node: '>=24'}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-
-  '@open-spaced-repetition/binding-wasm32-wasi@0.6.3':
-    resolution: {integrity: sha512-ajtKlRl3A+hrVgBBBwWLK0oZGmeDcxjNN904fShc/NthXQ8eELLDram6RM6oeDEMJoYDMyWw80E5i/Sb+IKOCA==}
-    engines: {node: '>=24'}
-
-  '@open-spaced-repetition/binding-wasm32-wasip1@0.6.3':
-    resolution: {integrity: sha512-WUHs+TeFPJxC8QZ0gUUXaHAdGKkz+57WyPc1JZJL/M4iJQdc2AAo6ohpn3c8NqHp5SzEc1Gk6oybKjVjXitV3A==}
-    engines: {node: '>=24'}
-
-  '@open-spaced-repetition/binding-win32-arm64-msvc@0.6.3':
-    resolution: {integrity: sha512-VFHQLvmnMCCh3lX+vkk29Q5t0czt5lUCldyUGVvOus3tnokJI094tW+MgtV5UrjqYaTDhcp3QueuQg2h7hne7Q==}
-    engines: {node: '>=24'}
-    cpu: [arm64]
-    os: [win32]
-
-  '@open-spaced-repetition/binding-win32-x64-msvc@0.6.3':
-    resolution: {integrity: sha512-H1ATrjaSEzYo3zPPep2ioSkISm/RZ1/FOgC4Cqhz+x5YrEXg0XjebWnQd0zhw3x70D4pDDJPftNhxdD2ApFTxA==}
-    engines: {node: '>=24'}
-    cpu: [x64]
-    os: [win32]
-
-  '@open-spaced-repetition/binding@0.6.3':
-    resolution: {integrity: sha512-czG/ynAIDeGXJw6Yu1KAmN9m1gNj7u0i6F6Yv95FXK3gygat8H4u7ibiga7W7rjFAWW6zFRdr20pNQsrmfxA3Q==}
-    engines: {node: '>=24'}
 
   '@open-spaced-repetition/srs-kit@1.0.1':
     resolution: {integrity: sha512-3lByXcLQjnsfoovEQabKLrGQVmjEDjbJMF7f8/d8Zeak/kqCSLtPBKrmYdT8ZxDTqBIZ37lYBbKRcStse57a5Q==}
     engines: {node: '>=20.0.0'}
 
+  '@opentelemetry/api-logs@0.222.0':
+    resolution: {integrity: sha512-9mb1If+IF6u0ZVXkHQ6ogEae5HwA6ajIVUgpSDQyRASxft6BSXHvBvPooRle3yFN/fKnCdSOnuu0OC3PLcF6+g==}
+    engines: {node: '>=8.0.0'}
+
+  '@opentelemetry/api@1.10.0':
+    resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
+    engines: {node: '>=8.0.0'}
+
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
+
+  '@pydantic/monty-darwin-arm64@1.7.0':
+    resolution: {integrity: sha512-O9ped2DM8nNETZ+qMLpffqgovzfgf7Bzr9GxS/KDNpfKreO4SwzxPoBc8yrULshTfqtCmiRnxO7+2OuWVLyg/g==}
+    engines: {node: '>= 22.18'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@pydantic/monty-darwin-x64@1.7.0':
+    resolution: {integrity: sha512-GGT/pOVUWqrBRkuRrJ8ojQmmYLV5HTafgnCq5LjYorUuYcjUFBqhQ4F0gIPT9E69CbSxI1RdKqKoKx5D26fzpQ==}
+    engines: {node: '>= 22.18'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@pydantic/monty-linux-arm64-gnu@1.7.0':
+    resolution: {integrity: sha512-Z54x/RVqVzrfljOTKIooIfI3ecQFW97P9/ZgrtKzPoC/3omzpQp+N8fXtohDTL/lWuhdRQU40SbL9TT7N1tx5A==}
+    engines: {node: '>= 22.18'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pydantic/monty-linux-arm64-musl@1.7.0':
+    resolution: {integrity: sha512-nhyq8UJR1lriSi0vse7Ne7RUURHLPsTaigK8F4tXpl1cxQnkQGQ4hBeaefDeKWQ+F+UI7nq/Tk1jjdNEf4cEgg==}
+    engines: {node: '>= 22.18'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@pydantic/monty-linux-x64-gnu@1.7.0':
+    resolution: {integrity: sha512-tFM9rQRa5fMHVHO+ZY7UQh9tkZTubrc5rEHpqqJxuUG7HyVywQQl34UOIw8slL7tgVtlALoIjwJ8vd2o9TKlmA==}
+    engines: {node: '>= 22.18'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pydantic/monty-linux-x64-musl@1.7.0':
+    resolution: {integrity: sha512-iNpPXxEnxJg44HrWWt4nHozkQeRlvZ6fM6HZVfi3P1I1qisSh4cIL5JFQjmQhFbfuBdVGiRxLeVYSJHAqYkgHw==}
+    engines: {node: '>= 22.18'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@pydantic/monty-win32-x64-msvc@1.7.0':
+    resolution: {integrity: sha512-eyTkI/8xw0xxZ7tE9kz6BEZP+nT/2wduzQX1nplpvzHHFiqtfGMIKfSFH6/CeT+mh8nHY/grLNsaSgfRQ3/5ZQ==}
+    engines: {node: '>= 22.18'}
+    cpu: [x64]
+    os: [win32]
+
+  '@pydantic/monty@1.7.0':
+    resolution: {integrity: sha512-Kef0SCZ0GbNV5Ckq0KtOJuG7TW9gYXTi4ZEepYuCJuOkV98XgddoMMzoWTyJuPoMp/kywjr6w+EdZKDz/f7lXw==}
+    engines: {node: '>= 22.18'}
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
@@ -511,9 +552,6 @@ packages:
     resolution: {integrity: sha512-iJMO9SnbBXsasVVjZtHBAF6w+zEVKgJCUXqygaJrhrxzCDhQ1fqFXfhMFxOF9lep3x/OOWYFqZ2GcmsM920pUQ==}
     cpu: [x64]
     os: [win32]
-
-  '@tybys/wasm-util@0.10.5':
-    resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -857,6 +895,9 @@ packages:
   quick-format-unescaped@4.0.4:
     resolution: {integrity: sha512-tYC1Q1hgyRuHgloV/YXs2w15unPVh8qfu/qCTfhTYamaw7fyhumKa2yGpdSo87vY32rIclj+4fWYQXUMs9EHvg==}
 
+  quickjs-emscripten-core@0.32.0:
+    resolution: {integrity: sha512-QFnPfjFey8EqknSrSxe1hZrf1/8z7/6s1QzGOmKo6++02r7QRRX7ZoyNaZh7JuVjWsVW87KnQrbZqnHkOAzUyg==}
+
   real-require@1.0.0:
     resolution: {integrity: sha512-P4nbQYQfePJxRSmY+v/KINxVucm4NF3p3s7pJveMTtom52FR4YGltUQLB8idDXwDDWW+eYrWDFbuzUnjoWHF7g==}
 
@@ -937,9 +978,6 @@ packages:
     resolution: {integrity: sha512-0p24HPUDf1THvanl/pyq2p0jfst111BKl9lB9p7NiByHhwkEPtNOkBUd6YV2jxiucI8cD/X9DnrQs1PbcrOFmQ==}
     engines: {node: '>=24.0.0'}
 
-  tslib@2.9.1:
-    resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
-
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
     engines: {node: '>=14.17'}
@@ -1018,9 +1056,6 @@ packages:
       typescript:
         optional: true
 
-  wink-lexicon@2.2.0:
-    resolution: {integrity: sha512-QIuHS9r/HV6q3PCCz6pymg4gbsryW9wDk8CHdU+sDn0kJcHpECNDIcdY0Q/mZpqxtFLp9dzIw7pjcStLBbGZGg==}
-
   xml-naming@0.3.1:
     resolution: {integrity: sha512-EJ9yNAfjrIz2z7chbVlj4CD3HkPxXNPD6U6LzhKEfIFlRmEHtl7CN6C0qdPGL4hplTuj2wePPgIZN8aklE/2Og==}
     engines: {node: '>=16.0.0'}
@@ -1040,21 +1075,44 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
-  '@emnapi/core@2.0.0-beta.3':
-    dependencies:
-      '@emnapi/wasi-threads': 2.2.0
-      tslib: 2.9.1
+  '@bytecodealliance/jco-node-fs-darwin-arm64@0.3.2':
     optional: true
 
-  '@emnapi/runtime@2.0.0-beta.3':
-    dependencies:
-      tslib: 2.9.1
+  '@bytecodealliance/jco-node-fs-darwin-x64@0.3.2':
     optional: true
 
-  '@emnapi/wasi-threads@2.2.0':
-    dependencies:
-      tslib: 2.9.1
+  '@bytecodealliance/jco-node-fs-linux-arm64-gnu@0.3.2':
     optional: true
+
+  '@bytecodealliance/jco-node-fs-linux-arm64-musl@0.3.2':
+    optional: true
+
+  '@bytecodealliance/jco-node-fs-linux-x64-gnu@0.3.2':
+    optional: true
+
+  '@bytecodealliance/jco-node-fs-linux-x64-musl@0.3.2':
+    optional: true
+
+  '@bytecodealliance/jco-node-fs-win32-arm64-msvc@0.3.2':
+    optional: true
+
+  '@bytecodealliance/jco-node-fs-win32-x64-msvc@0.3.2':
+    optional: true
+
+  '@bytecodealliance/jco-node-fs@0.3.2':
+    optionalDependencies:
+      '@bytecodealliance/jco-node-fs-darwin-arm64': 0.3.2
+      '@bytecodealliance/jco-node-fs-darwin-x64': 0.3.2
+      '@bytecodealliance/jco-node-fs-linux-arm64-gnu': 0.3.2
+      '@bytecodealliance/jco-node-fs-linux-arm64-musl': 0.3.2
+      '@bytecodealliance/jco-node-fs-linux-x64-gnu': 0.3.2
+      '@bytecodealliance/jco-node-fs-linux-x64-musl': 0.3.2
+      '@bytecodealliance/jco-node-fs-win32-arm64-msvc': 0.3.2
+      '@bytecodealliance/jco-node-fs-win32-x64-msvc': 0.3.2
+
+  '@bytecodealliance/preview2-shim@0.31.1':
+    dependencies:
+      '@bytecodealliance/jco-node-fs': 0.3.2
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -1159,77 +1217,62 @@ snapshots:
       '@fastify/forwarded': 3.1.2
       ipaddr.js: 2.5.0
 
+  '@jitl/quickjs-ffi-types@0.32.0': {}
+
+  '@jitl/quickjs-singlefile-browser-release-sync@0.32.0':
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.32.0
+
   '@jridgewell/sourcemap-codec@1.6.0': {}
 
   '@mozilla/readability@0.6.0': {}
 
-  '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)':
-    dependencies:
-      '@emnapi/core': 2.0.0-beta.3
-      '@emnapi/runtime': 2.0.0-beta.3
-      '@tybys/wasm-util': 0.10.5
-    optional: true
-
   '@nodable/entities@3.1.0': {}
-
-  '@open-spaced-repetition/binding-android-arm64@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding-darwin-arm64@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding-darwin-x64@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding-linux-arm64-gnu@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding-linux-arm64-musl@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding-linux-x64-gnu@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding-linux-x64-musl@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding-wasm32-wasi@0.6.3':
-    dependencies:
-      '@emnapi/core': 2.0.0-beta.3
-      '@emnapi/runtime': 2.0.0-beta.3
-      '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
-    optional: true
-
-  '@open-spaced-repetition/binding-wasm32-wasip1@0.6.3':
-    dependencies:
-      '@emnapi/core': 2.0.0-beta.3
-      '@emnapi/runtime': 2.0.0-beta.3
-      '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
-    optional: true
-
-  '@open-spaced-repetition/binding-win32-arm64-msvc@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding-win32-x64-msvc@0.6.3':
-    optional: true
-
-  '@open-spaced-repetition/binding@0.6.3':
-    optionalDependencies:
-      '@open-spaced-repetition/binding-android-arm64': 0.6.3
-      '@open-spaced-repetition/binding-darwin-arm64': 0.6.3
-      '@open-spaced-repetition/binding-darwin-x64': 0.6.3
-      '@open-spaced-repetition/binding-linux-arm64-gnu': 0.6.3
-      '@open-spaced-repetition/binding-linux-arm64-musl': 0.6.3
-      '@open-spaced-repetition/binding-linux-x64-gnu': 0.6.3
-      '@open-spaced-repetition/binding-linux-x64-musl': 0.6.3
-      '@open-spaced-repetition/binding-wasm32-wasi': 0.6.3
-      '@open-spaced-repetition/binding-wasm32-wasip1': 0.6.3
-      '@open-spaced-repetition/binding-win32-arm64-msvc': 0.6.3
-      '@open-spaced-repetition/binding-win32-x64-msvc': 0.6.3
 
   '@open-spaced-repetition/srs-kit@1.0.1': {}
 
+  '@opentelemetry/api-logs@0.222.0':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+
+  '@opentelemetry/api@1.10.0': {}
+
   '@pinojs/redact@0.4.0': {}
+
+  '@pydantic/monty-darwin-arm64@1.7.0':
+    optional: true
+
+  '@pydantic/monty-darwin-x64@1.7.0':
+    optional: true
+
+  '@pydantic/monty-linux-arm64-gnu@1.7.0':
+    optional: true
+
+  '@pydantic/monty-linux-arm64-musl@1.7.0':
+    optional: true
+
+  '@pydantic/monty-linux-x64-gnu@1.7.0':
+    optional: true
+
+  '@pydantic/monty-linux-x64-musl@1.7.0':
+    optional: true
+
+  '@pydantic/monty-win32-x64-msvc@1.7.0':
+    optional: true
+
+  '@pydantic/monty@1.7.0':
+    dependencies:
+      '@bytecodealliance/preview2-shim': 0.31.1
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/api-logs': 0.222.0
+    optionalDependencies:
+      '@pydantic/monty-darwin-arm64': 1.7.0
+      '@pydantic/monty-darwin-x64': 1.7.0
+      '@pydantic/monty-linux-arm64-gnu': 1.7.0
+      '@pydantic/monty-linux-arm64-musl': 1.7.0
+      '@pydantic/monty-linux-x64-gnu': 1.7.0
+      '@pydantic/monty-linux-x64-musl': 1.7.0
+      '@pydantic/monty-win32-x64-msvc': 1.7.0
 
   '@rolldown/pluginutils@1.1.2': {}
 
@@ -1309,11 +1352,6 @@ snapshots:
     optional: true
 
   '@rollup/rollup-win32-x64-msvc@4.71.0':
-    optional: true
-
-  '@tybys/wasm-util@0.10.5':
-    dependencies:
-      tslib: 2.9.1
     optional: true
 
   '@types/estree@1.0.11': {}
@@ -1726,6 +1764,10 @@ snapshots:
 
   quick-format-unescaped@4.0.4: {}
 
+  quickjs-emscripten-core@0.32.0:
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.32.0
+
   real-require@1.0.0: {}
 
   require-from-string@2.0.2: {}
@@ -1813,9 +1855,6 @@ snapshots:
     dependencies:
       '@open-spaced-repetition/srs-kit': 1.0.1
 
-  tslib@2.9.1:
-    optional: true
-
   typescript@5.9.3: {}
 
   uhyphen@0.2.0: {}
@@ -1859,7 +1898,5 @@ snapshots:
       '@vue/shared': 3.5.47
     optionalDependencies:
       typescript: 5.9.3
-
-  wink-lexicon@2.2.0: {}
 
   xml-naming@0.3.1: {}

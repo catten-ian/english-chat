@@ -1,0 +1,223 @@
+/* 智能学习与导师对话。依据模块宽度调整，兼容侧栏与小屏。 */
+/* The tutor owns its notes and feedback. Leave the shared panels' open
+   states alone so they are restored as soon as the learner changes modes. */
+body:has(.mode-btn[data-mode="smart-learning"].active) .layout >
+  :is(#sidebar, #sidebarToggle, #mobileSidebarToggle, #sidePanel, .side-panel-toggle, .beta-book-resting-leaf) {
+  display: none !important;
+}
+[data-beta-layout="book"] body:has(.mode-btn[data-mode="smart-learning"].active) .layout > #mainArea {
+  grid-column: 1 / -1;
+}
+.sl-shell { box-sizing: border-box; overflow-wrap: anywhere; }
+.sl-tutor-card { container: lesson / inline-size; }
+.sl-main, .sl-side, .sl-card, .sl-grid, .sl-activity-card, .sl-chat-composer, .sl-chat-feed, .sl-chat-message,
+.sl-progress-content, .sl-baseline-section, .sl-field, .sl-field-row, .sl-task-body, .sl-task, .sl-live-activity { min-width: 0; }
+.sl-main, .sl-side, .sl-progress-content, .sl-baseline-section, .sl-chat-feed { grid-template-columns: minmax(0,1fr); }
+.sl-card-heading .sl-eyebrow { letter-spacing: .13em; font-size: 10px; }
+.sl-shell :is(.sl-time-options, .sl-conditions, .sl-heading-actions, .sl-session) button { font-variant-numeric: tabular-nums; }
+.sl-time-options { gap: 5px; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)) auto; align-items: stretch; }
+.sl-time-options .sl-time-option { min-width: 0; padding: 7px 2px; white-space: nowrap; font-size: 13px; }
+.sl-time-options .sl-custom-time { margin: 0; gap: 5px; }
+.sl-custom-time input { padding: 6px 4px; width: 50px; min-height: 35px; background: var(--surface); }
+.sl-custom-time input::-webkit-inner-spin-button { appearance: none; }
+.sl-conditions, .sl-message-actions, .sl-waiting, .sl-scene, .sl-band-list, .sl-track-header, .sl-other-goals[open] {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+}
+.sl-shell :is(.sl-conditions,.sl-message-actions,.sl-waiting,.sl-scene,.sl-path,.sl-other-goals,.sl-revision,.sl-excerpts) button {
+  min-height: 32px; border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 550;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; line-height: 1.45;
+}
+.sl-shell :is(.sl-conditions,.sl-message-actions,.sl-waiting,.sl-scene,.sl-path,.sl-other-goals,.sl-revision,.sl-excerpts) button:is(:hover,[aria-pressed=true]) {
+  color: var(--primary); border-color: color-mix(in srgb,var(--primary) 46%,var(--border)); background: color-mix(in srgb,var(--primary) 7%,var(--surface));
+}
+.sl-shell button:disabled { opacity: .6; }
+.sl-conditions { margin-top: 10px; font-size: 12px; color: var(--text2); }
+.sl-conditions > span { margin-right: 2px; }
+.sl-conditions button[aria-pressed=true]::before { content: '✓ '; }
+.sl-conditions button:disabled { cursor: default; }
+.sl-heading p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sl-now-footer .sl-primary, .sl-chat-compose-footer .sl-primary { min-height: 39px; white-space: nowrap; }
+.sl-now-footer { min-width: 0; padding-bottom: 13px; margin-top: 10px; }
+.sl-now-footer .sl-now-summary { min-width: 0; font-size: 13px; }
+.sl-session { background: var(--bg); padding: 6px 8px; border-radius: 10px; }
+.sl-session > span { flex: 1 1 140px; }
+.sl-session button { flex: none; }
+.sl-chat-feed { position: relative; overscroll-behavior: auto; max-height: min(53vh,490px); scrollbar-width: thin; scroll-padding: 8px; }
+.sl-chat-feed:empty, .sl-plan-summary:empty, .sl-chat-text:empty { display: none; }
+.sl-chat-message { font-size: 14px; line-height: 1.75; max-width: 95%; box-sizing: border-box; }
+.sl-chat-message.tutor { width: fit-content; border: 0; background: transparent; padding: 4px 1px; }
+.sl-chat-message.user { padding: 9px 13px; }
+.sl-chat-message .sl-chat-label { font-size: 11px; }
+.sl-chat-message.user .sl-pin { display: block; margin: 3px 0 -3px auto; padding: 4px 0; cursor: pointer; background: none;
+  font: inherit; font-size: 12px; color: inherit; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+.sl-chat-message.user .sl-pin:focus-visible { outline: 2px solid currentColor; }
+.sl-chat-text { white-space: pre-wrap; user-select: text; }
+.sl-chat-text strong { color: var(--text); font-weight: 740; }
+.sl-chat-text .sl-lesson-heading { margin: .5em 0 .15em; font-size: 1.07em; line-height: 1.5; color: var(--text); }
+.sl-chat-text .sl-lesson-heading:first-child { margin-top: 0; }
+.sl-lesson-scroll { margin: 8px 0; width: 100%; min-width: 0; max-width: 100%; overflow-x: auto;
+  border: 1px solid var(--border); border-radius: 10px; box-sizing: border-box; white-space: normal; }
+.sl-lesson-scroll table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.sl-lesson-scroll :is(td, th) { padding: 8px 10px; min-width: 4.2em; overflow-wrap: anywhere; text-align: start; vertical-align: top; }
+.sl-lesson-scroll th { color: var(--text); background: var(--bg); }
+.sl-lesson-scroll td { border-top: 1px solid var(--border); }
+.sl-framework-policy, .sl-previous-sample { font-size: 12px; color: var(--text2); padding-block: 6px; line-height: 1.65; }
+.sl-framework-policy summary, .sl-previous-sample summary { cursor: pointer; padding: 4px 0; }
+.sl-framework-policy p, .sl-previous-sample p { margin: 4px 0; }
+.sl-framework .sl-framework-band { color: var(--text); font-weight: 650; }
+.sl-framework-empty { font-size: 13px; line-height: 1.65; color: var(--text2); margin: 6px 0; }
+.sl-chat-message > :is(.sl-message-actions,.sl-voice,.sl-excerpts) { white-space: normal; }
+.sl-chat-composer { margin-top: 12px; }
+.sl-chat-composer textarea { min-height: 48px; font-size: 14px; }
+.sl-quick-prompts { gap: 6px; }
+.sl-quick-prompts button { min-height: 33px; padding: 6px 9px; }
+.sl-message-actions { margin-top: 8px; }
+.sl-message-actions button[data-action="smart-learning-accept-switch"] { color: var(--primary); }
+.sl-waiting, .sl-scene, .sl-tutor-need, .sl-revision, .sl-path { margin-top: 11px; padding: 10px 12px; border-radius: 11px; font-size: 13px;
+  background: color-mix(in srgb,var(--primary) 5%,var(--surface)); color: var(--text2); line-height: 1.65; }
+.sl-waiting { position: sticky; inset-block-start: 5px; z-index: 4; border: 1px solid var(--border); }
+.sl-waiting span, .sl-scene details { flex: 1 1 160px; min-width: 0; }
+.sl-waiting span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-right: 7px; }
+.sl-scene summary, .sl-revision summary, .sl-goal-templates summary { color: var(--text); font-weight: 650; cursor: pointer; }
+.sl-scene summary span { margin-left: 7px; font-size: 12px; color: var(--text2); font-weight: 400; }
+.sl-scene p, .sl-path p, .sl-revision p { margin: 5px 0 9px; white-space: pre-wrap; }
+.sl-revisit details { font-size: 12px; color: var(--text2); }
+.sl-revisit details summary { cursor: pointer; }
+.sl-revisit details button { font: inherit; color: var(--text2); text-decoration: underline; text-underline-offset: 3px;
+  background: none; border: 0; padding: 7px 0; cursor: pointer; }
+.sl-excerpts { display: grid; gap: 5px; }
+.sl-excerpts button { text-align: left; white-space: pre-wrap; }
+.sl-tutor-need { margin: 8px 0 0; border-left: 3px solid var(--primary); }
+.sl-path strong { margin-right: 10px; color: var(--primary); }
+.sl-track-header { justify-content: space-between; margin-top: 4px; }
+.sl-track-header h4 { font-size: 15px; color: var(--text); }
+.sl-track-header span, .sl-band-list span { font-size: 12px; color: var(--text2); }
+.sl-band-list { margin: 8px 0; }
+.sl-band-list span { background: var(--bg); border-radius: 6px; padding: 4px 6px; }
+.sl-baseline-section + .sl-baseline-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sl-baseline-section > .sl-muted { font-size: 12px; line-height: 1.6; }
+.sl-baseline-item > summary span { text-align: end; }
+.sl-baseline-item > summary strong, .sl-baseline-item > summary::before { flex-shrink: 0; }
+.sl-baseline-item > summary strong { max-width: 55%; }
+.sl-baseline-item > summary::after { margin-left: 2px; }
+.sl-observation-key { margin: 8px 0 0; }
+.sl-goal-templates { margin-top: 11px; font-size: 13px; }
+.sl-goal-templates .sl-goal-presets { margin-top: 9px; }
+.sl-other-goals summary { flex-basis: 100%; }
+.sl-other-goals button { text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+.sl-source-list { max-height: 56vh; overflow: auto; }
+.sl-plan-status[data-tone=error] { color: var(--red, #ac443a); }
+.sl-live-activity, .sl-activity-feedback, .sl-activity-pending, .sl-voice-feedback { scroll-margin-top: 17px; }
+.sl-activity-feedback .sl-assisted { color: var(--primary); }
+.sl-profile-actions button, .sl-task-start { min-height: 35px; }
+.sl-activity-actions .sl-primary { box-shadow: none; }
+.sl-activity-card .sl-eyebrow { letter-spacing: .05em; font-size: 12px; }
+.sl-activity-card .sl-observation { margin: 0; }
+@container lesson (max-width: 560px) {
+  .sl-time-option span { display: none; }
+  .sl-time-options .sl-custom-time { font-size: 12px; }
+  .sl-time-options .sl-custom-time > span { display: none; }
+  .sl-time-options .sl-custom-time input { font: inherit; font-size: 16px; width: 44px; }
+  .sl-chat-message { max-width: 100%; }
+  .sl-now-footer { flex-direction: row; align-items: center; gap: 8px; }
+  .sl-now-footer .sl-primary { width: auto; padding-inline: 12px; }
+  .sl-chat-composer textarea { font-size: 16px; }
+  .sl-conditions button, .sl-quick-prompts button { min-height: 35px; }
+  .sl-session { font-size: 12px; }
+}
+@container tutor (max-width: 600px) {
+  .sl-heading h2 { font-size: 23px; }
+  .sl-heading { margin-bottom: 11px; padding-bottom: 11px; }
+  .sl-heading-actions { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .sl-heading-actions button { padding-inline: 3px; white-space: nowrap; min-height: 36px; }
+  .sl-card-heading .sl-eyebrow { display: none; }
+  .sl-card-heading h3 { margin: 0; font-size: 17px; }
+  .sl-time-options { margin-top: 12px; gap: 4px; }
+  .sl-field textarea { resize: vertical; }
+  .sl-chat-feed { max-height: 46vh; }
+  .sl-shell .sl-session .sl-primary { min-height: 38px; }
+}
+@container lesson (max-width: 302px) {
+  .sl-time-options { grid-template-columns: repeat(5, minmax(0,1fr)) auto; }
+  .sl-time-option[data-arg1="20"] { display: none; }
+  .sl-session span { flex-basis: 100%; }
+  .sl-conditions { gap: 4px; }
+  .sl-conditions button { padding-inline: 6px; }
+  .sl-now-footer { flex-direction: column; align-items: stretch; }
+}
+
+.sl-progress-card .sl-card-heading h3 { margin: 0; }
+#smartLearningArea .sl-progress-toggle {
+  display: inline-flex; align-items: center; gap: 10px; font: inherit; letter-spacing: inherit;
+  color: inherit; padding: 5px 0; background: none; border: 0; box-shadow: none; cursor: pointer;
+}
+.sl-progress-toggle span { width: 7px; height: 7px; border-right: 2px solid; border-bottom: 2px solid; transform: translateY(-2px) rotate(45deg); }
+.sl-progress-toggle[aria-expanded="true"] span { transform: translateY(2px) rotate(225deg); }
+#smartLearningProgress[hidden] { display: none; }
+
+.sl-tools-card.sl-card { display: block; padding-block: 3px; }
+.sl-book-panel { padding-block: 12px; min-width: 0; scroll-margin-block: 14px; }
+.sl-book-panel + .sl-book-panel { border-top: 1px solid var(--border); }
+.sl-practice-menu { margin: 12px 0 2px; border-top: 1px solid var(--border); padding-top: 10px; }
+.sl-book-panel > summary, .sl-practice-menu > summary, .sl-scratch > summary {
+  cursor: pointer; font-size: 14px; font-weight: 650; color: var(--text); padding: 5px 0;
+}
+.sl-book-panel > summary::marker, .sl-trace summary::marker, .sl-practice-menu summary::marker, .sl-scratch summary::marker {
+  color: var(--text2); font-size: .83em;
+}
+.sl-book-panel > summary span { float: right; color: var(--text2); font-weight: normal; font-size: 12px; }
+.sl-book-panel .sl-muted, .sl-practice-menu .sl-muted, .sl-scratch .sl-muted, .sl-trace, .sl-note-sources {
+  color: var(--text2); font-size: 12px; line-height: 1.65; margin: 7px 0;
+}
+.sl-book-item, .sl-analysis-options { background: var(--bg); border-radius: 10px; padding: 12px; margin: 9px 0;
+  font-size: 13px; line-height: 1.65; color: var(--text); }
+.sl-book-item p { margin: 4px 0; white-space: pre-line; }
+.sl-note-sources { max-height: 218px; overflow-y: auto; }
+.sl-note-sources summary, .sl-trace summary { cursor: pointer; }
+.sl-trace ol { padding-left: 22px; margin: 4px 0; }
+.sl-trace { white-space: normal; }
+#smartLearningArea :is(.sl-note-editor,.sl-scratch textarea) {
+  width: 100%; min-width: 0; padding: 9px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; font: inherit; line-height: 1.65; resize: vertical; box-sizing: border-box;
+}
+.sl-scratch { margin: 10px 0; padding: 4px 11px; border-radius: 10px; background: var(--bg); }
+.sl-scratch > summary { color: var(--text2); font-weight: 500; font-size: 13px; }
+.sl-stopwatch { margin: 0 0 8px; padding: 4px 10px; width: fit-content; border-radius: 7px;
+  color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sl-stopwatch.over { color: var(--red,#b5413b); }
+.sl-analysis-options label { display: flex; gap: 8px; align-items: center; cursor: pointer; margin-top: 6px; min-height: 32px; }
+#smartLearningArea .sl-analysis-options input[type=checkbox] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--primary); }
+.sl-analysis-options [hidden] { display: none; }
+.sl-analysis-options .sl-muted { margin: 6px 0; }
+#smartLearningAnalysisAdmin { border-block-start: 1px solid var(--border); margin-top: 8px; padding-top: 10px; }
+.sl-analysis-options .a-btn { margin-top: 5px; min-height: 36px; }
+.sl-analysis-reading { margin-top: 6px; }
+.sl-analysis-reading pre {
+  margin: 4px 0 8px;
+  padding: 10px;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: 12px/1.55 ui-monospace, Consolas, monospace;
+}
+.sl-analysis-reading p { margin: 6px 0; }
+@container tutor (max-width: 600px) {
+  .sl-tools-card { order: 4; }
+  .sl-book-panel > summary { min-height: 24px; }
+  .sl-practice-menu button { min-height: 36px; }
+  #smartLearningArea :is(.sl-note-editor,.sl-scratch textarea) { font-size: 16px; }
+}
+
+/* A simulation reports consequences separately from the learner's own answer. */
+.sl-simulation { margin-block: 10px 14px; padding: 12px; min-width: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.sl-simulation .a-btn { min-height: 40px; font-weight: 600; max-width: 100%; white-space: normal; }
+.sl-simulation > .sl-muted, .sl-simulation-past { font-size: 12px; color: var(--text2); line-height: 1.65; }
+.sl-simulation > .sl-muted { margin: 6px 0 0; }
+.sl-simulation-past summary { cursor: pointer; }
+.sl-simulation p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sl-simulation-output { margin: 8px 0; padding-inline-start: 10px; border-inline-start: 3px solid var(--primary); line-height: 1.7; font-size: 14px; }

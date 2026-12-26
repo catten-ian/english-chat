@@ -267,131 +267,6 @@ test('网页复习拒绝接管其他账户的 Anki 牌组', () => {
   assert.strictEqual(sandbox.webReviewDeckMatches({ deckName: 'Default' }), false);
 });
 
-test('本地调度器牌组由当前账户隔离，不受 AnkiConnect 牌组命名限制', () => {
-  const sandbox = {
-    ANKI_DECK_PREFIX: '英语学习',
-    currentUser: () => 'test',
-    ankiBaseDeck: () => '英语学习::test'
-  };
-  sandbox.globalThis = sandbox;
-  vm.createContext(sandbox);
-  const source = `function ankiBaseDeck() { return ANKI_DECK_PREFIX + '::' + currentUser(); }\n` + fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8');
-  vm.runInContext(source, sandbox, { filename: '22-web-review.js' });
-
-  vm.runInContext('webReviewState = { native: true };', sandbox);
-  assert.strictEqual(sandbox.webReviewDeckMatches({ deckName: 'PostgreSQL Browser QA' }), true);
-  assert.strictEqual(sandbox.webReviewDeckMatches({ deckName: '英语学习::catten::薄弱点' }), true);
-
-  vm.runInContext('webReviewState = { native: false };', sandbox);
-  assert.strictEqual(sandbox.webReviewDeckMatches({ deckName: '英语学习::test::薄弱点' }), true);
-  assert.strictEqual(sandbox.webReviewDeckMatches({ deckName: 'PostgreSQL Browser QA' }), false);
-  assert.strictEqual(sandbox.webReviewDeckMatches({ deckName: '英语学习::catten::薄弱点' }), false);
-});
-
-test('网页本地调度评分携带显示时的卡片版本，拒绝静默覆盖并发提交', async () => {
-  const calls = [];
-  let requestId = 0;
-  const sandbox = {
-    crypto: { randomUUID: () => 'tab-' + (++requestId) },
-    nativeSchedulerAnswer: async (cardId, payload) => {
-      calls.push({ cardId, payload });
-      return { data: { card: { id: cardId, version: 8 } } };
-    },
-    syncAnkiReviewData: () => {},
-    fetchNextWebReviewCard: () => {},
-    dbg: () => {},
-    document: { getElementById: () => null }
-  };
-  sandbox.globalThis = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(REVIEW_SRC, sandbox, { filename: '22-web-review.js' });
-
-  const converted = sandbox.webReviewNativeCardData({
-    id: 'card-1', deck_name: 'browser', model: 'Basic', version: 7,
-    fields: { Front: 'question' }
-  });
-  assert.strictEqual(converted.version, 7);
-
-  vm.runInContext(`webReviewState = {
-    native: true, cardId: 'card-1', nativeIndex: 0, nativeCards: [{id:'card-1',version:7}], nativeReviewed: {}, selfGraded: true,
-    judgedCorrect: null, correct: 0, history: [], quiz: { type: 'manual' }, committing: false
-  };`, sandbox);
-  await sandbox.webReviewCommit(3);
-
-  assert.strictEqual(calls.length, 1);
-  assert.strictEqual(calls[0].cardId, 'card-1');
-  assert.strictEqual(calls[0].payload.rating, 3);
-  assert.strictEqual(calls[0].payload.expected_version, 7);
-  assert.strictEqual(calls[0].payload.event_id, 'tab-1');
-
-  vm.runInContext(`webReviewState = {
-    native: true, cardId: 'card-1', nativeIndex: 0, nativeCards: [{id:'card-1',version:7}], nativeReviewed: {}, selfGraded: true,
-    judgedCorrect: null, correct: 0, history: [], quiz: { type: 'manual' }, committing: false
-  };`, sandbox);
-  await sandbox.webReviewCommit(3);
-  assert.strictEqual(calls[1].payload.event_id, 'tab-2');
-  assert.notStrictEqual(calls[0].payload.event_id, calls[1].payload.event_id);
-});
-
-test('网页本地调度器收到版本冲突后刷新队列并提示另一窗口已更新', async () => {
-  let refreshCount = 0;
-  const messages = [];
-  const sandbox = {
-    nativeSchedulerAnswer: async () => {
-      throw { message: 'card version has changed', status: 409, code: 'conflict' };
-    },
-    syncAnkiReviewData: () => Promise.resolve(),
-    nativeSchedulerDueCards: async () => { refreshCount++; return { data: [] }; },
-    dbg: () => {},
-    toastMsg: message => messages.push(message),
-    document: { getElementById: () => null }
-  };
-  sandbox.globalThis = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(REVIEW_SRC, sandbox, { filename: '22-web-review.js' });
-  vm.runInContext(`webReviewState = {
-    native: true, cardId: 'card-1', nativeIndex: 0, nativeCards: [{id:'card-1',version:7}], nativeReviewed: {}, selfGraded: true,
-    judgedCorrect: null, correct: 1, history: [], quiz: { type: 'manual' }, committing: false
-  };`, sandbox);
-
-  await sandbox.webReviewCommit(3);
-  await new Promise(resolve => setImmediate(resolve));
-
-  assert.strictEqual(refreshCount, 1);
-  assert.strictEqual(messages.length, 1);
-  assert.match(messages[0], /其他窗口更新/);
-  assert.strictEqual(vm.runInContext('webReviewState.committing', sandbox), false);
-  assert.strictEqual(vm.runInContext('webReviewState.correct', sandbox), 1);
-});
-
-test('网页本地调度适配器保留 HTTP 冲突状态和错误码供复习界面处理', async () => {
-  const requests = [];
-  const sandbox = {
-    currentUser: () => 'test',
-    authHeaders: () => ({ Authorization: 'Bearer disposable-session' }),
-    fetch: async (url, init) => {
-      requests.push({ url, init });
-      return {
-        ok: false,
-        status: 409,
-        json: async () => ({ error: 'conflict', message: 'card version has changed' })
-      };
-    }
-  };
-  sandbox.globalThis = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '19-init.js'), 'utf8').slice(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '19-init.js'), 'utf8').indexOf('let nativeSchedulerMode = false;')), sandbox, { filename: '25-native-scheduler.js' });
-  const adapter = sandbox.createAuthenticatedNativeSchedulerAdapter();
-  sandbox.setNativeSchedulerAdapter(adapter);
-
-  await assert.rejects(sandbox.nativeSchedulerAnswer('card/1', {
-    rating: 'good', event_id: 'event-1', expected_version: 7
-  }), error => error.status === 409 && error.code === 'conflict');
-  assert.strictEqual(requests.length, 1);
-  assert.strictEqual(requests[0].url, '/api/native-anki/cards/card%2F1/answer');
-  assert.strictEqual(JSON.parse(requests[0].init.body).expected_version, 7);
-});
-
 test('AI 不应把合法句子生成成自相矛盾的纠错题', () => {
   const sandbox = {};
   sandbox.globalThis = sandbox;
@@ -538,7 +413,7 @@ test('网页复习解析题目时隐藏内部测试点标识', () => {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(REVIEW_SRC, sandbox, { filename: '22-web-review.js' });
+  vm.runInContext(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8'), sandbox, { filename: '22-web-review.js' });
   const card = {
     modelName: '英语学习-薄弱点问答',
     deckName: '英语学习::test::薄弱点',
@@ -568,7 +443,7 @@ test('网页 FSRS 兼容 FAME 返回的 snake_case 牌组字段并正确识别�
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(REVIEW_SRC, sandbox, { filename: '22-web-review.js' });
+  vm.runInContext(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8'), sandbox, { filename: '22-web-review.js' });
   vm.runInContext(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '34-review-fsrs.js'), 'utf8'), sandbox, { filename: '34-review-fsrs.js' });
 
   const card = sandbox.webReviewNativeCardData({
@@ -591,7 +466,7 @@ test('网页复习语法填空保留括号根词提示', () => {
   const sandbox = { document: { createElement: () => ({ innerHTML: '', querySelectorAll: () => [], textContent: '' }) } };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(REVIEW_SRC, sandbox, { filename: '22-web-review.js' });
+  vm.runInContext(fs.readFileSync(path.join(APP_DIR, 'js', 'app', '22-web-review.js'), 'utf8'), sandbox, { filename: '22-web-review.js' });
   const card = {
     modelName: '英语学习-薄弱点问答', deckName: '英语学习::test::薄弱点',
     fields: {

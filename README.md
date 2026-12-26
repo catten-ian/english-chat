@@ -1,10 +1,10 @@
 # AI 英语对话教练
 
-一个多角色、多功能的 AI 英语沉浸式对话练习平台。**登录后进入首页，6 大功能模块独立选择**：Chat 对话、Reading 阅读、学习中心（学习者模型 + 复习 Anki + 成本隐私）、Writing 写作、Translation 翻译、Game 猜词（含 Charade/Cloze/Wordle）。支持智能评分反馈、划词翻译、生词本、薄弱点追踪、Anki 集成、语音朗读和多模态作文评分。
+一个多角色的 AI 英语学习平台。Beta 首页可进入对话、精读、复习、作文、练习和智能学习。支持智能评分反馈、划词翻译、生词本、薄弱点追踪、Anki 集成、语音朗读和多模态作文评分。
 
 ## 功能概要
 
-- **首页 + 6 大功能模块**：登录后显示首页，按需进入 Chat / Reading / 学习中心（Practice）/ Writing / Translation / Game（Game 内含 Charade / Cloze / Wordle）
+- **[智能学习](docs/smart-learning-tools.md)** 支持自定义目标、弹性时间、可纠正的导师记忆和分层诊断。导师能连续查阅记录、按篇检索试卷、选题或自由改编、查阅公开网页和设计互动练习。可展开「导师动作」查看进度。默认在浏览器执行 JavaScript 分析，管理员还可启用后台 JavaScript 和 Python。
 - **AI 角色对话**：4 个内置角色（Alex/Emma/Sakura/Mateo） + 自定义角色（Chat 模块）
 - **智能评分系统**：每次回复自动获取语法、表达、搭配、风格四维度评分
 - **多 Agent 架构**：策略师（风格分析）+ 执行者（联网搜索研究）
@@ -21,7 +21,7 @@
 - **Anki 集成**：自动将生词、语法纠错、拓展知识和薄弱点题目添加到 Anki，支持浏览器内网页答题复习与复习统计；Practice 模式提供 **「一键同步到 Anki」**——把生词本全部生词（词汇默写卡）与全部薄弱点（AI 自动出题，薄弱点问答卡）按当前模式批量补推，按英文单词/每薄弱点题数去重
 - **Anki 任务中心**（Practice 模块内）：所有卡片推送先入**持久化队列**（`pending → running → done | failed → dead`）。Anki 没开时任务原地排队且不消耗重试次数，不再像以前那样「弹条 toast 就丢了」。面板显示状态 chips + 任务列表（结果 +N / 跳过数、失败原因、单条重试/删除）+ 批量操作（立即推送 / 重试失败 / 清理完成）；队列同步到 `user_data.anki_tasks`，换浏览器登录后自动补发
 - **写作模块**：题库和自定义选题、原卷表格与配图、AI 多模态评分。开始写作后收起选题配置。鼠标移到题目栏时显示铅笔图标，触屏上可直接点图标重新选题。开始写新题会把原题草稿保存到「作文练习记录」。评分先显示，完整改进稿根据批注随后生成。生成期间可以切换练习，也可在记录中回看原稿、评分、批注和改进稿。
-- **翻译模块**：题库 + AI 出题（中→英），AI 评分 + 改进建议（有参考答案的题同时显示参考答案 + AI译文，无答案的只显示 AI译文）
+- **翻译练习** 在「练习」中选择翻译题库或 AI 出题，完成后查看评分、改进建议与参考译文。
 - **题库练习**：进入练习时先恢复选题条件。语法填空保留原卷同一题号下的全部空位。
 - **作答框内联标注**：作文/翻译提交评分后，直接在作答文本上标注（正确=绿、错误=红、表达不地道=黄），悬停查看中文说明，可一键「返回编辑」；作答框默认左右留出较大边缘间距，内容变长后自动缩短留白以容纳更多文字
 - **作答字体设置**：设置面板可调整作答框（作文/翻译/描述）的字体大小与字体样式（无衬线/衬线/等宽/手写/花体）
@@ -41,7 +41,7 @@
 
 ## 技术栈
 
-Beta 的「练习」集中展示考试题型和语言游戏。专项笔试可恢复草稿、按错题或低分重做。超级阅读的精选题组离线可答，RSS、AI 和文章精读支持按原文出题。「整卷模拟」开放题目、参考答案及听力录音齐全的笔试卷。
+Beta 的「练习」集中展示考试题型和语言游戏。专项笔试可恢复草稿、按错题或低分重做。超级阅读的精选题组离线可答，RSS、AI 和精读支持按原文出题。「整卷模拟」开放题目、参考答案及听力录音齐全的笔试卷。
 
 口语支持分项练习和 2026 宝山一模听说模拟。录音保存在当前浏览器，提交评分时由后端发给所选评测方。双评将讯飞 ISE 与驰声成绩换算成十分制后取平均，反馈显示各家得分和分差。整套的「小题平均」用于练习回顾。
 
@@ -49,7 +49,8 @@ Beta 的「练习」集中展示考试题型和语言游戏。专项笔试可恢
 
 | 层 | 技术 |
 |---|---|
-| 前端 | 纯 HTML + CSS + JavaScript（无构建） |
+| 前端 | HTML、CSS 和 JavaScript，日常运行直接加载静态文件 |
+| 导师分析 | 浏览器 Worker 与服务端共用 QuickJS WASM，管理员可选 Monty Python 子集 |
 | 后端 | Node.js 标准库 HTTP 服务器（`node:http` + `node:sqlite`） |
 | 数据库 | SQLite（WAL 模式，按用户隔离） |
 | AI 对话 | MiniMax-M3（流式/非流式） |
@@ -62,6 +63,7 @@ Beta 的「练习」集中展示考试题型和语言游戏。专项笔试可恢
 
 ```bash
 cd ai-english-chat
+npm ci                  # 首次安装依赖。启用 Python 分析需 Node.js 22.18+ 和当前平台的 Monty 包
 npm start               # 等价于 node server.js，http://localhost:8091
 ```
 
@@ -69,7 +71,7 @@ npm start               # 等价于 node server.js，http://localhost:8091
 
 > ⚠️ `.bat` 文件必须是 **CRLF** 换行。仓库根已加 `.gitattributes`（`*.bat text eol=crlf`）强制 checkout 为 CRLF——LF 换行的 bat 会被 `cmd.exe` 误解析，表现为 `'xxx' 不是内部或外部命令`。脚本内部用 `ping -n` 而非 `timeout` 做延时，因为 `timeout` 需要控制台输入句柄，被重定向或由其它进程调起时会报 `Input redirection is not supported`。
 
-> 需要 **Node 24+**（`node:sqlite` 与本地 FSRS-7 依赖 `ts-fsrs`）。首次运行前执行 `npm ci`。需要在 `ai-english-chat/.env` 中配置 `MINIMAX_API_KEY` 和 `ELEVEN_API_KEY` 才能使用 AI 对话和语音朗读功能。
+> 需要 **Node 22.5+**（使用内置 `node:sqlite`）。需要在 `ai-english-chat/.env` 中配置 `MINIMAX_API_KEY` 和 `ELEVEN_API_KEY` 才能使用 AI 对话和语音朗读功能。
 
 停止服务请在后端窗口按 `Ctrl+C`：会触发优雅关闭（停止接收新连接 → 等待在途请求 → WAL 并回主库 → 关闭数据库）。
 
@@ -83,7 +85,7 @@ npm start               # 等价于 node server.js，http://localhost:8091
 
 ```bash
 cd ai-english-chat
-npm test                # node:test，零依赖，216 个用例（含全量语法检查）
+npm test                # node:test，包括导师工具和沙箱回归
 npm run check           # 单独跑语法检查（server.js + server/**/*.js + js/**/*.js + test/ + scripts/）
 ```
 
@@ -140,7 +142,7 @@ npm run check           # 单独跑语法检查（server.js + server/**/*.js + j
 ai-english-chat/
 ├── index.html           # 主页面
 ├── server.js            # 后端入口（node server.js [port]，实现拆分到 server/）
-├── server/              # 后端模块（Node 24+）
+├── server/              # 后端模块（零依赖，Node 22.5+）
 │   ├── app.js           # HTTP 组装：路由分发 + 生命周期 + 监听
 │   ├── config.js        # 路径 / 常量 / env 密钥 / Anki·静态白名单
 │   ├── db.js            # SQLite 连接（WAL）+ 题库播种
@@ -155,7 +157,7 @@ ai-english-chat/
 ├── .env                 # 密钥（gitignored）
 ├── css/
 │   └── style.css        # 样式
-├── package.json         # Node 24+；含 ts-fsrs 依赖及 start/test/check 脚本
+├── package.json         # engines.node >=22.5 + start/test/check 脚本（零第三方依赖）
 ├── js/
 │   ├── app/             # 主应用逻辑，按领域拆分为 23 个切片（原单体 app.js，约 8200 行）
 │   │   ├── 01-core.js        # 全局状态、工具函数、Markdown 渲染、系统提示词、callAPI
@@ -234,7 +236,7 @@ python scripts\manage_users.py list
 
 ## 前端结构说明
 
-`js/app.js` 已拆分为 `js/app/01-core.js … 23-cost.js` 共 **23 个顺序切片**，由 `index.html` 按序加载（01–19 为原单体拆分，20–23 为新增功能切片）。这是「顺序切片」而非模块化重构，原因：原文件含顶层 IIFE、事件绑定与 `const/let` 声明，重排会改变执行顺序与 TDZ 行为。切片本身没有 `import/export`，函数仍声明在全局作用域，跨切片调用靠加载顺序保证。
+`index.html` 按顺序加载 `js/app/` 下的脚本，原有模块之后是 `50-smart-learning.js` 到 `74-smart-learning-actions.js`。部分脚本在顶层有初始化代码、事件绑定和 `const` / `let` 声明。修改加载顺序时需要同时检查依赖和测试。
 
 拆分由 `_archive/ai-english-chat-legacy-20260828/split-app.js`（gitignored，不在仓库内运行）生成，校验约束：
 
@@ -249,7 +251,7 @@ python scripts\manage_users.py list
 
 - 后端仅绑定 `127.0.0.1`，局域网不可达
 - **静态文件按前缀映射到独立物理目录**：`index.html` + `/css/*` + `/js/*` + `/vendor/*` + `/music/*` + `/img/*`；解码后逐段校验，拒绝 `..`/反斜杠/NUL/绝对路径，扩展名必须在白名单内（无 octet-stream 兜底），响应带 `X-Content-Type-Options: nosniff`
-- **严格 CSP**（`Content-Security-Policy`）：`script-src 'self'`（禁止 inline 事件/脚本，前端交互全部走 `data-action` + 事件委托，见 `js/app/19-init.js`）、`style-src 'self' 'unsafe-inline'`、`img/media-src` 放开 `data:`/`blob:`（头像 dataURL、TTS/录音 blob）、`frame-src/object-src 'none'`
+- **内容安全策略** 主页面通过站内脚本与指定 CDN 加载应用，禁止内联脚本和事件处理器。练习使用隔离的站内 iframe。仅专用计算 Worker 通过独立响应头启用 WebAssembly，禁止该 Worker 联网和创建嵌套 Worker。详见 [静态路由](server/routes/static.js)。
 - 所有 `/api/*` 接口（除登录/健康检查/音乐列表及服务器间 `/api/sync/conversations`）需 `Authorization: Bearer <token>`；服务器间接口校验时间戳与 HMAC 签名
 - 密码 PBKDF2 加盐哈希 + timing-safe 比较；会话 30 天有效期，过期会话自动清理
 - **会话 token 只以 SHA-256 落库**，原始 token 仅在登录响应中返回一次；数据库/WAL/备份泄露无法直接冒充用户

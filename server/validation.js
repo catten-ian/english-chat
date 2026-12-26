@@ -166,7 +166,6 @@ function ankiGuard(payload, username) {
       if (ankiQueryScoped(query, root)) return null;
       return { status: 403, error: 'query must be scoped to deck:' + root + ' 或为 nid: 列表' };
     }
-    case 'getLatestCardReviews':
     case 'cardsInfo': {
       const cards = p.cards;
       if (!Array.isArray(cards) || !cards.length) return { status: 400, error: 'cards required' };

@@ -274,12 +274,12 @@ describe('登出清缓存覆盖全部用户态键', () => {
     const storage = fs.readFileSync(path.join(APP_DIR, 'js/storage.js'), 'utf8');
     const block = storage.match(/const SYNCED_SETTING_KEYS = \[[\s\S]*?\];/);
     assert.ok(block, '未找到 SYNCED_SETTING_KEYS');
-    for (const k of ['trHistory', 'trQuestionStats', 'trCustomBank', 'dictHistory', 'ankiVocabPhase', 'ankiStreak', 'progressTrendRange']) {
+    for (const k of ['trHistory', 'trQuestionStats', 'trCustomBank', 'dictHistory', 'ankiVocabPhase', 'ankiStreak', 'progressTrendRange', 'smartLearningDiagnosticSnooze', 'smartLearningArchivedBaselines']) {
       assert.ok(block[0].includes("'" + k + "'"), k + ' 未纳入同步，登出即丢');
     }
     // setSetting 必须真的调用同步钩子，否则白名单是死的
     const chat = fs.readFileSync(path.join(APP_DIR, 'js/app/07-chat-actions.js'), 'utf8');
-    assert.match(chat, /syncSettingToServer\(key(?:, serialized, !stored)?\)/, 'setSetting 未接入同步钩子');
+    assert.match(chat, /syncSettingToServer\(key\)/, 'setSetting 未接入同步钩子');
   });
 });
 

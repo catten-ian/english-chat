@@ -71,77 +71,39 @@ async function speakText(btn, { automatic = false } = {}) {
 }
 
 /* ---------- Translation ---------- */
-let tipSelectionContext = '';
-let tipTranslationContext = '';
-let tipMeaningText = '';
-let tipLookupController;
-function vocabHeadword(word, context) {
-  return typeof normalizeVocabLemma === 'function'
-    ? normalizeVocabLemma(word,context,getSetting('vocabAutoLemma',true) !== false) : word;
-}
-function showSelectionActions(rect, text, translationContext = '', vocabContext = '', reading = false) {
-  tipLookupController?.abort();
-  tipLookupController = null;
-  tipMeaningText = '';
-  tipSelected = String(text || '').trim();
-  const source = String(vocabContext || tipSelected);
-  const at = Math.max(0,source.indexOf(tipSelected));
-  tipSelectionContext = source.slice(Math.max(0,at-180),at+tipSelected.length+180).trim();
-  tipTranslationContext = String(translationContext || '');
-  const lemma = vocabHeadword(tipSelected,tipSelectionContext);
-  const preview = document.getElementById('tipLemma');
-  preview.hidden = lemma === tipSelected;
-  preview.querySelector('strong').textContent = lemma;
-  document.getElementById('tipUseLemma').checked = !preview.hidden;
-  document.getElementById('tipNote').hidden = !reading;
-  const meaning = document.getElementById('tipMeaning');
-  const translate = document.getElementById('tipTranslate');
-  if (meaning) meaning.textContent = '';
-  if (translate) { translate.disabled = false; translate.textContent = '划词翻译'; }
-  const add = document.getElementById('tipAdd');
-  if (add) add.disabled = false;
-  showTip(rect, tipSelected);
-}
-function translateTipSelection() {
-  const text = String(tipSelected || '').trim();
-  if (!text || tipLookupController) return;
-  const controller = tipLookupController = new AbortController();
-  const wordCount = text.split(/\s+/).length;
-  const hasSentencePunct = /[,.!?;:。！？]/.test(text);
-  const hasChinese = /[\u4e00-\u9fff]/.test(text);
-  const isPhrase = wordCount >= 2 && wordCount <= 4 && !hasSentencePunct && !hasChinese;
-  const isSentence = wordCount > 4 || hasSentencePunct || hasChinese;
-  const button = document.getElementById('tipTranslate');
-  if (button) { button.disabled = true; button.textContent = '翻译中…'; }
-  const meaning = document.getElementById('tipMeaning');
-  if (meaning) meaning.textContent = '正在查词…';
-  const tip = document.getElementById('translateTip');
-  if (tip) tip.style.height = 'min(500px, calc(100dvh - 20px))';
-  repositionTip();
-  return translateSelection(text, isSentence, isPhrase, tipTranslationContext, controller.signal)
-    .finally(() => {
-      if (controller !== tipLookupController) return;
-      tipLookupController = null;
-      if (button?.isConnected) { button.disabled = false; button.textContent = '划词翻译'; }
-    });
-}
-function handleChatSelection(e) {
-  if (document.body.classList.contains('floating-panel-open') &&
-    !(document.documentElement.dataset.betaLayout === 'book' && !isMobile() && feedbackPanelMode === 'expanded')) return;
+let tipPreserveNextSidePanelClick = false;
+document.addEventListener('mouseup', function(e) {
+  if (!e.target.closest('.side-panel')) return;
+  const selection = window.getSelection();
+  if (!selection || !selection.toString().trim()) return;
+  // The click following this mouse selection is part of the selection gesture.
+  tipPreserveNextSidePanelClick = true;
+  setTimeout(() => { tipPreserveNextSidePanelClick = false; }, 0);
+});
+document.getElementById('messages').addEventListener('mouseup', function(e) {
+  if (sidebarOpen || (document.body.classList.contains('floating-panel-open') &&
+    !(document.documentElement.dataset.betaLayout === 'book' && !isMobile() && feedbackPanelMode === 'expanded'))) return;
   const selection = window.getSelection();
   const selected = selection.toString().trim();
   if (!selected || selected.length > 200) return;
-  const bubble = e.target.closest('.ai-bubble, .user-bubble');
+  const bubble = e.target.closest('.ai-bubble');
   if (!bubble) return;
+  tipSelected = selected;
   const rect = selection.getRangeAt(0).getBoundingClientRect();
+  showTip(rect, selected);
+  // Detect mode: word, phrase, or sentence
+  const wordCount = selected.trim().split(/\s+/).length;
+  const hasSentencePunct = /[,.!?;:。！？]/.test(selected);
+  const hasChinese = /[\u4e00-\u9fff]/.test(selected);
+  const isPhrase = wordCount >= 2 && wordCount <= 4 && !hasSentencePunct && !hasChinese;
+  const isSentence = wordCount > 4 || hasSentencePunct || hasChinese;
+  // Add 6 conversation context messages
   const ctx = getActivePath().slice(-6).map(m => (m.role === 'user' ? 'User: ' : 'Alex: ') + (m.content || '')).join('\n');
   const contextBlock = ctx ? '\n\nRelevant conversation context:\n' + ctx : '';
-  showSelectionActions(rect,selected,contextBlock,bubble.innerText || selected);
-}
-document.getElementById('messages').addEventListener('mouseup', handleChatSelection);
-document.getElementById('messages').addEventListener('touchend', handleChatSelection);
+  translateSelection(selected, isSentence, isPhrase, contextBlock);
+});
 
-/* ---------- 点击单词 → 打开划词操作菜单 ---------- */
+/* ---------- 点击单词 → 划词翻译（无需手动拖动选择） ---------- */
 function wordAtPoint(x, y) {
   if (!document.caretRangeFromPoint) return null;
   const rng = document.caretRangeFromPoint(x, y);
@@ -162,8 +124,8 @@ function wordAtPoint(x, y) {
 }
 
 document.getElementById('messages').addEventListener('click', function(e) {
-  if (document.body.classList.contains('floating-panel-open') &&
-    !(document.documentElement.dataset.betaLayout === 'book' && !isMobile() && feedbackPanelMode === 'expanded')) return;
+  if (sidebarOpen || (document.body.classList.contains('floating-panel-open') &&
+    !(document.documentElement.dataset.betaLayout === 'book' && !isMobile() && feedbackPanelMode === 'expanded'))) return;
   if (e.target.closest('button, a, .msg-actions, .variant-switcher, .msg-btn, #translateTip')) return;
   const bubble = e.target.closest('.ai-bubble, .user-bubble');
   if (!bubble) return;
@@ -173,20 +135,22 @@ document.getElementById('messages').addEventListener('click', function(e) {
   if (!hit) return;
   sel.removeAllRanges();
   sel.addRange(hit.range);          // 视觉高亮该单词
+  tipSelected = hit.word;
+  showTip(hit.range.getBoundingClientRect(), hit.word);
   const ctx = getActivePath().slice(-6).map(m => (m.role === 'user' ? 'User: ' : 'Alex: ') + (m.content || '')).join('\n');
   const contextBlock = ctx ? '\n\nRelevant conversation context:\n' + ctx : '';
-  showSelectionActions(hit.range.getBoundingClientRect(),hit.word,contextBlock,bubble.innerText || hit.word);
+  translateSelection(hit.word, false, false, contextBlock);
 });
 
-async function translateSelection(text, isSentence, isPhrase, contextBlock, signal) {
+async function translateSelection(text, isSentence, isPhrase, contextBlock) {
   if (/^(?:评分|分析|翻译|请求)失败\s*[:：]/.test(String(text || '').trim())) return;
-  document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text } }));
   const wordEl = document.getElementById('tipWord');
   const meanEl = document.getElementById('tipMeaning');
+  const tipAdd = document.getElementById('tipAdd');
   wordEl.textContent = text;
-  if (Object.hasOwn(translateCache,text)) {
-    meanEl.innerHTML = translateCache[text].html;
-    tipMeaningText = translateCache[text].meaning;
+  document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text } }));
+  if (translateCache[text]) {
+    meanEl.innerHTML = translateCache[text];
     repositionTip();
     return;
   }
@@ -194,12 +158,15 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock, sign
   try {
     let systemPrompt, maxTokens;
     if (isPhrase) {
+      tipAdd.textContent = '选词添加';
       systemPrompt = 'You are a dictionary assistant. For the given English phrase/collocation, provide a detailed entry. If the phrase is a phrasal verb or collocation, treat it as a whole unit. Return ONLY valid JSON:\n{\n  "type": "phrase",\n  "phrase": "the full phrase",\n  "meaning": "Chinese meaning of the phrase",\n  "part": "phrase type (phrasal verb / collocation / idiom)",\n  "breakdown": "explanation of each word\'s role in the phrase, in Chinese",\n  "examples": [{"en": "English sentence using the phrase", "zh": "中文翻译"}],\n  "collocations": ["related phrases"],\n  "synonyms": [{"phrase": "similar phrase", "note": "difference in Chinese"}]\n}' + contextBlock;
       maxTokens = 1200;
     } else if (isSentence) {
+      tipAdd.textContent = '选词添加';
       systemPrompt = 'You are an English tutor. Analyze the given English sentence and provide: 1) Chinese translation, 2) Grammar/structure breakdown, 3) Key vocabulary with explanations, 4) Useful phrases. Return ONLY valid JSON (no markdown, no thinking):\n{\n  "type": "sentence",\n  "original": "the sentence",\n  "translation": "Chinese translation",\n  "breakdown": "Grammar/structure analysis in Chinese",\n  "vocab": [{"word": "word", "meaning": "Chinese meaning", "part": "part of speech", "note": "usage note in Chinese"}],\n  "phrases": [{"phrase": "phrase", "meaning": "Chinese meaning", "usage": "how to use it"}]\n}' + contextBlock;
       maxTokens = 4500;
     } else {
+      tipAdd.textContent = '加入生词本';
       systemPrompt = 'You are a dictionary assistant. For the given English word/phrase, provide a detailed dictionary entry in Chinese. If the word is a morphological variant (plural, past tense, -ing, etc.), show the base/lemma form as the main entry and list all variants. Return ONLY valid JSON (no markdown, no thinking):\n{\n  "word": "base form",\n  "input": "the original selected text",\n  "phonetic": "/IPA/",\n  "part": "词性 (n./v./adj./adv.)",\n  "variants": {"plural": "forms", "past": "forms", "present": "forms", "comparative": "forms"} as applicable,\n  "meanings": ["释义1", "释义2"],\n  "examples": [{"en": "English sentence", "zh": "中文翻译"}],\n  "collocations": ["搭配1 (翻译)", "搭配2 (翻译)"],\n  "synonyms": [{"word": "同义词", "note": "辨析说明"}],\n  "etymology": "word origin explanation in Chinese"\n}' + contextBlock;
       maxTokens = 1000;
     }
@@ -212,9 +179,9 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock, sign
     let obj = null;
     const seenFields = new Set();   // 已渲染的字段名
     // streamDict 负责首字/空闲超时；不要用固定总时长中止长回复。
+    const timeoutController = new AbortController();
     try {
       const full = await streamDict(messages, { temperature: 0.3, maxTokens: maxTokens, thinking: { type: 'disabled' }, taskType: 'translation', taskLabel: '划词翻译' }, (d) => {
-        if (signal?.aborted) return;
         accText += d;
         const cleanAcc = stripThinking(accText);   // 去掉 thinking 前缀，避免干扰字段检测
         if (cleanAcc === accText && !accText.includes('"')) {
@@ -236,16 +203,14 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock, sign
           meanEl.innerHTML = (incrementalHtml || '<span class="loading">翻译中...</span>') + rawHtml;
         }
         repositionTip();
-      }, signal);
+      }, timeoutController.signal);
       obj = smartParseJSON(full);
     } catch (e) {
       if (e && (e.name === 'AbortError' || e.code === 20)) throw e;
       dbg('TIPS_STREAM_ERR', e.message);
     }
-    if (signal?.aborted) return;
     if (!obj) {
       const retried = await callAndParseJSON(messages, { temperature: 0.3, maxTokens: maxTokens }, (o) => o && (o.type || o.word));
-      if (signal?.aborted) return;
       obj = retried.obj;
       if (retried.raw) accText = retried.raw;
     }
@@ -356,21 +321,17 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock, sign
     const meaning = obj?.meanings?.[0] || obj?.meaning || obj?.translation;
     if (typeof meaning === 'string') document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text, meaning, update: true } }));
     // Only cache single-word lookups; sentence/phrase meanings are context-dependent
-    tipMeaningText = typeof meaning === 'string' ? meaning.trim() : '';
-    if (!isPhrase && !isSentence) translateCache[text] = {html,meaning:tipMeaningText};
+    if (!isPhrase && !isSentence) translateCache[text] = html;
     meanEl.innerHTML = html;
     repositionTip();
   } catch (err) {
-    if (signal?.aborted) return;
     meanEl.innerHTML = '<span style="color:var(--red)">翻译失败: ' + esc(err.message.substring(0, 60)) + '</span>';
   }
 }
 
-function quickAddVocab(word, meaning, contextOverride = '', useLemma = true) {
+function quickAddVocab(word, meaning) {
   word = String(word || '').trim(); meaning = String(meaning || '').trim();
   if (!word) return;
-  const original = word;
-  if (useLemma) word = vocabHeadword(word,contextOverride);
   const v = getVocab();
   const existing = v.find(i => i.word && i.word.toLowerCase() === word.toLowerCase());
   if (existing) {
@@ -378,16 +339,15 @@ function quickAddVocab(word, meaning, contextOverride = '', useLemma = true) {
       existing.senses.push({ text: meaning });
       saveVocab(v);
       renderVocab();
-      toastMsg('已为「' + word + '」补充释义');
-    } else toastMsg('生词本中已有「' + word + '」');
+    }
     if (!existing.senses.length && typeof generateVocabMeaningAsync === 'function') generateVocabMeaningAsync(existing.word, existing.context || '');
     return;
   }
   {
     // 提取原句作为语境
     const selection = window.getSelection();
-    let context = String(contextOverride || word);
-    if (!contextOverride && selection && selection.rangeCount) {
+    let context = word;
+    if (selection && selection.rangeCount) {
       const rng = selection.getRangeAt(0);
       const container = rng.startContainer;
       if (container && container.textContent && container.textContent !== word) {
@@ -403,7 +363,7 @@ function quickAddVocab(word, meaning, contextOverride = '', useLemma = true) {
     v.push({ word, translation: meaning, meanings: meaning ? [meaning] : [], direction: 'meaning-to-word', context, added: new Date().toISOString().slice(0, 10) });
     saveVocab(v);
     renderVocab();
-    toastMsg((word !== original ? '✅ 已按原形「' + word + '」加入生词本' : '✅ 已加入生词本') + (meaning ? '' : '，可稍后补充释义'));
+    toastMsg('✅ 已加入生词本' + (meaning ? '' : '，可稍后补充释义'));
     if (!meaning && typeof generateVocabMeaningAsync === 'function') generateVocabMeaningAsync(word, context);
   }
 }
@@ -491,16 +451,14 @@ function repositionTip() {
 
 function showTip(rect, word) {
   const tip = document.getElementById('translateTip');
-  const title = document.getElementById('tipWord');
-  if (title) title.textContent = word;
   // Reset position to measure actual size
   tip.style.display = 'flex';
   tip.classList.add('tip-visible');
   tip.style.left = '-9999px';
   tip.style.top = '-9999px';
   tip.style.width = '300px';
-  tip.style.height = 'auto';
-  const tipW = tip.offsetWidth, tipH = tip.offsetHeight;
+  tip.style.height = '500px';
+  const tipW = 300, tipH = 500;
 
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -527,23 +485,18 @@ function showTip(rect, word) {
   }
   if (!best) {
     // 没有方向能完整显示 → 右下方贴近
-    best = { x: Math.max(margin, Math.min(rect.right - tipW / 2, vw - tipW - margin)), y: Math.max(margin, Math.min(rect.bottom + margin, vh - tipH - margin)) };
+    best = { x: Math.max(margin, Math.min(rect.right - tipW / 2, vw - tipW - margin)), y: Math.min(rect.bottom + margin, vh - tipH - margin) };
   }
   tip.style.left = Math.round(best.x) + 'px';
   tip.style.top = Math.round(best.y) + 'px';
-  tip.style.maxHeight = 'min(500px, calc(100dvh - 20px))';
 }
 
 function hideTip() {
-  tipLookupController?.abort();
-  tipLookupController = null;
-  tipSelected = tipMeaningText = tipSelectionContext = tipTranslationContext = '';
   const tip = document.getElementById('translateTip');
   tip.style.display = 'none';
   tip.classList.remove('tip-visible');
   tip.style.width = '';
   tip.style.height = '';
-  tip.style.maxHeight = '';
 }
 
 /* ---------- 翻译浮层拖拽 + 右下角缩放 ---------- */
@@ -594,15 +547,62 @@ function hideTip() {
 })();
 
 function addFromTip() {
-  const selected = String(tipSelected || '').trim();
-  if (selected) quickAddVocab(selected,tipMeaningText,tipSelectionContext,document.getElementById('tipUseLemma').checked);
+  const v = getVocab();
+  if (!v.some(i => i.word && i.word.toLowerCase() === tipSelected.toLowerCase())) {
+    // Try to parse the rich translation data
+    const meanEl = document.getElementById('tipMeaning');
+    let word = tipSelected;
+    let translation = meanEl.textContent || '';
+    let part = '';
+    let example = '';
+    // Extract from the inner HTML if it's structured
+    const html = meanEl.innerHTML || '';
+    const partMatch = html.match(/<div[^>]*>([^<]*)<\/div>/);
+    // Simple extraction: use the first line as translation
+    const lines = translation.split('\n').filter(l => l.trim());
+    translation = lines[0] || translation;
+    // 提取原句作为语境：从选中的文本所在的消息中提取整个句子
+    const selection = window.getSelection();
+    let context = tipSelected;
+    if (selection && selection.rangeCount) {
+      const rng = selection.getRangeAt(0);
+      const container = rng.startContainer;
+      if (container && container.textContent) {
+        const fullText = container.textContent;
+        const idx = fullText.indexOf(tipSelected);
+        if (idx >= 0) {
+          const start = Math.max(0, fullText.lastIndexOf('.', idx - 1) + 1);
+          const end = fullText.indexOf('.', idx + tipSelected.length);
+          context = fullText.slice(start, end >= 0 ? end + 1 : undefined).trim();
+        }
+      }
+    }
+    v.push({
+      word: word,
+      translation: translation.substring(0, 100),
+      part: part,
+      example: example,
+      context: context,
+      added: new Date().toISOString().slice(0, 10)
+    });
+    saveVocab(v);
+    renderVocab();
+  }
   hideTip();
 }
 
-// Dismiss before a new selection starts. The click following mouseup belongs
-// to the selection gesture and must leave its menu open.
-document.addEventListener('pointerdown', function(e) {
-  if (tipSelected && !e.target.closest('#translateTip')) hideTip();
+document.addEventListener('click', function(e) {
+  // Selecting text in the feedback panel is commonly followed by a click on
+  // the same panel. That click belongs to the selection gesture; dismissing
+  // the tooltip here hides the result while the asynchronous lookup is still
+  // running. Suppress only that immediate click, then restore normal behavior.
+  if (tipPreserveNextSidePanelClick && e.target.closest('.side-panel')) {
+    tipPreserveNextSidePanelClick = false;
+    return;
+  }
+  if (!e.target.closest('#translateTip') && !e.target.closest('.ai-bubble') && !e.target.closest('.user-bubble')) {
+    hideTip();
+  }
 });
 
 /* ---------- Debug Export ---------- */

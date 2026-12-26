@@ -7,6 +7,30 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const source = readFileSync(join(__dirname, '../js/app/38-game-summary.js'), 'utf8');
+
+test('Summary navigation follows the channel after all classic scripts load', () => {
+  const { parseHTML } = require('linkedom');
+  for (const [path, visible] of [['/english/?version=beta', true], ['/english/?version=dev', true],
+    ['/english/?version=old', false], ['/english-old/', false]]) {
+    const { document, Event } = parseHTML(readFileSync(join(__dirname, '../index.html'), 'utf8'));
+    const context = createContext({
+      document, URL, location: { href: 'https://example.test' + path },
+      localStorage: { getItem: () => null }, registerAction() {}, betaReadingPreparedSelect() {}
+    });
+    for (const script of document.querySelectorAll('script[src]')) {
+      const file = script.getAttribute('src').split('?')[0];
+      if (['js/app/15-modes.js', 'js/app/38-game-summary.js', 'js/app/41-beta-practice.js'].includes(file)) {
+        runInContext(readFileSync(join(__dirname, '..', file), 'utf8'), context);
+      }
+    }
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    const tab = document.querySelector('.game-tabs [data-game="summary"]');
+    assert.equal(tab.style.display !== 'none', visible, path);
+    context.ensureGameTabSelect();
+    assert.equal(!!document.querySelector('#gameTabSelect option[value="summary"]'), visible, path);
+  }
+});
+
 const exercise = {
   id: 'library', taskPrompt: 'Summarize the main idea and supporting points.',
   passage: 'The library now welcomes more residents. It stays open later and introduced a mobile service. This helps shift workers and people in outlying villages.',

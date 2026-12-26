@@ -88,7 +88,8 @@ function betaPaperSections(paper) {
           kind: { grammar: 'inline-text', 'eleven-ten': 'inline-select', cloze: 'inline-select' }[type] || 'choice',
           prompt: row.q || row.question, options: row.options || item.options,
           answer: type === 'eleven-ten' ? item.options.indexOf(row.answer) : row.answer,
-          points: type === 'reading' || (type === 'listening' && index >= 15) ? 2 : 1
+          points: type === 'listening' && Number.isFinite(row.points) && row.points > 0 ? row.points :
+            type === 'reading' || (type === 'listening' && index >= 15) ? 2 : 1
         }));
       }
       sections.push({ label: label + (item.readingType ? ' ' + item.readingType : ''),

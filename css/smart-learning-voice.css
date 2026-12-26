@@ -1,0 +1,174 @@
+/* Smart Learning · speech tools within the existing activity card */
+.sl-voice {
+  --voice-accent: var(--primary, #884634);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  container: voice / inline-size;
+}
+.sl-voice [hidden] { display: none !important; }
+.sl-voice :is(p, table) { margin: 0; }
+.sl-voice-actions,
+.sl-voice-words,
+.sl-voice-listen,
+.sl-voice-live,
+.sl-voice-report-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sl-voice-actions, .sl-voice-words { flex-wrap: wrap; }
+.sl-voice-actions { justify-content: center; }
+.sl-voice .sl-voice-button, .sl-voice .sl-voice-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color .14s, background-color .14s, border-color .14s;
+}
+.sl-voice .sl-voice-button:not(:disabled):hover, .sl-voice .sl-voice-download:hover {
+  color: var(--voice-accent);
+  border-color: var(--voice-accent);
+  background: color-mix(in srgb, var(--voice-accent) 6%, var(--surface));
+}
+.sl-voice .sl-voice-record {
+  font-weight: 650;
+  color: var(--voice-accent);
+  background: color-mix(in srgb, var(--voice-accent) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--voice-accent) 40%, var(--border));
+}
+.sl-voice-record::before { content: ""; width: 9px; height: 9px; background: currentColor; border-radius: 50%; }
+.sl-voice-record.is-recording::before { border-radius: 2px; }
+.sl-voice .sl-voice-record.is-recording { color: #bb4432; }
+.sl-voice .sl-voice-button:disabled { opacity: .55; cursor: default; }
+.sl-voice :is(button, a, summary):focus-visible, .sl-voice-track:focus-within {
+  outline: 2px solid var(--voice-accent);
+  outline-offset: 3px;
+}
+.sl-voice-listen progress {
+  flex: 1;
+  min-width: 36px;
+  height: 8px;
+  background: var(--bg);
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  accent-color: var(--voice-accent);
+}
+.sl-voice-listen progress::-webkit-progress-bar { background: var(--bg); }
+.sl-voice-listen progress::-webkit-progress-value { background: var(--voice-accent); }
+.sl-voice-listening {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text2);
+}
+.sl-voice-plays { color: var(--voice-accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sl-voice-time { font-size: 11px; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sl-voice-preview {
+  display: grid;
+  grid-template-columns: auto minmax(90px, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.sl-voice-track, .sl-voice-live canvas {
+  position: relative;
+  min-width: 0;
+  height: 44px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--voice-accent) 5%, var(--surface));
+}
+.sl-voice-live canvas { flex: 1; width: 0; }
+.sl-voice-track canvas, .sl-voice-track input[type="range"] {
+  position: absolute;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.sl-voice-track input[type="range"] { opacity: 0; cursor: pointer; touch-action: pan-y; }
+.sl-voice .sl-voice-download { font-size: 12px; color: var(--voice-accent); }
+.sl-voice-status, .sl-voice-note { font-size: 12px; color: var(--text2); line-height: 1.6; text-align: center; }
+.sl-voice-status { color: var(--voice-accent); }
+.sl-voice-report {
+  display: grid;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.sl-voice-report-top { justify-content: space-between; }
+.sl-voice-overall { color: var(--voice-accent); font-size: 18px; font-weight: 750; }
+.sl-voice-report table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.sl-voice-report :is(th, td) { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--border); }
+.sl-voice-report th:first-child { text-align: left; }
+.sl-voice-report th { font-size: 12px; font-weight: 550; color: var(--text2); }
+.sl-voice-report td:last-child { color: var(--voice-accent); font-weight: 650; }
+.sl-voice-report .sl-voice-note { text-align: left; }
+.sl-voice-report .sl-voice-button { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+.sl-voice-script, .sl-voice-read {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.sl-voice .sl-voice-read { padding: 10px 12px; background: var(--bg); border-radius: 9px; font-size: 16px; }
+.sl-voice summary { color: var(--voice-accent); font-size: 13px; cursor: pointer; }
+.sl-voice details .sl-voice-script { margin-top: 7px; }
+.sl-chat-message:has(.sl-voice-demo) { min-width: min(350px, 92%); box-sizing: border-box; }
+.sl-chat-message .sl-voice-demo {
+  margin-top: 10px;
+  padding: 9px 0 0;
+  gap: 5px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  white-space: normal;
+}
+.sl-voice-demo .sl-voice-listen progress { background-color: var(--surface); }
+.sl-voice-demo .sl-voice-listen progress::-webkit-progress-bar { background-color: var(--surface); }
+.sl-voice-demo .sl-voice-button { white-space: nowrap; min-width: 46px; padding-inline: 9px; }
+.sl-voice-demo .sl-voice-button:first-child { font-weight: 650; color: var(--voice-accent); }
+.sl-voice-demo .sl-voice-status { text-align: start; }
+@container voice (max-width: 420px) {
+  .sl-voice-preview { grid-template-columns: auto minmax(0, 1fr); }
+  .sl-voice-preview .sl-voice-time { justify-self: start; }
+  .sl-voice-preview .sl-voice-download { justify-self: end; }
+  .sl-voice-actions .sl-voice-button { flex: 1; min-width: 100px; }
+  .sl-voice .sl-voice-button, .sl-voice .sl-voice-download { min-height: 42px; }
+}
+@container voice (max-width: 300px) {
+  .sl-voice-listen { flex-wrap: wrap; }
+  .sl-voice-listen .sl-voice-time { width: 100%; text-align: center; }
+  .sl-voice-demo .sl-voice-listen .sl-voice-time { order: 1; }
+  .sl-voice-report :is(th, td) { padding-inline: 3px; }
+}

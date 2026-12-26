@@ -28,7 +28,6 @@ data/
 _archive/
 *.m4a
 music/
-scheduler_runtime/
 
 # Scratch
 history.txt
@@ -47,18 +46,3 @@ game/public/assets/characters/model.glb
 game/public/assets/characters/preview.png
 game/public/assets/characters/rendered_image.webp
 game/public/assets/characters/task.json
-.beta-promotion-stage/
-.deploy-b64parts/
-.deploy-review/
-.deploy-staging-*/
-.online-latest/
-.tmp-pdf-pages/
-js/cards/
-apps/web/*.tsbuildinfo
-
-.deploy-*
-.online-*
-.tmp-*
-.dev-index.deploy.html
-output/
-tmp-*

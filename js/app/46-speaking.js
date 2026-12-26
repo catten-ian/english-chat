@@ -47,23 +47,29 @@ function speakingPreview(view, blob) {
   audio.hidden = Boolean(player) || !audio.controls || !blob;
   if (player) {
     player.hidden = !blob;
+    const download = player.querySelector('[data-speaking-download]');
+    if (download) {
+      download.hidden = !blob;
+      if (blob) {
+        const label = String(view.answer?.task?.label || view.task?.label || '练习')
+          .replace(/[\\/:*?"<>|\s]+/g, '-');
+        const type = blob.type.toLowerCase();
+        const extension = type.includes('wav') ? 'wav' : type.includes('mpeg') ? 'mp3'
+          : type.includes('mp4') || type.includes('m4a') ? 'm4a'
+          : type.includes('ogg') ? 'ogg' : 'webm';
+        download.href = speakingPreviewUrl;
+        download.download = '口语录音-' + label + '.' + extension;
+      } else {
+        download.removeAttribute('href');
+        download.removeAttribute('download');
+      }
+    }
     const play = player.querySelector('[data-action="speaking-player-toggle"]');
     if (play) { play.disabled = !blob; play.textContent = '▶'; play.setAttribute('aria-label', '播放录音'); }
     const seek = player.querySelector('[data-action="speaking-player-seek"]');
     if (seek) { seek.value = '0'; seek.disabled = !blob; }
     const time = player.querySelector('[data-speaking-player-time]');
     if (time) time.textContent = blob ? '00:00 / --:--' : '';
-    const download = player.querySelector('[data-speaking-download]');
-    if (download) {
-      download.hidden = !blob;
-      if (blob) {
-        download.href = speakingPreviewUrl;
-        download.download = speakingPlayerFilename(view, blob);
-      } else {
-        download.removeAttribute('href');
-        download.removeAttribute('download');
-      }
-    }
     const canvas = player.querySelector('canvas');
     if (canvas) { canvas.dataset.samples = ''; canvas.dataset.ready = ''; }
   }
@@ -74,18 +80,10 @@ function speakingPlayerMarkup() {
   return '<div class="qg-speaking-player" data-speaking-player hidden>' +
     '<button type="button" class="qg-speaking-player-toggle" data-action="speaking-player-toggle" aria-label="播放录音" disabled>▶</button>' +
     '<div class="qg-speaking-player-track"><canvas aria-hidden="true"></canvas>' +
-    '<input type="range" min="0" max="1000" value="0" step="1" data-action="speaking-player-seek" aria-label="录音播放进度，可点击波形定位" title="点击波形定位" disabled></div>' +
+    '<input type="range" min="0" max="1000" value="0" step="1" data-action="speaking-player-seek" aria-label="录音播放进度" disabled></div>' +
     '<span data-speaking-player-time>00:00 / --:--</span>' +
-    '<a class="qg-speaking-download" data-speaking-download hidden download>下载录音</a></div><audio id="speakingPreview" preload="metadata" hidden></audio>';
-}
-
-function speakingPlayerFilename(view, blob) {
-  const task = view.answer?.task || view.task || {};
-  const label = String(task.title || task.id || '作答').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, '-').slice(0, 72);
-  const type = String(blob.type || '').toLowerCase();
-  const extension = type.includes('wav') ? '.wav' : type.includes('mpeg') || type.includes('mp3') ? '.mp3'
-    : type.includes('mp4') || type.includes('m4a') ? '.m4a' : type.includes('ogg') ? '.ogg' : '.webm';
-  return '口语录音-' + label + extension;
+    '<a class="qg-speaking-download" data-speaking-download hidden download>下载录音</a>' +
+    '</div><audio id="speakingPreview" preload="metadata" hidden></audio>';
 }
 
 function speakingFormatTime(seconds) {
@@ -296,7 +294,7 @@ function renderSpeakingGame(root, options = {}) {
   const mode = ['practice', 'exam', 'combined'].includes(requestedMode) ? requestedMode : 'practice';
   const picker = mode === 'practice' ? speakingPracticeSelection(groups, betaSpeakingRows()) : null;
   const tasks = picker?.tasks || [];
-  const paperGroups = speakingPaperGroups(groups);
+  const paperGroups = speakingPaperGroups(groups).filter(item => !item.groups.some(group => group.practiceOnly));
   const paperId = getSetting('questionGameSpeakingPaperSelection', '');
   const selectedPaper = paperGroups.find(item => item.id === paperId && speakingPaperTasks(groups, item.id).length) ||
     paperGroups.find(item => /宝山/.test(item.title) && item.groups.some(group => group.speakingSection === 'F')) || paperGroups[0];
@@ -309,32 +307,11 @@ function renderSpeakingGame(root, options = {}) {
     mode, task: tasks[index], picker, answers: [], interruptions: [],
     scorer: 'dual', combined: null
   };
-  if (view.mode === 'combined') {
-    const listeningEntries = questionBankEntries('listening');
-    const listeningId = combinedSaved?.listeningId || getSetting('questionGameListeningSelection', '') || listeningEntries[0]?.id;
-    const combinedPaper = paperGroups.find(item => item.id === combinedSaved?.speakingId) ||
-      paperGroups.find(item => item.groups.some(group => group.id === combinedSaved?.speakingId)) || selectedPaper;
-    const speakingId = combinedPaper?.id;
-    view.combined = {
-      id: combinedSaved?.id || betaRevisionId(), timestamp: combinedSaved?.timestamp || Date.now(),
-      lastExitAt: combinedSaved?.lastExitAt || null, stage: combinedSaved?.stage || 'setup',
-      listeningId, speakingId, listeningChoices: combinedSaved?.listeningChoices || [],
-      listeningReview: combinedSaved?.listeningReview || null, unlimited: Boolean(combinedSaved?.unlimited),
-      recordings: Array.isArray(combinedSaved?.recordings) ? combinedSaved.recordings.slice() : [],
-      interruptions: combinedSaved?.interruptions || []
-    };
-    view.interruptions = view.combined.interruptions;
-    view.tasks = speakingId ? speakingPaperTasks(groups, speakingId) : [];
-    const legacyGroup = groups.find(group => group.id === combinedSaved?.speakingId);
-    const legacyTasks = legacyGroup ? speakingTasks(legacyGroup) : [];
-    const savedIndex = combinedSaved?.speakingIndex || 0;
-    const legacyIndex = legacyTasks.length ? view.tasks.findIndex(task => task.id === legacyTasks[savedIndex]?.id) : -1;
-    view.index = Math.min(legacyIndex < 0 ? savedIndex : legacyIndex, Math.max(0, view.tasks.length - 1));
-    view.task = view.tasks[view.index];
-  }
+  if (view.mode === 'combined') restoreCombinedSetup(view, combinedSaved, groups, paperGroups, selectedPaper);
   speakingView = view;
   root.speakingPractice = view.task;
-  const examVersion = speakingAppVersion();
+  const version = new URLSearchParams(location.search).get('version');
+  const examVersion = version === 'dev' || location.pathname.startsWith('/english-dev/') ? 'dev' : 'beta';
   root.innerHTML = '<div class="qg-head"><div><h2>口语练习</h2></div></div>' +
     '<div class="qg-record-row qg-speaking-modes" role="group" aria-label="口语练习模式">' +
     [['practice', '分项练习'], ['combined', '听力＋口语整套'], ['exam', '口语整套练习']].map(([mode, label]) => '<button type="button" class="game-tab' + (mode === view.mode ? ' active' : '') + '" data-action="speaking-mode" data-arg1="' +
@@ -367,7 +344,7 @@ function renderSpeakingGame(root, options = {}) {
       '<div class="qg-record-row"><button type="button" class="dict-btn" data-action="speaking-record-answer"' +
       (task.needsAudio && !task.audio.length ? ' disabled' : '') + '>开始录音</button>' +
       '<button type="button" class="send-btn" data-action="speaking-grade-answer" disabled>评分</button></div>' + speakingCaptureMarkup(task) +
-      '<label class="qg-speaking-upload"><span class="qg-speaking-upload-label">使用已有录音</span><input type="file" aria-label="使用已有录音" accept="audio/*,.webm,.m4a" data-action="speaking-upload"></label>' +
+      '<label class="qg-speaking-upload">使用已有录音 <input type="file" aria-label="使用已有录音" accept="audio/*,.webm,.m4a" data-action="speaking-upload"></label>' +
       '<details class="beta-revision-list" data-speaking-versions></details>' :
       '<p class="qg-speaking-empty">这套试卷没有符合范围的题目。可以换一套试卷，或点「下一题」在当前来源中查找。</p>');
   }
@@ -389,6 +366,8 @@ function speakingScorerMarkup() {
 
 function speakingPromptMarkup(task, exam) {
   const promptLabel = task.kind === 'sentence' ? '请朗读句子' : task.kind === 'paragraph' ? '请朗读短文' : '请完成作答';
+  const synthesized = !exam && task.audio.some(clip => clip.ttsText);
+  const onDemand = synthesized && task.audio.some(clip => !clip.file && clip.ttsText);
   const mainPrompt = task.hidePrompt ? (exam ? '' : '<details><summary>查看提示原文</summary>' + renderImportedExamText(task.scenario, true) + '</details>')
     : renderImportedExamText(task.scenario, true) + (task.figures?.[0]
       ? '<img class="exam-figure" src="' + esc(task.figures[0]) + '" alt="故事配图">' : '');
@@ -398,7 +377,13 @@ function speakingPromptMarkup(task, exam) {
       '<div class="qg-speaking-target"><span>' + promptLabel + '</span><div data-speaking-score-prompt>' + mainPrompt + '</div></div></article>';
   return prompt +
     (task.sourcePassageMissing ? '<p class="qg-speaking-empty">扫描版未附听力原文或录音。此处仅提供题目口播。</p>' : '') +
-    (!exam && task.audio.length ? '<div class="qg-record-row"><button type="button" class="dict-btn" data-action="speaking-prompt">播放题目录音</button></div>' : '') +
+    (synthesized ? '<p class="qg-speaking-empty">' + (onDemand
+      ? '原卷仅附文字。播放题目时将按需使用 ElevenLabs 合成朗读。'
+      : '原卷仅附文字。题目录音按原卷文字合成。') + '</p>' : '') +
+    (!exam && task.audio.length ? '<div class="qg-record-row"><button type="button" class="dict-btn" data-action="speaking-prompt">' +
+      (synthesized ? '播放合成朗读' : '播放题目录音') + '</button></div>' : '') +
+    (!exam && task.transcript ? '<details class="qg-listening-transcript"><summary>查看短文原文</summary><p>' +
+      esc(task.transcript) + '</p></details>' : '') +
     (!exam && task.needsAudio && !task.audio.length ? '<p>该小题缺少可用的题目录音，请切换小题。</p>' : '');
 }
 
@@ -613,6 +598,16 @@ async function playSpeakingClips(view, clips) {
   const signal = view.controller.signal;
   for (const clip of clips.filter(Boolean)) {
     speakingThrowIfAborted(signal);
+    if (clip.ttsText && view.mode !== 'practice') throw new Error('合成朗读仅支持分项练习');
+    if (!clip.file && clip.ttsText) {
+      if (typeof withListeningSpeechUrl !== 'function') throw new Error('合成朗读暂时无法播放');
+      speakingStatus(view, '正在准备合成朗读…');
+      await withListeningSpeechUrl(view.controller, clip.ttsText, file => {
+        speakingStatus(view, '正在播放合成朗读');
+        return playSpeakingClips(view, [{ file }]);
+      });
+      continue;
+    }
     if (view.sound) {
       await playSpeakingExamClip(view, clip);
       continue;
@@ -620,8 +615,7 @@ async function playSpeakingClips(view, clips) {
     await new Promise((resolve, reject) => {
       const audio = new Audio();
       audio.volume = Math.max(0, Math.min(1, Number(getSetting('speakingPlaybackVolume', 75)) / 100));
-      let timer;
-      let startTimer;
+      let timer, startTimer;
       let closed = false;
       const finish = error => {
         if (closed) return;
@@ -977,13 +971,7 @@ function speakingSavedGrade(answer, scorer) {
   return grade;
 }
 
-function speakingReferenceMarkup(task) {
-  const references = speakingReferenceAnswers(task);
-  return references.length ? '<section class="qg-review-row"><h4>参考答案</h4>' +
-    references.map(reference => '<p lang="en">' + esc(reference).replace(/\r?\n/g, '<br>') + '</p>').join('') + '</section>' : '';
-}
-
-function renderSpeakingGrade(grade, answer, task = answer?.task) {
+function renderSpeakingGrade(grade, answer) {
   const dimensions = [['content', '任务完成'], ['expression', '表达'], ['fluency', '流利度'], ['integrity', '完整度'],
     ['grammar', '语法'], ['vocabulary', '词汇'], ['pronunciation', '发音']];
   const scores = [['xfyun', '讯飞 · 一评'], ['chivox', '驰声 · 二评']];
@@ -1008,7 +996,7 @@ function renderSpeakingGrade(grade, answer, task = answer?.task) {
     ['strengths', 'improvements'].map((key, i) => grade[key]?.length
       ? '<h4>' + ['做得好的地方', '可以改进的地方'][i] + '</h4><ul>' +
         grade[key].map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>' : '').join('') +
-    speakingReferenceMarkup(task) + '</div>';
+    '</div>';
 }
 
 function updateSpeakingReview(view, reveal = false) {
@@ -1280,6 +1268,7 @@ registerAction('speaking-combined-next', function () {
 });
 registerAction('speaking-combined-listening', function (event) {
   if (event.type !== 'change' || !speakingView?.combined) return;
+  if (!combinedListeningEntries().some(item => item.id === this.value)) return;
   speakingView.combined.listeningId = this.value;
   setSetting('questionGameListeningSelection', this.value);
   saveSpeakingCombinedSession(speakingView);

@@ -143,8 +143,11 @@ async function openSpeakingReport(runId) {
         history.replaceState(history.state, '', url);
       },
       onLookup(word, rect, context) {
-        showSelectionActions(rect, word, '\n\n试卷语境：' + context, context);
-        void translateTipSelection();
+        const count = word.split(/\s+/).length;
+        const sentence = count > 4 || /[,!?;:。！？\u4e00-\u9fff]/.test(word);
+        tipSelected = word;
+        showTip(rect, word);
+        void translateSelection(word, sentence, count > 1 && !sentence, '\n\n试卷语境：' + context);
       },
       onVocabChange: renderVocab,
       openVocab() {
@@ -224,6 +227,35 @@ async function restoreSpeakingExamRun(view, id) {
   } finally { view.busy = false; updateSpeakingReview(view); }
 }
 
+function combinedListeningEntries() {
+  return questionBankEntries('listening').filter(item => !item.practiceOnly);
+}
+
+function restoreCombinedSetup(view, combinedSaved, groups, paperGroups, selectedPaper) {
+  const listeningEntries = combinedListeningEntries();
+  const selectedListening = combinedSaved?.listeningId || getSetting('questionGameListeningSelection', '');
+  const listeningId = listeningEntries.find(item => item.id === selectedListening)?.id || listeningEntries[0]?.id;
+  const combinedPaper = paperGroups.find(item => item.id === combinedSaved?.speakingId) ||
+    paperGroups.find(item => item.groups.some(group => group.id === combinedSaved?.speakingId)) || selectedPaper;
+  const speakingId = combinedPaper?.id;
+  view.combined = {
+    id: combinedSaved?.id || betaRevisionId(), timestamp: combinedSaved?.timestamp || Date.now(),
+    lastExitAt: combinedSaved?.lastExitAt || null, stage: combinedSaved?.stage || 'setup',
+    listeningId, speakingId, listeningChoices: combinedSaved?.listeningChoices || [],
+    listeningReview: combinedSaved?.listeningReview || null, unlimited: Boolean(combinedSaved?.unlimited),
+    recordings: Array.isArray(combinedSaved?.recordings) ? combinedSaved.recordings.slice() : [],
+    interruptions: combinedSaved?.interruptions || []
+  };
+  view.interruptions = view.combined.interruptions;
+  view.tasks = speakingId ? speakingPaperTasks(groups, speakingId) : [];
+  const legacyGroup = groups.find(group => group.id === combinedSaved?.speakingId);
+  const legacyTasks = legacyGroup ? speakingTasks(legacyGroup) : [];
+  const savedIndex = combinedSaved?.speakingIndex || 0;
+  const legacyIndex = legacyTasks.length ? view.tasks.findIndex(task => task.id === legacyTasks[savedIndex]?.id) : -1;
+  view.index = Math.min(legacyIndex < 0 ? savedIndex : legacyIndex, Math.max(0, view.tasks.length - 1));
+  view.task = view.tasks[view.index];
+}
+
 function speakingCombinedPicker(view, listeningEntries, speakingEntries) {
   const editable = view.combined.stage === 'setup';
   const papers = speakingPaperGroups(speakingEntries).filter(paper => speakingPaperTasks(speakingEntries, paper.id).length);
@@ -237,7 +269,7 @@ function speakingCombinedPicker(view, listeningEntries, speakingEntries) {
 }
 
 function renderCombinedSpeakingSetup(view, panel, saved) {
-  const listeningEntries = questionBankEntries('listening');
+  const listeningEntries = combinedListeningEntries();
   const speakingEntries = questionBankEntries('speaking');
   const savedLabel = saved?.stage && saved.stage !== 'setup'
     ? '<p class="qg-combined-resume" role="status">上次练习停在' + (saved.stage === 'speaking' ? '口语' : '听力') +
@@ -259,7 +291,7 @@ function combinedListeningChoices(view) {
 
 function renderCombinedListening(view) {
   const panel = view.root.querySelector('[data-speaking-panel]');
-  const exercise = questionBankEntries('listening').find(item => item.id === view.combined.listeningId) || questionBankEntries('listening')[0];
+  const exercise = combinedListeningEntries().find(item => item.id === view.combined.listeningId);
   if (!exercise) { panel.innerHTML = '<p class="qg-error">当前没有可用听力题库。</p>'; return; }
   view.combined.stage = 'listening';
   panel.innerHTML = '<div class="qg-combined-stage-head"><div><h3>第一部分 · 听力</h3><p>提交听力后自动进入口语；答案会实时保存。</p></div><button type="button" class="dict-btn" data-action="speaking-combined-exit">退出并保存</button></div><div data-combined-listening-root></div>';
@@ -299,7 +331,7 @@ function renderCombinedSpeaking(view) {
     saveSpeakingCombinedSession(view);
   };
   panel.innerHTML = '<div class="qg-combined-stage-head"><div><h3>第二部分 · 口语</h3><p>第 ' + (view.index + 1) + ' / ' + view.tasks.length + ' 题</p></div><button type="button" class="dict-btn" data-action="speaking-combined-exit">退出并保存</button></div>' +
-    speakingCombinedPicker(view, questionBankEntries('listening'), questionBankEntries('speaking')) +
+    speakingCombinedPicker(view, combinedListeningEntries(), questionBankEntries('speaking')) +
     '<div class="qg-record-row qg-combined-options"><label><input type="checkbox" data-action="speaking-combined-unlimited" data-speaking-unlimited' + (view.combined.unlimited ? ' checked' : '') + '> 不限时</label>' +
     '<button type="button" class="dict-btn" data-action="speaking-exam-pause">暂停</button>' +
     '<button type="button" class="dict-btn" data-action="speaking-combined-back"' + (view.index < 1 ? ' disabled' : '') + '>上一题</button>' +
@@ -307,7 +339,7 @@ function renderCombinedSpeaking(view) {
     speakingScorerMarkup(view) + speakingPromptMarkup(task, false) +
     '<div class="qg-record-row"><button type="button" class="dict-btn" data-action="speaking-record-answer"' + (task.needsAudio && !task.audio.length ? ' disabled' : '') + '>开始录音</button>' +
     '<button type="button" class="send-btn" data-action="speaking-grade-answer" disabled>评分</button></div>' + speakingCaptureMarkup(task) +
-    '<label class="qg-speaking-upload"><span class="qg-speaking-upload-label">使用已有录音</span><input type="file" aria-label="使用已有录音" accept="audio/*,.webm,.m4a" data-action="speaking-upload"></label>' +
+    '<label class="qg-speaking-upload">使用已有录音 <input type="file" aria-label="使用已有录音" accept="audio/*,.webm,.m4a" data-action="speaking-upload"></label>' +
     '<details class="beta-revision-list" data-speaking-versions></details><p role="status" data-speaking-status></p>' + speakingPlayerMarkup(view) + '<div id="qgFeedback" class="qg-feedback"></div>';
   renderSpeakingVersions(view);
   const latest = speakingVersions(task).find(row => row.audio || row.grade);

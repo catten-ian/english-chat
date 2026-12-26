@@ -183,10 +183,7 @@ function summaryQuestionOrderChanged() {
 
 function summaryQuestionFilterChanged(input, event) {
   if (!input) return;
-  const apply = () => {
-    setSetting('gameSummaryQuestionFilter', input.value.trim());
-    summaryNextQuestion();
-  };
+  const apply = () => { setSetting('gameSummaryQuestionFilter', input.value.trim()); summaryNextQuestion(); };
   if (event?.type === 'input') {
     clearTimeout(input._summaryFilterTimer);
     input._summaryFilterTimer = setTimeout(apply, 180);
@@ -230,11 +227,7 @@ function summaryNextQuestion() {
   const requestedId = getSetting('gameSummaryRequestedId', '');
   const requestedItem = requestedId ? categoryItems.find(item => String(item.id) === String(requestedId)) : null;
   if (requestedId) setSetting('gameSummaryRequestedId', '');
-  if (terms.error) {
-    clearExercise();
-    summarySetStatus(terms.error, true);
-    return;
-  }
+  if (terms.error) { clearExercise(); summarySetStatus(terms.error, true); return; }
   if (requestedItem) {
     gameSummaryCurrent = { ...requestedItem };
     renderSummaryExercise('');
@@ -571,8 +564,9 @@ registerAction('summary-feedback-open', function () {
 });
 registerAction('summary-history-open', function () { summaryOpenHistory(this.getAttribute('data-arg1')); });
 
-if (isBetaSummaryEnabled()) {
+// 版本判断依赖后加载的 41-beta-practice.js，在导航分组前同步入口。
+document.addEventListener('DOMContentLoaded', function () {
   const tab = document.getElementById('gameSummaryTab');
-  if (tab) tab.style.display = '';
-}
+  if (tab) tab.style.display = isBetaSummaryEnabled() ? '' : 'none';
+});
 

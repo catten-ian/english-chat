@@ -83,23 +83,6 @@ test('word feedback marks only an unambiguous reading position and keeps omitted
   assert.match(details, /data-score-start="0\.795" data-score-end="0\.817"/);
 });
 
-test('Chivox inclusive character offsets mark the exact contracted word and preserve its playback time', () => {
-  const { speakingScoreWordMarkup } = getReportContext();
-  const text = "I agree. Her performance was wonderful.";
-  const words = [
-    { text: 'i', textStartIndex: 0, textEndIndex: 0, startMs: 40, endMs: 240, score: 100, scoreMax: 100 },
-    { text: 'agree', textStartIndex: 2, textEndIndex: 6, startMs: 240, endMs: 760, score: 89, scoreMax: 100 },
-    { text: 'her', textStartIndex: 9, textEndIndex: 11, startMs: 800, endMs: 1000, score: 100, scoreMax: 100 },
-    { text: 'performance', textStartIndex: 13, textEndIndex: 23, startMs: 1000, endMs: 1540, score: 99, scoreMax: 100 },
-    { text: 'was', textStartIndex: 25, textEndIndex: 27, startMs: 1540, endMs: 1720, score: 100, scoreMax: 100 },
-    { text: 'wonderful', textStartIndex: 29, textEndIndex: 37, startMs: 1720, endMs: 2420, score: 100, scoreMax: 100 }
-  ];
-  const markup = speakingScoreWordMarkup(text, words, 'chivox', String, true);
-  assert.equal((markup.match(/<mark /g) || []).length, 6);
-  assert.match(markup, /data-score-start="0\.24" data-score-end="0\.76"[^>]*>agree<\/button>/);
-  assert.match(markup, /data-score-start="1\.72" data-score-end="2\.42"[^>]*>wonderful<\/button>/);
-});
-
 test('report selects the original mock, paper, combined, and single records by ID', () => {
   const { speakingReportRecords, speakingReportSelection, speakingReportRunStatus } = getReportContext();
   const data = {

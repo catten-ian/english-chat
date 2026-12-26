@@ -1,0 +1,120 @@
+/* Host controls stay in the activity card. The sheet loads this same file
+   in its isolated document and receives only five theme colours. */
+.slw-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: start;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.slw-title { font-weight: 650; font-size: 14px; line-height: 1.55; margin-block-end: 4px; }
+.slw-frame { display: block; border: 0; width: 100%; min-width: 0; height: 116px; margin: 0; }
+.slw-sheet [hidden] { display: none !important; }
+.slw-note { color: var(--text2); margin: 6px 0; font-size: 13px; }
+.slw-preview { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 4px; }
+.slw-preview summary { cursor: pointer; font-size: 13px; color: var(--text2); line-height: 1.8; }
+.slw-review { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font-size: 14px; line-height: 1.65; padding: 6px 0; }
+.slw-write { min-height: 108px; resize: vertical; padding: 10px; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+@media (max-width: 540px) { .slw-sheet { padding: 10px; } }
+
+html.slw-framed, html.slw-framed body { margin: 0; padding: 0; overflow-x: hidden; }
+#slw-root {
+  --slw-accent: #884634;
+  --slw-surface: #fff;
+  --slw-text: #292722;
+  --slw-subtle: #716c64;
+  --slw-line: #ddd8d2;
+  --tint: color-mix(in srgb, var(--slw-accent) 8%, var(--slw-surface));
+  font: 15px/1.65 system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: var(--slw-surface);
+  color: var(--slw-text);
+  padding: 6px 4px;
+  display: flow-root;
+  overflow-wrap: anywhere;
+}
+#slw-root *, #slw-root { box-sizing: border-box; min-width: 0; max-width: 100%; }
+#slw-root [hidden] { display: none !important; }
+#slw-root :is(p, h2, h3, h4, h5, fieldset, ol, ul, pre, blockquote) { margin: 0 0 10px; }
+#slw-root :is(h2, h3, h4, h5, legend) { font-size: 1.05em; font-weight: 650; }
+#slw-root :is(ol, ul) { padding-inline-start: 24px; }
+#slw-root :is(blockquote, pre) { padding: 8px 12px; background: var(--tint); white-space: pre-wrap; }
+#slw-root hr { border: 0; margin: 12px 0; border-top: 1px solid var(--slw-line); }
+#slw-root :is(fieldset, td, th) { padding: 7px; border: 1px solid var(--slw-line); }
+#slw-root fieldset { border-radius: 9px; }
+#slw-root table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+#slw-root th { background: var(--tint); text-align: start; }
+#slw-root label { display: block; margin: 5px 0; }
+#slw-root :is(button, input, textarea, select) {
+  background: var(--slw-surface);
+  color: var(--slw-text);
+  border: 1px solid var(--slw-line);
+  border-radius: 9px;
+  font: inherit;
+  line-height: 1.45;
+  margin-block: 3px;
+  padding: 9px 12px;
+  min-height: 42px;
+  accent-color: var(--slw-accent);
+}
+#slw-root :is(button, select) { cursor: pointer; }
+#slw-root :is(textarea, select, input:not([type=radio], [type=checkbox])) { display: block; width: 100%; font-size: 16px; }
+#slw-root textarea { resize: vertical; min-height: 88px; }
+#slw-root :is([type=radio], [type=checkbox]) { vertical-align: middle; width: 18px; min-height: 18px; margin-right: 9px; cursor: pointer; }
+#slw-root label:has(input:is([type=radio], [type=checkbox])) { padding: 8px 9px; cursor: pointer; border-radius: 9px; }
+#slw-root button { vertical-align: middle; margin-inline-end: 4px; font-weight: 550; overflow-wrap: anywhere; }
+#slw-root button:disabled { cursor: default; opacity: .55; }
+#slw-root label:has(:checked), #slw-root [aria-pressed=true] {
+  background: var(--tint);
+  color: var(--slw-accent);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  border-color: transparent;
+}
+#slw-root :is(button, input, select, textarea):focus-visible { outline: 2px solid var(--slw-accent); outline-offset: 2px; }
+@media (hover: hover) { #slw-root button:enabled:hover { border-color: var(--slw-accent); } }
+#slw-root :is(output, .slw-hint) { display: block; color: var(--slw-subtle); margin-block: 5px; font-size: 13px; }
+#slw-root output:not(.slw-position) {
+  min-height: 42px;
+  padding: 8px 10px;
+  line-height: 1.65;
+  font-size: 15px;
+  background: var(--tint);
+  border-radius: 8px;
+  color: var(--slw-text);
+}
+#slw-root .slw-limit { margin: 0; color: var(--slw-accent); }
+#slw-root .slw-sequence { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#slw-root .slw-sequence output { flex: 1 1 140px; }
+#slw-root .slw-stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(188px, 54vw, 310px);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: manipulation;
+  background-image: linear-gradient(to right, var(--slw-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--slw-line) 1px, transparent 1px);
+  background-size: 10% 10%;
+  border-radius: 9px;
+  padding: 0;
+  margin-inline: 0;
+}
+#slw-root .slw-stage * { pointer-events: none; user-select: none; }
+#slw-root .slw-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#slw-root .slw-stage polyline { stroke: var(--slw-accent); stroke-width: 2px; fill: none; stroke-linejoin: round; }
+#slw-root :is(.slw-dot, .slw-cursor, .slw-landmark) { position: absolute; transform: translate(-50%, -50%); }
+#slw-root .slw-landmark { background: var(--slw-surface); border: 1px solid var(--slw-line);
+  max-width: 42%; padding: 2px 6px; font-size: 13px; border-radius: 6px; font-weight: 600; }
+#slw-root .slw-dot { display: grid; place-items: center; color: var(--slw-surface); background: var(--slw-accent);
+  height: 19px; width: 19px; border-radius: 50%; font: 600 11px system-ui; box-shadow: 0 0 0 2px var(--slw-surface); }
+#slw-root .slw-cursor { width: 25px; height: 25px; border-radius: 50%; border: 2px dashed var(--slw-accent); }
+#slw-root .slw-board-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+#slw-root .slw-position { font-variant-numeric: tabular-nums; color: var(--slw-text); }
+#slw-root .slw-undo { font-size: 13px; padding: 7px 12px; min-height: 36px; margin-inline: 0; }

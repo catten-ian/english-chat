@@ -1,0 +1,215 @@
+/* Smart Learning · passage, inline answers and listening feedback. */
+.sl-fields {
+  --slx-selected: color-mix(in srgb, var(--slf-accent) 16%, var(--surface));
+  --slx-error: color-mix(in srgb, #db4840 68%, var(--text));
+  --slx-expected: color-mix(in srgb, #169678 66%, var(--text));
+}
+.sl-activity-feedback, .sl-activity-feedback > details { min-width: 0; }
+.sl-fields .slx-help, .sl-fields .sl-dict-note {
+  margin: 0;
+  color: var(--text2);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.slx-keys { margin-inline-start: .5em; }
+.sl-fields .slx-tool, .sl-fields .slx-slot {
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 11px;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.55;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sl-fields .slx-help .slx-tool { margin: 3px 0 3px 8px; }
+.sl-fields .slx-tool[aria-pressed=true],
+.sl-fields .slx-slot[aria-pressed=true] {
+  border-color: var(--slf-accent);
+  color: var(--slf-accent);
+  background: var(--slx-selected);
+}
+.sl-fields :is(.slx-passage, .slx-entry, .slx-scroll):focus-visible {
+  outline: 2px solid var(--slf-accent);
+  outline-offset: 2px;
+}
+.slx-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-block-start: 8px;
+}
+.sl-fields .slx-bar .slx-tool {
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  font-size: 13px;
+  color: var(--slf-accent);
+}
+.slx-passage, .slx-inline, .slx-stem {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  white-space: pre-wrap;
+  font-size: 16px;
+  line-height: 2;
+  overflow-wrap: anywhere;
+}
+.slx-help + :is(.slx-passage, .slx-inline, .slx-scroll) { margin-block-start: 8px; }
+.sl-fields[data-editable] .slx-passage {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.sl-fields[data-editable] .slx-word { cursor: pointer; padding-block: .22em; }
+.slx-word.is-selected, .slx-reviewed {
+  color: var(--text);
+  background: var(--slx-selected);
+  border-radius: 3px;
+  text-decoration: underline solid var(--slf-accent) 2px;
+  text-underline-offset: .22em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.slx-word.is-anchor, .slx-passage:focus-visible .slx-word.is-cursor {
+  outline: 1px dashed var(--slf-accent);
+  outline-offset: 1px;
+}
+.slx-output {
+  flex: 1 1 12em;
+  min-width: 0;
+  color: var(--text2);
+  border-inline-start: 2px solid var(--slf-accent);
+  padding-inline-start: 10px;
+  white-space: pre-wrap;
+}
+.sl-fields .slx-stem {
+  margin: 0 0 8px;
+  line-height: 1.65;
+  border-color: transparent;
+  background: var(--slf-tint);
+}
+.sl-fields .slx-slot {
+  min-width: 36px;
+  margin-block: 2px;
+  padding: 4px 9px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border-style: dashed;
+  color: var(--slf-accent);
+}
+.sl-fields .slx-slot[aria-pressed=true] { border-style: solid; text-align: start; }
+.sl-fields .slx-gap { max-width: 100%; }
+.sl-fields .slx-gap .slx-entry {
+  display: inline-block;
+  vertical-align: baseline;
+  box-sizing: border-box;
+  margin: 3px 0;
+  padding: 5px 7px;
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-bottom: 2px solid var(--slf-accent);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--slf-tint);
+  font: inherit;
+  line-height: 1.5;
+}
+.sl-fields .slx-gap input.slx-entry { width: calc(var(--slot-ch, 5ch) + 1em); }
+.sl-fields .slx-gap select.slx-entry { cursor: pointer; }
+.sl-fields .slx-gap .slx-entry[aria-invalid=true] { border-color: var(--slx-error); }
+.slx-error { margin: 0 5px; color: var(--slx-error); font-size: 13px; }
+.sl-fields .slx-long select.slx-entry { width: 8em; }
+.slx-preview:not(:empty) { margin-inline-start: .4em; color: var(--slf-accent); }
+.slx-reviewed[data-empty=true] { background: none; text-decoration: none; color: var(--text2); }
+.slx-scroll {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.sl-fields .slx-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: calc(var(--slx-columns) * 9em);
+  margin: 0;
+  border-collapse: collapse;
+  font: inherit;
+}
+.slx-table :is(th, td) {
+  padding: 8px 10px;
+  border: 0;
+  text-align: start;
+  vertical-align: middle;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.slx-table th { font-weight: 650; background: var(--slf-tint); }
+.slx-table :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--border); }
+.slx-table td { border-block-start: 1px solid var(--border); }
+.slx-pool { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.slx-built {
+  padding: 10px;
+  min-height: 48px;
+  margin-block-end: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--slf-tint);
+}
+.sl-fields .slx-built .slx-tool { color: var(--slf-accent); border-color: currentColor; }
+.sl-fields[data-editable] .slx-bank .slx-tool:disabled { opacity: .47; border-style: dashed; }
+.sl-dict-comparison {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--surface);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.sl-dict-summary { display: block; margin-block-end: 4px; font-variant-numeric: tabular-nums; }
+.sl-dict-words { margin-block-start: 8px; font-size: 16px; line-height: 2; }
+.sl-dict-token:not(.sl-dict-same) {
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--slf-tint);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.sl-dict-label { color: var(--text2); font-size: 12px; }
+.sl-dict-actual { color: var(--slx-error); }
+.sl-dict-expected { color: var(--slx-expected); text-underline-offset: .18em; }
+@media (hover: hover) {
+  .sl-fields[data-editable] .slx-word:not(.is-selected):hover { background: var(--slf-tint); }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .slx-keys { display: none; }
+  .sl-fields .slx-gap .slx-entry { font-size: 16px; min-height: 42px; }
+  .sl-fields .slx-tool, .sl-fields .slx-slot { min-height: 42px; }
+  .sl-fields .slx-slot { min-width: 42px; }
+  .sl-fields[data-editable] .slx-word { padding-block: .36em; }
+}
+@container learning-fields (max-width: 425px) {
+  .slx-passage, .slx-inline, .slx-stem, .sl-dict-comparison { padding: 9px; }
+  .sl-fields .slx-table[data-fit] { min-width: 0; }
+  .slx-table :is(th, td) { padding: 7px 5px; }
+  .sl-fields .slx-table[data-fit] .slx-gap .slx-entry { width: 100%; padding-inline: 4px; }
+  .slx-table .slx-preview:not(:empty) { display: block; margin-inline: 0; }
+  .slx-table th { line-height: 1.4; }
+  .slx-bar { gap: 5px; }
+}

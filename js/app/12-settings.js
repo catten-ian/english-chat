@@ -13,7 +13,7 @@ function getSavedCharacters() {
   return [...CHARACTERS, ...customs];
 }
 function settingsVersionSwitchMarkup() {
-  const requested = new URLSearchParams(location.search).get('version');
+  const requested = new URLSearchParams(location.search).get('version') || location.pathname?.match(/^\/english-(beta|dev)\//)?.[1];
   const current = requested === 'dev' || requested === 'old' ? requested : requested && requested.startsWith('beta') ? 'beta' : 'stable';
   const versions = [
     ['dev', 'DEV', '/english/?version=dev'],
@@ -69,7 +69,10 @@ async function initSpeakingSettings(modal, targetSection = '') {
   if (targetSection) {
     const target = modal.querySelector('[data-section="' + CSS.escape(targetSection) + '"]');
     const details = target?.closest('details.settings-section');
-    if (details) details.open = true;
+    if (details) {
+      details.dataset.requested = 'true';
+      details.open = true;
+    }
     setTimeout(() => target?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   }
 }
@@ -170,7 +173,7 @@ function openSettings(targetSection = '') {
   const activeChar = getActiveCharacterId();
   const saveChars = getSavedCharacters();
   const charOptions = saveChars.map(c =>
-    `<div class="char-option ${c.id === activeChar ? 'active' : ''}" data-action="settings-select-char" data-arg1="${esc(c.id)}">
+    `<div role="button" tabindex="0" class="char-option ${c.id === activeChar ? 'active' : ''}" data-action="settings-select-char" data-arg1="${esc(c.id)}">
        <span class="char-flag">${esc(c.avatar || '🤖')}</span>
        <div class="char-info"><strong>${esc(c.name || c.fullName || c.id)}</strong><small>${esc(c.city || '')} · ${esc((c.interests || []).slice(0,2).join(', '))}</small></div>
      </div>`).join('');
@@ -211,34 +214,8 @@ function openSettings(targetSection = '') {
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="help">
       <div style="font-size:14px;font-weight:600;margin-bottom:8px">❓ 帮助与反馈</div>
-      <a href="help.html" target="_blank" rel="noopener" class="settings-help-link">📘 打开帮助文档</a>
+      <a href="help.html" class="settings-help-link">📘 打开帮助文档</a>
       <button data-action="open-feedback" class="settings-help-link" style="margin-left:6px;cursor:pointer">💬 提交反馈</button>
-    </div>
-
-    <div class="settings-about" data-section="about">
-      <div class="settings-about-heading">
-        <span class="settings-about-mark" aria-hidden="true">EN</span>
-        <div><div class="settings-about-title">AI 英语对话教练</div><div class="settings-about-subtitle">让英语练习融入每天的学习</div></div>
-        <span class="settings-about-version">${new URLSearchParams(location.search).get('version')?.startsWith('beta') ? 'BETA' : '学习平台'}</span>
-      </div>
-      <section class="settings-about-block" aria-labelledby="settingsAboutUsTitle">
-        <h4 id="settingsAboutUsTitle">关于我们</h4>
-        <p>这是一个面向英语学习者的综合练习平台，围绕真实表达、持续练习和及时反馈，帮助你把英语学得更会用、记得更牢。</p>
-      </section>
-      <section class="settings-about-block" aria-labelledby="settingsAboutSoftwareTitle">
-        <h4 id="settingsAboutSoftwareTitle">软件说明</h4>
-        <p>平台提供 AI 对话、阅读与听说练习、翻译和写作反馈、词汇管理，以及基于 FSRS 的网页复习。你可以按需选择学习模块；账户数据和偏好会随登录账户同步，浏览器也会保留必要的本地缓存。</p>
-        <a href="help.html" target="_blank" rel="noopener" class="settings-help-link">查看完整使用指南 ↗</a>
-      </section>
-      <section class="settings-about-block" aria-labelledby="settingsAboutChangelogTitle">
-        <h4 id="settingsAboutChangelogTitle">更新日志</h4>
-        <ul class="settings-about-changelog">
-          <li><time datetime="2026-12-16">2026 年 12 月 16 日</time><span>改进 AI 服务异常时的备用提供商调用。</span></li>
-          <li><time datetime="2026-12-12">2026 年 12 月 12 日</time><span>完善上海高考听说全真模拟的题型阶段、计时、评分和报告回看。</span></li>
-          <li><time datetime="2026-12-12">2026 年 12 月 12 日</time><span>优化口语练习控制与可恢复作答流程，并让模拟考试报告关联练习记录。</span></li>
-        </ul>
-      </section>
-      <div class="settings-about-footer">感谢你使用 AI 英语对话教练。欢迎通过「帮助与反馈」告诉我们你的想法。</div>
     </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="characters">
@@ -294,12 +271,6 @@ function openSettings(targetSection = '') {
         </select>
       </label>
     </div>
-    <div data-section="vocabulary">
-      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:8px 0;font-size:14px;line-height:1.6">
-        <input type="checkbox" id="setVocabAutoLemma" style="width:17px;height:17px;flex:none;margin-top:3px" ${getSetting('vocabAutoLemma', true) === false ? '' : 'checked'}>
-        <span>加入生词本时自动还原原形<br><small>例如 cuts down → cut down，interesting 保持原样。手动添加、编辑和导入保留原文。</small></span>
-      </label>
-    </div>
 
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="music">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
@@ -312,18 +283,6 @@ function openSettings(targetSection = '') {
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin-bottom:8px">
         <input type="checkbox" id="setMusicAutoNext" ${isMusicAutoNext ? 'checked' : ''} style="width:16px;height:16px"> 播放结束自动切换下一首
       </label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">
-        <span style="white-space:nowrap">听歌清单</span>
-        <select id="setMusicFilter" data-action="music-set-filter" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12px">
-          <option value="all" ${musicFilter() === 'all' ? 'selected' : ''}>全部曲目</option>
-          <option value="focus" ${musicFilter() === 'focus' ? 'selected' : ''}>无歌词专注</option>
-          <option value="favorites" ${musicFilter() === 'favorites' ? 'selected' : ''}>我的收藏</option>
-        </select>
-      </label>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--text2);line-height:1.5;margin:0 0 8px">
-        <span>收藏和“不再推荐”只影响你的账户；专注清单只收录明确标注为纯音乐或伴奏的曲目。</span>
-        <button type="button" id="setMusicRestoreHidden" data-action="music-restore-hidden" class="a-btn small" ${((musicLibraryPrefs().hidden || []).length ? '' : 'hidden')}>恢复推荐</button>
-      </div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
         <span style="font-size:12px;white-space:nowrap">播放模式</span>
         <button type="button" class="a-btn small" id="setMusicModeBtn" data-action="music-cycle-mode" style="flex:1" title="循环切换：列表循环 / 单曲循环 / 随机播放">${musicModeLabel()}</button>
@@ -347,10 +306,6 @@ function openSettings(targetSection = '') {
         <button type="button" class="a-btn small" data-action="music-prev">⏮ 上一首</button>
         <button type="button" class="a-btn primary small" id="setMusicPlayBtn" data-action="settings-music-toggle">${(typeof musicAudio !== 'undefined' && musicAudio && !musicAudio.paused) ? '⏸ 暂停' : '▶ 播放'}</button>
         <button type="button" class="a-btn small" data-action="music-next">下一首 ⏭</button>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <button type="button" class="a-btn small" id="setMusicFavoriteBtn" data-action="music-favorite" aria-pressed="${musicTrackFavorite(musicItems[musicIdx])}">${musicTrackFavorite(musicItems[musicIdx]) ? '♥ 已收藏' : '♡ 收藏'}</button>
-        <button type="button" class="a-btn small" id="setMusicHideBtn" data-action="music-hide" aria-pressed="${musicTrackHidden(musicItems[musicIdx])}">${musicTrackHidden(musicItems[musicIdx]) ? '↺ 恢复推荐' : '− 不再推荐'}</button>
       </div>
     </div>
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="tts">
@@ -596,6 +551,19 @@ function openSettings(targetSection = '') {
         </select>
       </label>
       <input id="setLlmVisionModel" type="text" placeholder="多模态模型，例如 qwen-vl-plus 或 gpt-4o" style="width:100%;box-sizing:border-box;padding:7px;margin-top:6px">
+      <div style="margin-top:14px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface2)">
+        <div style="font-size:12px;font-weight:600;margin-bottom:4px">🎙️ 游戏语音模型</div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.5;margin-bottom:7px">用于紧急指挥中心的整局实时语音会话。可使用自己的提供商配置。</div>
+        <label style="display:block;font-size:12px">提供商
+          <select id="setGameVoiceProvider" style="width:100%;padding:6px;margin-top:3px">
+            ${Object.entries(LLM_PROVIDER_OPTIONS).map(([id, def]) => `<option value="${id}">${def.label}</option>`).join('')}
+          </select>
+        </label>
+        <label style="display:block;font-size:12px;margin-top:7px">实时语音模型
+          <input id="setGameVoiceModel" type="text" placeholder="例如 qwen-audio-3.1-realtime-flash" style="width:100%;box-sizing:border-box;padding:7px;margin-top:3px">
+        </label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:7px"><input id="setGameVoiceEnabled" type="checkbox"> 允许游戏使用我的语音配置</label>
+      </div>
       <label style="display:block;font-size:12px;margin-top:8px">搜索引擎
           <select id="setSearchProvider" style="width:100%;padding:6px;margin-top:3px"><option value="minimax">MiniMax 搜索（默认）</option><option value="bing">Bing</option><option value="brave">Brave</option><option value="tavily">Tavily</option><option value="serper">Google（Serper）</option><option value="none">关闭联网搜索</option></select>
         </label>
@@ -614,6 +582,7 @@ function openSettings(targetSection = '') {
         </details>
     </div>
 
+    <div data-section="connections">
     <div style="padding:8px 0;font-size:14px;display:flex;align-items:center;gap:10px;margin-bottom:8px">
       <span>📚 AnkiConnect</span>
       <button data-action="check-anki-connect" style="padding:5px 14px;border-radius:6px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:12px;cursor:pointer">🔄 检测连接</button>
@@ -639,6 +608,7 @@ function openSettings(targetSection = '') {
       <span id="backupStatus" style="font-size:11px;color:var(--text2)"></span>
     </div>
     </div>
+    </div>
     <div class="modal-footer">
       <button class="a-btn danger" data-action="logout-user">🚪 退出登录</button>
       <div style="display:flex;gap:8px">
@@ -646,6 +616,37 @@ function openSettings(targetSection = '') {
         <button class="a-btn" data-action="close-overlay">关闭</button>
       </div>
     </div>`;
+  modal.addEventListener('keydown', event => {
+    if (event.target.matches('.char-option') && ['Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      event.target.click();
+    }
+  });
+  modal.querySelector('a.settings-help-link').addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'settings-guide';
+    dialog.setAttribute('aria-label', '使用指南');
+    const frame = document.createElement('iframe');
+    frame.title = '使用指南';
+    frame.src = event.currentTarget.href;
+    frame.addEventListener('load', () => {
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      doc.documentElement.dataset.layout = document.documentElement.dataset.betaLayout || 'classic';
+      for (const link of doc.querySelectorAll('a[href="./"]')) {
+        link.addEventListener('click', e => { e.preventDefault(); dialog.close(); });
+      }
+    });
+    const close = document.createElement('button');
+    close.textContent = '关闭指南';
+    close.addEventListener('click', () => dialog.close());
+    dialog.append(close, frame);
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    overlay.append(dialog);
+    dialog.showModal();
+  });
   overlay.appendChild(modal);
     document.body.appendChild(overlay);
     initProviderCredentials();
@@ -659,6 +660,12 @@ function openSettings(targetSection = '') {
   if (llmVisionProviderEl) llmVisionProviderEl.value = getSetting('llmVisionProvider', 'same');
   if (llmTextEl) llmTextEl.value = getSetting('llmTextModel', 'gpt-6.1-terra');
   if (llmVisionEl) llmVisionEl.value = getSetting('llmVisionModel', '');
+  const gameVoiceProviderEl = document.getElementById('setGameVoiceProvider');
+  const gameVoiceModelEl = document.getElementById('setGameVoiceModel');
+  const gameVoiceEnabledEl = document.getElementById('setGameVoiceEnabled');
+  if (gameVoiceProviderEl) gameVoiceProviderEl.value = validLlmProvider(getSetting('gameVoiceProvider', 'qwen'));
+  if (gameVoiceModelEl) gameVoiceModelEl.value = getSetting('gameVoiceModel', 'qwen-audio-3.1-realtime-flash');
+  if (gameVoiceEnabledEl) gameVoiceEnabledEl.checked = getSetting('gameVoiceEnabled', false) === true;
   if (llmProviderEl && llmTextEl) {
     let previousProvider = validLlmProvider(llmProviderEl.value);
     llmProviderEl.addEventListener('change', () => {
@@ -731,71 +738,42 @@ function restructureSettingsModal(modal) {
     const body = modal.querySelector('.modal-body');
     if (!body) return;
     const sections = [
-      { title: '🧭 版本切换', key: 'version-switch' },
-      { title: '👤 账户', matchText: '当前账户' },
-      { title: '📝 作答设置', matchText: '作答设置' },
-      { title: '📖 生词本', key: 'vocabulary' },
-      { title: '🎭 角色卡', matchText: '新建角色' },
-      { title: '🌐 翻译规则', matchText: '翻译规则版本' },
-      { title: '💬 聊天偏好', matchText: '自动添加到 Anki' },
-      { title: '🎵 背景音乐', matchText: '背景音乐' },
-      { title: '🔊 TTS 设置', key: 'tts' },
-      { title: '🎙️ 口语练习与听说模拟', key: 'speaking' },
-      { title: '📚 阅读练习', key: 'reading-practice' },
-      { title: '❓ 帮助与反馈', key: 'help' },
-      { title: 'ℹ️ 关于我们', key: 'about' },
-      { title: '🤖 模型与搜索', key: 'llm' },
-      { title: '🃏 薄弱点出题策略', matchText: '薄弱点出题策略' },
-      { title: '🎯 主题与长度', matchText: '你想谈论的主题' },
-      { title: '🤖 策略师指令', matchText: '策略师指令' },
-      { title: '🔌 服务与密钥', matchText: '服务与密钥' },
-      { title: '🔌 连接与备份', matchText: 'AnkiConnect' }
+      { key: 'version-switch', title: '🧭 版本切换' },
+      { key: 'account', title: '👤 账户' },
+      { key: 'answer', title: '📝 作答设置' },
+      { key: 'characters', title: '🎭 角色卡' },
+      { key: 'trrules', title: '🌐 翻译规则' },
+      { key: 'chat', title: '💬 聊天偏好' },
+      { key: 'music', title: '🎵 背景音乐' },
+      { key: 'tts', title: '🔊 TTS 设置' },
+      { key: 'speaking', title: '🎙️ 口语练习与听说模拟' },
+      { key: 'reading-practice', title: '📚 阅读练习' },
+      { key: 'help', title: '❓ 帮助与反馈' },
+      { key: 'llm', title: '🤖 模型与搜索' },
+      { key: 'quiz', title: '🃏 薄弱点出题策略' },
+      { key: 'topic', title: '🎯 主题与长度' },
+      { key: 'strategist', title: '🤖 策略师指令' },
+      { key: 'keys', title: '🔌 服务与密钥' },
+      { key: 'connections', title: '🔌 连接与备份' }
     ];
-    const groups = [];
-    let pending = [];
-    for (const child of Array.from(body.children)) {
-      if (child.tagName === 'DIV') {
-        const text = child.textContent || '';
-        const matched = sections.find(s => s.key && s.key === child.dataset.section) || sections.find(s => s.matchText && text.includes(s.matchText));
-        if (matched) {
-          if (pending.length) groups.push({ title: null, items: pending });
-          pending = [child];
-          groups.push({ title: matched.title, items: pending });
-          pending = [];
-        } else {
-          pending.push(child);
-        }
-      } else {
-        pending.push(child);
-      }
-    }
-    if (pending.length) groups.push({ title: null, items: pending });
-    // 按 sections 定义顺序重排（账户 → 作答设置 → 角色卡 → …），未命名的组保持在末尾
-    const orderMap = {};
-    sections.forEach((s, i) => { orderMap[s.title] = i; });
-    groups.sort((a, b) => {
-      if (!a.title) return 1;
-      if (!b.title) return -1;
-      return (orderMap[a.title] ?? 99) - (orderMap[b.title] ?? 99);
-    });
-    body.innerHTML = '';
+    const children = Array.from(body.children);
     let openCount = 0;
-    for (const g of groups) {
-      if (!g.title) {
-        g.items.forEach(i => body.appendChild(i));
-        continue;
-      }
+    for (const {key, title} of sections) {
+      const item = children.find(child => child.dataset.section === key);
+      if (!item) continue;
+      const heading = item.firstElementChild;
+      if (heading?.tagName === 'DIV' && heading.textContent.trim() === title) heading.remove();
       const det = document.createElement('details');
       det.className = 'settings-section';
-      // 前 3 组（账户 + 作答设置 + 角色卡）默认展开，方便首次打开即可调整作答字体
+      // 前 3 组（版本 + 账户 + 作答设置）默认展开，方便首次打开即可调整作答字体
       if (openCount < 3) det.setAttribute('open', '');
       openCount++;
       const summary = document.createElement('summary');
-      summary.textContent = g.title;
+      summary.textContent = title;
       det.appendChild(summary);
       const inner = document.createElement('div');
       inner.className = 'section-body';
-      g.items.forEach(i => inner.appendChild(i));
+      inner.append(item);
       det.appendChild(inner);
       body.appendChild(det);
     }
@@ -1017,6 +995,9 @@ function saveSettings() {
   const llmTextModel = (document.getElementById('setLlmTextModel')?.value || '').trim().slice(0, 120) || LLM_PROVIDER_OPTIONS[validLlmProvider(llmProvider)].model;
   const llmVisionProvider = document.getElementById('setLlmVisionProvider')?.value || 'same';
   const llmVisionModel = (document.getElementById('setLlmVisionModel')?.value || '').trim().slice(0, 120);
+  const gameVoiceProvider = validLlmProvider(document.getElementById('setGameVoiceProvider')?.value || 'qwen');
+  const gameVoiceModel = (document.getElementById('setGameVoiceModel')?.value || '').trim().slice(0, 120) || 'qwen-audio-3.1-realtime-flash';
+  const gameVoiceEnabled = document.getElementById('setGameVoiceEnabled')?.checked === true;
   const searchProvider = document.getElementById('setSearchProvider')?.value || 'minimax';
   const readingShowGlossary = document.getElementById('setReadingGlossary')?.checked !== false;
   const readingRssSourceOptions = ['bbc', 'guardian', 'aljazeera', 'npr', 'pbs', 'dw', 'france24', 'bbcScience', 'scienceDaily', 'nature'];
@@ -1053,7 +1034,6 @@ function saveSettings() {
   const quizMultiWp = !!document.getElementById('setQuizMultiWp')?.checked;
   const quizAutoSync = !!document.getElementById('setAnkiAutoSync')?.checked;
   const quizAudio = !!document.getElementById('setAnkiAudio')?.checked;
-  const vocabAutoLemma = document.getElementById('setVocabAutoLemma')?.checked !== false;
   const ankiPreference = document.getElementById('setAnkiPreference')?.value || 'public';
   const ankiNeverPublic = !!document.getElementById('setAnkiNeverPublic')?.checked;
   const ankiPrivateUrl = document.getElementById('setAnkiPrivateUrl')?.value.trim() || 'http://127.0.0.1:8765';
@@ -1076,7 +1056,6 @@ function saveSettings() {
   setSetting('ankiQuizMultiWp', quizMultiWp);
   setSetting('ankiAutoSync', quizAutoSync);
   setSetting('ankiAutoAudio', quizAudio);
-  setSetting('vocabAutoLemma', vocabAutoLemma);
   setSetting('ankiPreference', ankiPreference);
   setSetting('ankiNeverPublic', ankiNeverPublic && ankiPreference === 'private');
   setSetting('ankiPrivateUrl', /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(ankiPrivateUrl) ? ankiPrivateUrl : 'http://127.0.0.1:8765');
@@ -1090,6 +1069,9 @@ function saveSettings() {
   setSetting('llmProvider', validLlmProvider(llmProvider));
   setSetting('llmTextModel', llmTextModel);
   setSetting('llmVisionModel', llmVisionModel);
+  setSetting('gameVoiceProvider', gameVoiceProvider);
+  setSetting('gameVoiceModel', gameVoiceModel);
+  setSetting('gameVoiceEnabled', gameVoiceEnabled);
   setSetting('llmVisionProvider', llmVisionProvider === 'same' ? 'same' : validLlmProvider(llmVisionProvider));
   setSetting('searchProvider', ['minimax', 'bing', 'brave', 'tavily', 'serper', 'none'].includes(searchProvider) ? searchProvider : 'minimax');
   setSetting('readingShowGlossary', readingShowGlossary);
@@ -1138,7 +1120,6 @@ function saveSettings() {
     ankiQuizMultiWp: quizMultiWp,
     ankiAutoSync: quizAutoSync,
     ankiAutoAudio: quizAudio,
-    vocabAutoLemma,
     autoRead: autoRead,
     chatVoiceAutoEnableTts,
     streamChat: stream,
@@ -1165,7 +1146,8 @@ function saveSettings() {
     speakingInputDevice,
     speakingRecordingVolume,
     speakingPlaybackVolume
-    ,llmProvider, llmTextModel, llmVisionModel, llmVisionProvider, searchProvider
+    ,llmProvider, llmTextModel, llmVisionModel, llmVisionProvider, searchProvider,
+    gameVoiceProvider, gameVoiceModel, gameVoiceEnabled
   };
   // 本地快照与服务端保持一致，避免后续 setCurrentConvId 用旧快照覆盖这次保存
   saveSettingsBackup(mergedSettings);

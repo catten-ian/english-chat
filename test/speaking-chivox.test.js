@@ -283,34 +283,6 @@ test('ISE accepts direct scenario rec_paper and uses its documented content as r
   assert.equal(normalizeIse(reading).transcript, '');
 });
 
-test('ISE nested scenario responses do not expose the rec_paper sentinel as a transcript or unscored words', () => {
-  const xml = '<xml_result><simple_expression><rec_paper><rec_paper total_score="4.5" phone_score="4" ' +
-    'content="rec_paper"><sentence content="Which day are you planning to visit?">' +
-    '<word content="which" beg_pos="2" end_pos="35" dp_message="0" property="1"/>' +
-    '<word content="day" beg_pos="35" end_pos="52" dp_message="0" property="1"/>' +
-    '</sentence></rec_paper></rec_paper></simple_expression></xml_result>';
-  const grade = normalizeIse(xml, 'simple_expression');
-  assert.equal(grade.overall, 9);
-  assert.equal(grade.transcript, '');
-  assert.equal(grade.words.length, 0, 'open response alignments without word scores are not word assessment results');
-  const flagged = normalizeIse(xml.replace('dp_message="0" property="1"/>', 'dp_message="16" property="1"/>'), 'simple_expression');
-  assert.deepEqual(flagged.words.map(word => [word.text, word.flags.dp_message]), [['which', '16']],
-    'actual omission evidence remains available even when an open response has no numeric word score');
-});
-
-test('ISE decodes escaped apostrophes and retains scored reading words', () => {
-  const xml = '<xml_result><read_sentence><rec_paper><read_sentence total_score="4.2" except_info="0">' +
-    '<sentence content="you\'d agree"><word content="you&apos;d" global_index="0" beg_pos="2" end_pos="20" ' +
-    'total_score="4.4" dp_message="0"/><word content="agree" global_index="1" beg_pos="20" end_pos="42" ' +
-    'total_score="3.6" dp_message="128"/></sentence></read_sentence></rec_paper></read_sentence></xml_result>';
-  const grade = normalizeIse(xml, 'read_sentence');
-  assert.deepEqual(grade.words.map(({ text, score, startMs, endMs, durationMs, flags }) =>
-    ({ text, score, startMs, endMs, durationMs, flags })), [
-    { text: "you'd", score: 4.4, startMs: 20, endMs: 200, durationMs: 180, flags: { dp_message: '0' } },
-    { text: 'agree', score: 3.6, startMs: 200, endMs: 420, durationMs: 220, flags: { dp_message: '128' } }
-  ]);
-});
-
 test('ISE reading results preserve native scores and map word, syllable, and phone times', () => {
   const xml = '<xml_result><read_sentence><rec_paper><read_sentence total_score="4.2" accuracy_score="4.0" ' +
     'fluency_score="4.1" integrity_score="4.5" standard_score="4.3" except_info="0" is_rejected="false">' +

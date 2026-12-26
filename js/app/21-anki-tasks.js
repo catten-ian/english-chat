@@ -26,7 +26,7 @@ let ankiQueueRunning = false;     // 队列消费互斥（避免并发推送同�
 
 function getAnkiTasks() {
   try {
-    const raw = JSON.parse(localStorage.getItem(ANKI_TASK_KEY) || '[]');
+    const raw = JSON.parse((typeof readAccountCache === 'function' ? readAccountCache(ANKI_TASK_KEY) : localStorage.getItem(ANKI_TASK_KEY)) || '[]');
     return Array.isArray(raw) ? raw : [];
   } catch (e) { return []; }
 }
@@ -39,7 +39,9 @@ function saveAnkiTasks(list) {
     const done = arr.filter(t => t.status === 'done').slice(-Math.max(0, ANKI_TASK_MAX - keep.length));
     arr = [...done, ...keep].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   }
-  try { localStorage.setItem(ANKI_TASK_KEY, JSON.stringify(arr)); } catch (e) {}
+  if (typeof writeAccountCache === 'function') {
+    if (!writeAccountCache(ANKI_TASK_KEY, JSON.stringify(arr))) return arr;
+  } else try { localStorage.setItem(ANKI_TASK_KEY, JSON.stringify(arr)); } catch (e) {}
   if (typeof apiSave === 'function') apiSave('anki_tasks', arr);
   if (typeof asyncTaskNotify === 'function') asyncTaskNotify();
   return arr;
@@ -220,7 +222,7 @@ function ankiTaskStatusMeta(status) {
     running: { icon: '🔄', text: '推送中', color: 'var(--primary)' },
     done: { icon: '✅', text: '已完成', color: 'var(--green)' },
     failed: { icon: '⚠️', text: '失败', color: 'var(--amber)' },
-    dead: { icon: '❌', text: '失败', color: 'var(--red)' }
+    dead: { icon: '❌', text: '需处理', color: 'var(--red)' }
   }[status] || { icon: '·', text: status, color: 'var(--text3)' };
 }
 
@@ -234,7 +236,7 @@ function renderAnkiTaskCenter() {
     c.pending ? `<span class="at-chip pending">⏳ 排队 ${c.pending}</span>` : '',
     c.running ? `<span class="at-chip running">🔄 推送中 ${c.running}</span>` : '',
     c.failed ? `<span class="at-chip failed">⚠️ 失败 ${c.failed}</span>` : '',
-    c.dead ? `<span class="at-chip dead">❌ 失败 ${c.dead}</span>` : '',
+    c.dead ? `<span class="at-chip dead">❌ 需处理 ${c.dead}</span>` : '',
     c.done ? `<span class="at-chip done">✅ 完成 ${c.done}</span>` : ''
   ].filter(Boolean).join('');
 

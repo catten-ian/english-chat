@@ -158,10 +158,8 @@ describe('Bellweather world game boundaries', () => {
     assert.equal(betaEntry.status, 200);
     const assets = [...entry.body.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)];
     assert.ok(assets.length >= 2);
-    const base = new URL(entry.body.match(/<base href="([^"]+)"/)[1], 'http://localhost/english/');
     for (const [, asset] of assets) {
-      const pathname = new URL(asset, base).pathname.replace(/^\/english-beta/, '');
-      const resource = await request({ port: server.port, path: pathname });
+      const resource = await request({ port: server.port, path: asset.replace(/^\/english-beta/, '') });
       assert.equal(resource.status, 200, asset);
     }
     const harborAsset = await request({ port: server.port, path: '/world-game/assets/environment/bellweather-harbor-v6.glb' });

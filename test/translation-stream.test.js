@@ -16,29 +16,6 @@ const isolated = { module: { exports: {} } };
 vm.runInNewContext(source + '\nmodule.exports = partialTranslationFeedback;', isolated);
 const partialTranslationFeedback = isolated.module.exports;
 
-test('opening translation history feedback expands the closed mobile drawer', () => {
-  const match = source.match(/function showModuleFeedback\(mode, title, html, silent, reveal = true\) \{[\s\S]*?\n\}/);
-  assert.ok(match, 'showModuleFeedback should exist');
-  const panelClasses = new Set();
-  const calls = [];
-  const context = {
-    document: {
-      getElementById(id) {
-        if (id === 'analysisSection') return { querySelector: () => ({ innerHTML: '' }) };
-        if (id === 'analysisContent') return { innerHTML: '', style: {} };
-        return null;
-      }
-    },
-    sidePanel: { classList: { contains: name => panelClasses.has(name) } },
-    isMobile: () => true,
-    setFeedbackPanelMode: mode => calls.push(mode),
-    switchRightTab() {},
-    esc: String
-  };
-  vm.runInNewContext(match[0] + '\nshowModuleFeedback("translation", "历史评分", "失败详情", true);', context);
-  assert.deepEqual(calls, ['expanded']);
-});
-
 test('streaming translation preview ignores incomplete JSON fields', () => {
   const result = partialTranslationFeedback(`{"score":"8/10 — 基本准确","errors":["时态`);
   assert.equal(result.score, '8/10 — 基本准确');

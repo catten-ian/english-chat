@@ -65,7 +65,8 @@ async function loadListeningWaveform(session, blob) {
   const AudioDecoder = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!AudioDecoder) return;
   const signal = session.controller.signal;
-  const key = session.original ? session.audio.src : blob;
+  const key = session.fileAudio ? session.audio.src : blob;
+  const source = session.audio.src;
   try {
     let peaks = listeningWaveformCache.get(key);
     if (!peaks) {
@@ -83,6 +84,7 @@ async function loadListeningWaveform(session, blob) {
       if (listeningWaveformCache.size >= 12) listeningWaveformCache.delete(listeningWaveformCache.keys().next().value);
       listeningWaveformCache.set(key, peaks);
     }
+    if (signal.aborted || session.audio.src !== source) return;
     session.peaks = peaks;
     session.waveform.parentElement.classList.add('has-waveform');
     drawListeningWaveform(session);
@@ -143,15 +145,25 @@ function enableListeningGain(session) {
 function renderListeningExercise(root, exercise) {
   stopListeningPlayer();
   const original = exercise.format === 'shanghai-gaokao-listening-original';
+  const segmented = hasListeningPracticeAudio(exercise);
+  const groupStarts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 16];
+  const groupLabel = index => index < 10 ? '第 ' + (index + 1) + ' 题' : ['第 11–13 题', '第 14–16 题', '第 17–20 题'][index - 10];
+  const picker = segmented ? '<label>题组<select data-listening-segment aria-label="合成朗读题组">' +
+    groupStarts.map((_, i) => '<option value="' + i + '">' + groupLabel(i) + '</option>').join('') + '</select></label>' : '';
+  const notice = [exercise.optionOrder === 'permuted' && '原卷选项已重排', exercise.audioNote,
+    segmented && '无原录音，按题组点播 ElevenLabs 合成朗读'].filter(Boolean).join(' · ');
   const maxPoints = exercise.questions.reduce((total, question) => total + (question.points || 1), 0);
   const headings = { 0: 'Section A · 短对话', 10: 'Section B · 短文一', 13: 'Section B · 短文二', 16: 'Section B · 长对话' };
   const questions = exercise.questions.map((item, index) => {
     const heading = item.section && headings[index] ? '<h3>' + headings[index] + '</h3>' : '';
     const label = original ? '第 ' + (index + 1) + ' 题' : (index + 1) + '. ' + item.question;
+    const group = groupStarts.indexOf(index);
+    const play = segmented && group >= 0 ? ' <button type="button" class="dict-btn" data-listening-play-segment="' + group +
+      '" aria-label="合成朗读' + groupLabel(group) + '">▶ 合成朗读</button>' : '';
     const options = item.options.map((option, choice) =>
       '<label data-listening-choice="' + choice + '"><input type="radio" name="listen-' + index + '" value="' + choice + '"><span>' +
       String.fromCharCode(65 + choice) + '. ' + esc(option) + '</span></label>').join('');
-    return heading + '<fieldset class="qg-question" data-listening-question="' + index + '"><legend>' + esc(label) +
+    return heading + '<fieldset class="qg-question" data-listening-question="' + index + '"><legend>' + esc(label) + play +
       ' <button type="button" class="qg-listening-flag" data-action="listening-flag" data-arg1="' + index +
       '" aria-label="关注第 ' + (index + 1) + ' 题" aria-pressed="false" title="标记这道题，稍后复听">☆</button></legend>' + options +
       '<div class="qg-listening-review" data-listening-review hidden></div></fieldset>';
@@ -162,13 +174,14 @@ function renderListeningExercise(root, exercise) {
   const seek = '<input type="range" min="0" max="1000" value="0" step="1" data-listening-seek aria-label="听力播放进度" disabled>';
   const timeline = waveformEnabled ? '<div class="qg-listening-timeline"><canvas data-listening-waveform aria-hidden="true"></canvas>' + seek + '</div>' : seek;
   root.innerHTML = `<div class="qg-head">
-    <div><h2>🎧 听力理解</h2><p>${esc(exercise.title || '听力专项')} · ${exercise.questions.length} 题${original ? ' / ' + maxPoints + ' 分' : ' · AI 练习'}</p></div>
+    <div><h2>🎧 听力理解</h2><p>${esc(exercise.title || '听力专项')} · ${exercise.questions.length} 题${original ? ' / ' + maxPoints + ' 分' : ' · AI 练习'}</p>${notice ? '<p>' + esc(notice) + '</p>' : ''}</div>
     <div class="qg-listening-sources">${original ? '' : '<button type="button" class="send-btn" data-action="listening-original">高考真题</button>'}
       <button type="button" class="send-btn" data-action="listening-generate">AI 出题</button></div>
   </div>
   ${questionGameBankControls('listening', exercise.id)}
   <section class="qg-listening-player" aria-label="听力播放器">
     <div class="qg-listening-controls">
+      ${picker}
       <button type="button" class="send-btn qg-play-audio" data-action="listening-toggle" aria-label="播放听力">▶ 播放</button>
       <div class="qg-listening-jump"><button type="button" data-action="listening-jump" data-argc="1" data-arg1="-10" aria-label="后退 10 秒" disabled>↶ 10 秒</button>
       <button type="button" data-action="listening-jump" data-argc="1" data-arg1="10" aria-label="前进 10 秒" disabled>10 秒 ↷</button></div>
@@ -179,30 +192,27 @@ function renderListeningExercise(root, exercise) {
       </div>
     </div>
     <div class="qg-listening-progress"><span data-listening-current>0:00</span>${timeline}<span data-listening-duration>--:--</span></div>
-    <div class="qg-listening-status" data-listening-status role="status">${original ? '配套录音 · 题干随录音播放' : 'ElevenLabs 合成 · 播放对话和短文'}</div>
+    <div class="qg-listening-status" data-listening-status role="status"></div>
     <audio data-listening-audio preload="${original ? 'metadata' : 'none'}" hidden></audio>
   </section>
   <div class="qg-listen-questions">${questions}</div>
   <button type="button" class="send-btn" data-action="listening-submit">提交答案</button>
   <div id="qgFeedback" class="qg-feedback" aria-live="polite"></div>`;
   const session = {
-    root, exercise, original,
+    root, exercise, original: original && !segmented, fileAudio: original,
+    ...(segmented ? { segmentIndex: 0, segments: exercise.practiceCues } : {}),
     audio: root.querySelector('[data-listening-audio]'),
     waveform: root.querySelector('[data-listening-waveform]'),
     controller: new AbortController(),
     loading: false, error: '', url: '', started: false, flagged: new Set()
   };
-  if (typeof beginLearningTiming === 'function') beginLearningTiming(session, exercise.questions.length);
   listeningSession = session;
   bindListeningControls(session);
-  root.querySelectorAll('input[name^="listen-"]').forEach(control => control.addEventListener('change', () => {
-    if (control.checked) markLearningResponse(session, Number(control.name.slice('listen-'.length)));
-  }));
   if (session.waveform && typeof ResizeObserver === 'function') {
     session.waveformObserver = new ResizeObserver(() => drawListeningWaveform(session));
     session.waveformObserver.observe(session.waveform);
   }
-  if (original) {
+  if (session.fileAudio) {
     session.audio.src = exercise.audioFile;
     void loadListeningWaveform(session);
   }
@@ -315,6 +325,7 @@ function stopListeningPlayer() {
 
 async function getListeningAudio(session) {
   const text = listeningSpeechText(session.exercise);
+  if (!text) throw new Error('当前题组没有可用的语音原稿');
   const cacheKey = ELEVEN_VOICE_ID + ':' + ELEVEN_MODEL + ':' + text;
   const cached = questionGameAudioCache.get(cacheKey);
   if (cached) return cached;
@@ -339,6 +350,17 @@ async function getListeningAudio(session) {
   }
 }
 
+// A practice prompt may reuse the same cached recording more than once.
+// The temporary URL belongs to one playback, including aborts and failures.
+async function withListeningSpeechUrl(controller, script, play) {
+  controller.signal.throwIfAborted();
+  const blob = await getListeningAudio({ controller, exercise: { script } });
+  controller.signal.throwIfAborted();
+  const url = URL.createObjectURL(blob);
+  try { await play(url); }
+  finally { URL.revokeObjectURL(url); }
+}
+
 async function toggleListeningPlayback() {
   const session = listeningSession;
   if (!session || session.loading) return;
@@ -347,7 +369,7 @@ async function toggleListeningPlayback() {
   session.error = '';
   try {
     enableListeningGain(session);
-    if (!session.original && !session.url) {
+    if (!session.fileAudio && !session.url) {
       session.loading = true;
       syncListeningPlayer(session);
       const blob = await getListeningAudio(session);
@@ -356,8 +378,10 @@ async function toggleListeningPlayback() {
       audio.src = session.url;
       void loadListeningWaveform(session, blob);
     }
-    if (audio.error && session.original) audio.load();
-    if (audio.ended) audio.currentTime = 0;
+    if (audio.error && session.fileAudio) audio.load();
+    const segment = session.segments?.[session.segmentIndex];
+    if (segment && (!session.started || audio.currentTime >= segment.end)) audio.currentTime = segment.start;
+    else if (audio.ended) audio.currentTime = 0;
     AudioManager.claimPlayer(audio);
     await audio.play();
   } catch (error) {
@@ -372,6 +396,21 @@ async function toggleListeningPlayback() {
   }
 }
 
+function changeListeningSegment(session, index) {
+  if (session !== listeningSession || session.loading ||
+      !Number.isInteger(index) || !session.segments?.[index]) return false;
+  if (index === session.segmentIndex) return true;
+  AudioManager.releasePlayer(session.audio);
+  session.audio.pause();
+  session.started = false;
+  session.error = '';
+  session.segmentIndex = index;
+  session.audio.currentTime = session.segments[index].start;
+  session.root.querySelector('[data-listening-segment]').value = String(index);
+  syncListeningPlayer(session);
+  return true;
+}
+
 function bindListeningControls(session) {
   const { root, audio, controller } = session;
   const seek = root.querySelector('[data-listening-seek]');
@@ -379,6 +418,16 @@ function bindListeningControls(session) {
   const volumeNumber = root.querySelector('[data-listening-volume-number]');
   const rate = root.querySelector('[data-listening-rate]');
   const listen = { signal: controller.signal };
+  if (session.segments) {
+    const picker = root.querySelector('[data-listening-segment]');
+    picker.addEventListener('change', () => changeListeningSegment(session, Number(picker.value)), listen);
+    session.segmentButtons = root.querySelectorAll('[data-listening-play-segment]');
+    for (const button of session.segmentButtons) {
+      button.addEventListener('click', () => {
+        if (changeListeningSegment(session, Number(button.dataset.listeningPlaySegment))) void toggleListeningPlayback();
+      }, listen);
+    }
+  }
   const legacyVolume = getSetting('listeningVolume', null);
   const savedVolume = getSetting(LISTENING_VOLUME_KEY,
     Number.isFinite(legacyVolume) && legacyVolume !== 0.8 ? legacyVolume * 100 : LISTENING_VOLUME_DEFAULT);
@@ -393,7 +442,11 @@ function bindListeningControls(session) {
   rate.value = [...rate.options].some(option => option.value === savedRate) ? savedRate : '1';
   audio.defaultPlaybackRate = audio.playbackRate = Number(rate.value);
   seek.addEventListener('input', () => {
-    if (Number.isFinite(audio.duration)) audio.currentTime = Number(seek.value) / 1000 * audio.duration;
+    if (Number.isFinite(audio.duration)) {
+      const segment = session.segments?.[session.segmentIndex];
+      audio.currentTime = Math.max(segment?.start ?? 0,
+        Math.min(segment?.end ?? audio.duration, Number(seek.value) / 1000 * audio.duration));
+    }
     syncListeningPlayer(session);
   }, listen);
   const saveVolume = () => setSetting(LISTENING_VOLUME_KEY, session.volume);
@@ -417,9 +470,17 @@ function bindListeningControls(session) {
     audio.defaultPlaybackRate = audio.playbackRate = Number(rate.value);
     setSetting('listeningRate', audio.playbackRate);
   }, listen);
-  for (const event of ['loadedmetadata', 'timeupdate', 'seeked', 'durationchange', 'waiting']) {
+  for (const event of ['loadedmetadata', 'seeked', 'durationchange', 'waiting']) {
     audio.addEventListener(event, () => syncListeningPlayer(session), listen);
   }
+  audio.addEventListener('timeupdate', () => {
+    const segment = session.segments?.[session.segmentIndex];
+    if (segment && !audio.paused && audio.currentTime >= segment.end) {
+      audio.pause();
+      audio.currentTime = segment.end;
+    }
+    syncListeningPlayer(session);
+  }, listen);
   audio.addEventListener('playing', () => {
     session.started = true;
     syncListeningPlayer(session);
@@ -439,10 +500,13 @@ function bindListeningControls(session) {
 }
 
 function jumpListeningAudio(seconds) {
-  const audio = listeningSession?.audio;
+  const session = listeningSession;
+  const audio = session?.audio;
   const delta = Number(seconds);
   if (audio && Number.isFinite(audio.duration) && Number.isFinite(delta)) {
-    audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + delta));
+    const segment = session.segments?.[session.segmentIndex];
+    audio.currentTime = Math.max(segment?.start ?? 0,
+      Math.min(segment?.end ?? audio.duration, audio.currentTime + delta));
     syncListeningPlayer(listeningSession);
   }
 }
@@ -457,22 +521,40 @@ function syncListeningPlayer(session) {
   const status = root.querySelector('[data-listening-status]');
   const format = value => Number.isFinite(value) && value >= 0 ? Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0') : '--:--';
   const playing = !audio.paused && !audio.ended;
+  const segment = session.segments?.[session.segmentIndex];
+  const ended = audio.ended || (segment && audio.currentTime >= segment.end);
   const ready = Number.isFinite(audio.duration) && audio.duration > 0;
-  const label = session.loading ? '正在生成语音…' : playing ? '暂停' : audio.ended ? '重播' : session.error ? '重试播放' : session.started ? '继续' : '播放';
+  const label = session.loading ? '正在生成语音…' : playing ? '暂停' : ended ? '重播' : session.error ? '重试播放' : session.started ? '继续' : '播放';
   button.disabled = session.loading;
   button.textContent = (playing ? '⏸ ' : '▶ ') + label;
   button.setAttribute('aria-label', label + '听力');
+  if (session.segments) {
+    root.querySelector('[data-listening-segment]').disabled = session.loading;
+    for (const control of session.segmentButtons) {
+      const index = Number(control.dataset.listeningPlaySegment);
+      control.disabled = session.loading;
+      const currentGroup = index === session.segmentIndex;
+      const active = currentGroup && (session.started || session.loading || session.error);
+      const action = active ? (session.error ? '请重试' : label) : '合成朗读';
+      const content = (currentGroup && playing ? '⏸ ' : '▶ ') + action;
+      if (control.textContent !== content) {
+        control.textContent = content;
+        control.setAttribute('aria-label', action + root.querySelector('[data-listening-segment]').options[index].text);
+      }
+    }
+  }
   current.textContent = format(audio.currentTime);
   duration.textContent = format(audio.duration);
   seek.disabled = !ready;
   if (ready) {
     seek.value = String(Math.round(audio.currentTime / audio.duration * 1000));
     seek.setAttribute('aria-valuetext', current.textContent + ' / ' + duration.textContent);
-  }
+  } else { seek.value = '0'; seek.removeAttribute('aria-valuetext'); }
   drawListeningWaveform(session);
   root.querySelectorAll('[data-action="listening-jump"]').forEach(control => { control.disabled = !ready; });
-  status.textContent = session.error || (session.loading ? '正在准备音频' : audio.ended ? '播放结束'
+  status.textContent = session.error || (session.loading ? '正在准备音频' : ended ? '播放结束'
     : playing ? (audio.readyState < 3 ? '缓冲中…' : '播放中') : session.started ? '已暂停'
-      : session.original ? '配套录音 · 题干随录音播放' : 'ElevenLabs 合成 · 播放对话和短文');
+      : session.segments ? 'ElevenLabs 合成 · 点击播放所选题组的材料与提问'
+        : session.original ? '配套录音 · 题干随录音播放' : 'ElevenLabs 合成 · 播放对话和短文');
 }
 

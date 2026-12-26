@@ -333,7 +333,12 @@ async function callAPI(messages, options) {
   if (options.thinking !== undefined) body.thinking = options.thinking;
   if (options.reasoningEffort !== undefined) body.reasoning_effort = options.reasoningEffort;
   // Use backend proxy (same-origin) to avoid CORS issues
-  const proxyUrl = (BACKEND_URL || '') + '/api/proxy/chat';
+  const proxyUrl = (BACKEND_URL || '') + (options.learningAction ? '/api/learning' : '/api/proxy/chat');
+  const requestBody = options.learningAction ? {
+    action: options.learningAction, provider: body.provider, model: body.model,
+    context: options.learningContext,
+    ...(options.learningToolRounds ? { toolRounds: options.learningToolRounds } : {})
+  } : body;
   const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({
     type: options.taskType || (options.grading ? 'grading' : options.chat ? 'chat' : 'ai'),
     label: options.taskLabel || (options.grading ? '评分请求' : options.chat ? '对话请求' : 'AI 请求'),
@@ -344,7 +349,7 @@ async function callAPI(messages, options) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       signal: options.signal,
-      body: JSON.stringify(body)
+      body: JSON.stringify(requestBody)
     });
     if (!res.ok) {
       let detail = '';
@@ -355,6 +360,13 @@ async function callAPI(messages, options) {
     const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
     const content = normalizeLLMContent(msg.content);
     const thinking = msg.reasoning_content || msg.thinking || '';
+    if (options.learningAction) {
+      // A lesson can contain unpublished answers or private student work.
+      // Keep it out of general chat history, thinking logs and model diagnostics.
+      if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '导师已返回');
+      return options.learningToolRounds && Array.isArray(msg.tool_calls) && msg.tool_calls.length
+        ? { toolCalls: msg.tool_calls } : content;
+    }
     lastRawResponse = content;
     lastThinking = thinking || '';
     lastApiError = null;

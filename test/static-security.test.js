@@ -95,11 +95,10 @@ describe('静态文件服务', () => {
     assert.match(csp, /object-src 'none'/, '应禁用插件对象');
   });
 
-  test('音乐清单带文件版本，音频资源使用长期本地缓存', async (t) => {
+  test('音乐清单带文件版本，音频资源使用长期本地缓存', async () => {
     const list = await request({ port: srv.port, path: '/api/music/list' });
     assert.strictEqual(list.status, 200);
     const item = JSON.parse(list.body).files[0];
-    if (!item) return t.skip('当前 checkout 没有随仓库提供音乐文件');
     assert.ok(item && item.version, '音乐条目必须带版本标识');
     assert.match(item.version, /^\d+-\d+$/, '版本应由修改时间和文件大小组成');
     const audio = await request({ port: srv.port, path: '/music/' + encodeURIComponent(item.file) });

@@ -12,12 +12,10 @@ const path = require('node:path');
 const { sendJson } = require('../helpers');
 const { STATIC_MIME, STATIC_DIRS, INDEX_FILE, GAME_DIR } = require('../config');
 const { buildBetaIndex } = require('../../scripts/build-beta-index');
-const versionedIndex = new Map();
-const crypto = require('node:crypto');
 
 // 严格 CSP：脚本只允许同源外链（所有 inline onclick / <script> 已改为 data-action 委托）；
 // 样式保留 'unsafe-inline'（大量 style 属性 / KaTeX 注入）；图片/音频放开 data: 与 blob:
-// （头像 dataURL、TTS 与录音为 blob URL）；字体同源；禁止 frame/object。
+// （头像 dataURL、TTS 与录音为 blob URL）。练习仅允许站内沙箱框架。
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://cdn.jsdelivr.net https://esm.sh",
@@ -26,21 +24,19 @@ const CSP = [
   "media-src 'self' blob:",
   "font-src 'self'",
   "connect-src 'self' blob: https://cdn.jsdelivr.net https://esm.sh https://dl.polyhaven.org",
-  "frame-src 'none'",
+  "frame-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'"
 ].join('; ');
 
+// Loading WebAssembly is limited to the dedicated calculation worker. The
+// document and the sandboxed lesson frame never receive this exception.
+const ANALYSIS_WORKER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'";
+
 function renderPublicIndex(html, baseHref, root = path.dirname(INDEX_FILE)) {
-  // Public releases restart the server with one immutable set of assets.
-  const cacheKey = JSON.stringify([root,baseHref]);
-  const cached = versionedIndex.get(cacheKey);
-  if (cached?.html === html) return cached.output;
-  const output = baseHref === '/english-beta/' ? buildBetaIndex(html, root) :
-    html.replace('<base href="./">', '<base href="' + baseHref + '">');
-  versionedIndex.set(cacheKey, {html, output});
-  return output;
+  if (baseHref === '/english-beta/') return buildBetaIndex(html, root);
+  return html.replace('<base href="./">', '<base href="' + baseHref + '">');
 }
 
 // 把 URL 相对路径安全地解析到指定根目录内；失败返回 null
@@ -59,34 +55,24 @@ function resolveInside(root, relPath) {
   return resolved;
 }
 
-function sendFile(res, abs, cacheControl, req) {
+function sendFile(res, abs, cacheControl) {
   const ext = path.extname(abs).toLowerCase();
   const mime = STATIC_MIME[ext];
   if (!mime) { sendJson(res, 404, { error: 'not found' }); return; }
   fs.readFile(abs, (err, data) => {
     if (err) { sendJson(res, 404, { error: 'not found' }); return; }
-    if (!['.js','.css','.html','.json'].includes(ext)) {
-      res.writeHead(200, { 'Content-Type':mime,'Cache-Control':cacheControl || 'no-cache',
-        'X-Content-Type-Options':'nosniff','Content-Security-Policy':CSP });
-      return res.end(data);
-    }
-    const hash = crypto.createHash('sha256').update(data).digest('hex');
-    const version = req && new URL(req.url,'http://localhost').searchParams.get('v');
-    const etag = '"' + hash + '"';
-    if (version === hash.slice(0,16)) cacheControl = 'public, max-age=31536000, immutable';
-    if (req?.headers?.['if-none-match'] === etag) {
-      res.writeHead(304, { ETag:etag, 'Cache-Control':cacheControl || 'no-cache' });
-      return res.end();
-    }
     res.writeHead(200, {
-      ETag:etag,
       'Content-Type': mime,
       'Cache-Control': cacheControl || 'no-cache',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': CSP
+      'Content-Security-Policy': path.basename(abs) === 'learning-analysis-worker.js' ? ANALYSIS_WORKER_CSP : CSP
     });
     res.end(data);
   });
+}
+
+function isListeningRecording(pathname) {
+  return /^\/img\/listening\/(?:exams\/)?[a-z0-9-]+\.mp3$/.test(pathname);
 }
 
 function sendListeningRecording(req, res, abs) {
@@ -132,16 +118,10 @@ function serveStatic(res, pathname, opts) {
   // URL pathname 保留百分号编码，需解码以支持中文文件名；解码失败直接拒绝
   let decoded;
   try { decoded = decodeURIComponent(pathname); } catch (e) { sendJson(res, 400, { error: 'bad request' }); return; }
-  // A Vite game build may target a public mount even on a local preview.
-  decoded = decoded.replace(/^\/english(?:-beta|-dev)?\/world-game\/assets\//,'/world-game/assets/');
   if (decoded.includes('\0')) { sendJson(res, 400, { error: 'bad request' }); return; }
 
-  if (decoded === '/favicon.ico') {
-    sendFile(res, path.join(STATIC_DIRS['/img/'],'icons','favicon.jpg'),'public, max-age=86400');
-    return;
-  }
   if (decoded === '/help.html' || decoded === '/speaking-exam.html' || decoded === '/speaking-review.html') {
-    sendFile(res, path.join(path.dirname(INDEX_FILE), decoded.slice(1)), undefined, opts?.request);
+    sendFile(res, path.join(path.dirname(INDEX_FILE), decoded.slice(1)));
     return;
   }
 
@@ -164,7 +144,7 @@ function serveStatic(res, pathname, opts) {
       });
       return;
     }
-    sendFile(res, INDEX_FILE, undefined, opts?.request); return;
+    sendFile(res, INDEX_FILE); return;
   }
 
   for (const [prefix, root] of Object.entries(STATIC_DIRS)) {
@@ -175,17 +155,13 @@ function serveStatic(res, pathname, opts) {
     }
     const abs = resolveInside(root, decoded.slice(prefix.length));
     if (!abs) { sendJson(res, 404, { error: 'not found' }); return; }
-    if (prefix === '/img/' && /^\/img\/listening\/(?:exams\/)?[a-z0-9-]+\.mp3$/.test(decoded)) {
+    if (isListeningRecording(decoded)) {
       sendListeningRecording(opts?.request, res, abs);
       return;
     }
     // Music URLs include the source file version, so audio can be kept in the
     // browser cache for a long time without serving a stale replacement.
-    const gameAsset = prefix === '/world-game/' && decoded.startsWith('/world-game/assets/');
-    const hashed = gameAsset && /-[a-zA-Z0-9_-]{8,}\.(js|css)$/.test(decoded);
-    const policy = prefix === '/music/' || hashed ? 'public, max-age=31536000, immutable'
-      : gameAsset ? 'public, max-age=3600, must-revalidate' : undefined;
-    sendFile(res, abs, policy, opts?.request);
+    sendFile(res, abs, prefix === '/music/' ? 'public, max-age=31536000, immutable' : undefined);
     return;
   }
   sendJson(res, 404, { error: 'not found' });
@@ -201,10 +177,8 @@ function serveGamePage(res) {
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': CSP
     });
-    const mount = process.env.AI_EN_PUBLIC_BASE || '/';
-    const base = /^\/(?:english(?:-beta|-dev)?\/)?$/.test(mount) ? mount : '/';
-    res.end(html.replace('<head>', '<head><base href="' + base + 'world-game/">'));
+    res.end(html);
   });
 }
 
-module.exports = { serveStatic, serveGamePage, renderPublicIndex };
+module.exports = { serveStatic, serveGamePage, renderPublicIndex, isListeningRecording };

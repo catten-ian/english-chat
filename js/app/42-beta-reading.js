@@ -203,8 +203,8 @@ async function betaReadingStart() {
       sourceLabel ||= 'RSS 时文';
     } else if (source === 'article') {
       article = betaReadingArticle;
-      if (!article) throw new Error('请在文章精读中打开文章，再点击根据本文出题。');
-      sourceLabel = '文章精读';
+      if (!article) throw new Error('请在精读中打开文章，再点击根据本文出题。');
+      sourceLabel = '精读';
     } else {
       const raw = await readingPracticeCallAPI([
         { role: 'system', content: 'Write a coherent, challenging 850–1000 word English current-affairs article in 8–12 paragraphs, with complete sentences and no headings within paragraphs. Avoid invented statistics. Return {"title":"...","paragraphs":["...", "..."]}.' },
@@ -275,7 +275,6 @@ function betaReadingRender(session) {
   questionRoot.innerHTML = seven + (reading.length ? '<section class="reading-comprehension"><h3>阅读理解</h3>' + reading.join('') + '</section>' : '') +
     '<button type="button" class="send-btn" data-action="reading-practice-submit">提交答案</button>' + gamePracticeHistoryMarkup('super-reading');
   session.points = points;
-  if (typeof beginLearningTiming === 'function') beginLearningTiming(session, points.length);
   const update = () => {
     const count = points.filter(point => betaReadingValue(point.number)).length;
     document.getElementById('grSettingsSummary').textContent = source + ' · ' + article.title + ' · 已答 ' + count + '/' + points.length;
@@ -286,16 +285,7 @@ function betaReadingRender(session) {
     });
   };
   articleRoot.oninput = update;
-  articleRoot.onchange = event => {
-    const control = event.target.closest?.('[data-beta-gr]');
-    if (control && (control.value || control.checked)) markLearningResponse(session, Number(control.dataset.betaGr) - 1);
-    update();
-  };
-  questionRoot.oninput = event => {
-    const control = event.target.closest?.('[data-beta-gr]');
-    if (control && (control.value || control.checked)) markLearningResponse(session, Number(control.dataset.betaGr) - 1);
-    update();
-  };
+  questionRoot.oninput = update;
   document.getElementById('grShowChoice').onchange = update;
   document.getElementById('grSettings').open = false;
   document.getElementById('gameReadingResult').textContent = '';
@@ -319,7 +309,6 @@ function betaReadingSubmit() {
       question: original ? original.slice(Math.max(0, start - 100), start) + '____' + original.slice(end, end + 100) : q.q,
       options: q.options, response: q.options ? gamePracticeAnswer(q.options, value === '' ? -1 : Number(value)) : value,
       expected: q.options ? gamePracticeAnswer(q.options, expected) : expected,
-      responseTimeMs: typeof measuredLearningResponseTime === 'function' ? measuredLearningResponseTime(session, number - 1) : null,
       note: [q.explanation, q.evidence].filter(Boolean).join('\n')
     };
   });

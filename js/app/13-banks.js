@@ -116,8 +116,18 @@ const TRANSLATION_BANK = {
     ]
   }
 };
-// 翻译题库"通用混合"（随机从所有分类抽）
 
+function trTimeAgo(ts) {
+  const diff = Date.now() - ts;
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+  if (diff < 86400000 * 7) return Math.floor(diff / 86400000) + ' 天前';
+  const d = new Date(ts);
+  return (d.getMonth() + 1) + '/' + d.getDate();
+}
+
+// 翻译题库"通用混合"（随机从所有分类抽）
 function flattenTrBank() {
   const all = [];
   for (const k of Object.keys(TRANSLATION_BANK)) {

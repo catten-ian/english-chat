@@ -1,5 +1,7 @@
 'use strict';
 
+const { createHash, randomUUID } = require('node:crypto');
+
 const BASE_CORES = Object.freeze({
   sentence: 'en.sent.score', paragraph: 'en.pred.score', scenario: 'en.scne.exam',
   retell: 'en.prtl.exam', picture: 'en.prtl.exam', topic: 'en.prtl.exam'
@@ -46,4 +48,63 @@ function chivoxMockRequest(task) {
   return request;
 }
 
-module.exports = { chivoxCore, chivoxReference, chivoxMockRequest };
+function nativeChivoxUrl(credentials, core) {
+  if (!credentials?.appKey || !credentials?.secretKey || !credentials?.url) return null;
+  try {
+    const url = new URL(credentials.url);
+    if (url.protocol !== 'wss:' || url.username || url.password || url.search || url.hash) return null;
+    url.pathname = url.pathname.replace(/\/+$/, '') + '/' + core;
+    url.searchParams.set('appkey', credentials.appKey);
+    return url;
+  } catch (_) {
+    return null;
+  }
+}
+
+function requestChivoxMock(url, credentials, request, audio) {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(url);
+    let finished = false;
+    const fail = message => finish(Object.assign(new Error(message), { publicMessage: message }));
+    const finish = (error, payload) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      try { socket.close(); } catch (_) {}
+      if (error) reject(error);
+      else resolve(payload);
+    };
+    const timer = setTimeout(() => fail('驰声原生考试评测超时'), 50000);
+    const send = payload => socket.send(JSON.stringify(payload));
+    socket.addEventListener('open', () => {
+      try {
+        const timestamp = String(Date.now());
+        const app = {
+          applicationId: credentials.appKey, timestamp, alg: 'sha256',
+          sig: createHash('sha256').update(credentials.appKey + timestamp + credentials.secretKey).digest('hex')
+        };
+        send({ cmd: 'connect', param: { app } });
+        send({ cmd: 'start', param: {
+          app, request: { ...request, tokenId: randomUUID() },
+          audio: { audioType: 'mp3', sampleRate: 16000, sampleBytes: 2, channel: 1 }
+        } });
+        for (let i = 0; i < audio.length; i += 4096) socket.send(audio.subarray(i, i + 4096));
+        // The native WebSocket contract ends the stream with an empty binary
+        // frame. The REST compatibility endpoint has no equivalent.
+        socket.send(Buffer.alloc(0));
+      } catch (_) { fail('驰声原生考试录音发送失败'); }
+    }, { once: true });
+    socket.addEventListener('message', ({ data }) => {
+      try {
+        const payload = JSON.parse(data);
+        const code = Number(payload.errId || payload.result?.errId || payload.error?.code);
+        if (Number.isInteger(code) && code !== 0) return fail('驰声原生考试评测返回错误（' + code + '）');
+        if ([1, '1', true, 'true'].includes(payload.eof)) finish(null, payload);
+      } catch (_) { fail('驰声原生考试评测返回格式有误'); }
+    });
+    socket.addEventListener('error', () => fail('无法连接驰声原生考试评测服务'));
+    socket.addEventListener('close', () => fail('驰声原生考试连接在返回成绩前结束'));
+  });
+}
+
+module.exports = { chivoxCore, chivoxReference, chivoxMockRequest, nativeChivoxUrl, requestChivoxMock };

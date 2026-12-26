@@ -1,21 +1,10 @@
 /* Shanghai speaking paper groups, task metadata and original audio ranges. */
 'use strict';
 
-function speakingAppVersion(url = location) {
-  const mount = /^\/english-(dev|beta|old)\//.exec(url.pathname);
-  const version = new URLSearchParams(url.search).get('version');
-  return mount?.[1] || (['dev', 'beta', 'old'].includes(version) ? version : 'stable');
-}
-
 // Keep the speaking renderer independent from the question-bank module.  The
 // imported Shanghai papers use this marker for inline figures, and speaking
 // tasks must still be constructible when the bank module is a versioned build.
 const SPEAKING_EXAM_IMAGE_MARKER = /\[\[exam-image:([a-f0-9]{16}\.(?:png|jpe?g|webp|gif))\]\]/g;
-
-function speakingReferenceAnswers(task) {
-  const answers = task?.referenceAnswers || task?.references;
-  return Array.isArray(answers) ? answers.filter(answer => typeof answer === 'string' && answer.trim()) : [];
-}
 
 // Boundaries in the original Baoshan MP3, shared by the exam and report.
 // Cuts are in silence. Section B material includes both readings.
@@ -77,11 +66,12 @@ const PUDONG_SPEAKING_TITLE = '2026 一模 · 浦东新区';
 const PUDONG_SPEAKING_HISTORY_ID = 'speaking-paper:' + encodeURIComponent(PUDONG_SPEAKING_TITLE);
 
 function examListeningCues(exam) {
-  return exam ? legacyListeningById[exam.id] || null : null;
+  return exam ? legacyListeningById[exam.id] || exam.cues || null : null;
 }
 
 function examListeningForPaper(listeningPapers, paperId) {
   const ids = new Map([
+    ['speaking-paper:' + encodeURIComponent('2026 二模 · 徐汇'), 'sh-exam:listening:55413588526b19d9'],
     ['speaking-paper:' + encodeURIComponent('2026 一模 · 宝山'), 'sh-exam:listening:4be7cadb24e36781'],
     ['speaking-paper:' + encodeURIComponent('2026 一模 · 奉贤'), 'sh-exam:listening:329006f9d06f2b8d'],
     [PUDONG_SPEAKING_HISTORY_ID, 'sh-exam:listening:b4cafa1b3865a9f7'],
@@ -331,14 +321,6 @@ function speakingTasks(group) {
   });
 }
 
-function speakingTaskForExercise(groups, exerciseId) {
-  if (typeof exerciseId !== 'string') return null;
-  const group = groups.find(entry => exerciseId === entry.id || exerciseId.startsWith(entry.id + ':'));
-  if (!group) return null;
-  const tasks = speakingTasks(group);
-  return tasks.find(task => task.id === exerciseId) || (group.id === exerciseId ? tasks[0] : null);
-}
-
 function speakingPaperGroups(groups) {
   const map = new Map();
   for (const group of groups || []) {
@@ -402,6 +384,19 @@ function speakingPracticeSources(groups, section) {
   return [...sources.values()];
 }
 
+// A direct click in the question bank picks a section, not a whole paper.
+// Update all picker coordinates so saved defaults cannot reopen another test.
+function selectSpeakingPracticeGroup(group) {
+  const source = speakingPracticeSources([group], group.speakingSection)[0];
+  const paper = source?.papers[0];
+  if (!paper?.tasks.length) return;
+  setSetting('speakingPracticeMode', 'practice');
+  setSetting('questionGameSpeakingSection', group.speakingSection);
+  setSetting('qgSpeakingSource', source.id);
+  setSetting('qgSpeakingPracticePaper', paper.id);
+  setSetting('questionGameSpeakingTask', paper.tasks[0].id);
+}
+
 function speakingQuestionFilter(tasks, history, range, expression) {
   let pattern;
   try {
@@ -460,8 +455,10 @@ function speakingPaperTasks(groups, paperId = '') {
   const paperGroups = speakingPaperGroups(groups);
   const selected = speakingPaperRecordGroup(groups, paperId) ||
     paperGroups.find(item => /宝山/.test(item.title) && item.groups.some(group => group.speakingSection === 'F')) ||
-    paperGroups[0];
-  if (!selected) return [];
+    paperGroups.find(item => !item.groups.some(group => group.practiceOnly));
+  // Partial source papers and those requiring on-demand synthesis belong only
+  // in the section picker. Never charge for speech while preloading a mock.
+  if (!selected || selected.groups.some(group => group.practiceOnly)) return [];
   const tasks = [...selected.groups]
     .sort((a, b) => String(a.title).localeCompare(String(b.title), 'zh-CN'))
     .flatMap(group => speakingTasks(group));
@@ -469,7 +466,7 @@ function speakingPaperTasks(groups, paperId = '') {
 }
 
 function speakingPaperSelectMarkup(groups, selectedId, action = 'speaking-paper-selection') {
-  const papers = speakingPaperGroups(groups);
+  const papers = speakingPaperGroups(groups).filter(item => !item.groups.some(group => group.practiceOnly));
   return '<label>整套试卷 <select data-action="' + action + '" aria-label="整套试卷"' +
     (papers.length ? '' : ' disabled') + '>' + papers.map(paper => {
       const available = speakingPaperTasks(groups, paper.id).length > 0;
