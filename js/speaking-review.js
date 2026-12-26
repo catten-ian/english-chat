@@ -1,7 +1,7 @@
 'use strict';
 
 function speakingReportVersion() {
-  return new URLSearchParams(location.search).get('version') === 'dev' || location.pathname.startsWith('/english-dev/') ? 'dev' : 'beta';
+  return speakingAppVersion();
 }
 
 function reportListeningEvidence(quote, transcript) {
@@ -41,7 +41,8 @@ const SPEAKING_REPORT_ANALYSIS_SCHEMA = 1;
 
 function speakingReportAppUrl(id) {
   const version = speakingReportVersion();
-  const url = new URL(/^(www\.)?catten\.cyou$/.test(location.hostname) ? '/english-' + version + '/' : 'index.html', document.baseURI);
+  const mount = version === 'stable' ? '/english/' : '/english-' + version + '/';
+  const url = new URL(/^(www\.)?catten\.cyou$/.test(location.hostname) ? mount : 'index.html', document.baseURI);
   url.searchParams.set('version', version);
   url.hash = id ? 'speaking-report/' + encodeURIComponent(id) : 'speaking';
   return url.href;
@@ -612,13 +613,16 @@ function mountSpeakingReport(root, options = {}) {
   }
 
   async function addVocab(word, meaning, context = '', direction = 'word-to-meaning') {
-    const value = String(word || '').trim().replace(/\s+/g, ' ');
+    const original = String(word || '').trim().replace(/\s+/g, ' ');
+    const savedContext = context || findContext(original);
+    const enabled = readSetting('vocabAutoLemma',serverSettings?.vocabAutoLemma ?? true);
+    const value = typeof normalizeVocabLemma === 'function'
+      ? normalizeVocabLemma(original,savedContext,enabled) : original;
     if (!vocabWritable) return 'unavailable';
     if (!value || value.length > 120 || !active() || !isAuthed()) return 'invalid';
     const rows = typeof getVocab === 'function' ? getVocab() : [];
     const existing = rows.find(item => item.word.toLowerCase() === value.toLowerCase());
     const translation = String(meaning || '').trim();
-    const savedContext = context || findContext(value);
     const cardDirection = direction === 'meaning-to-word' ? 'meaning-to-word' : 'word-to-meaning';
     const senseDirection = cardDirection === 'meaning-to-word' ? 'zh2en' : 'en2zh';
     if (existing) {
@@ -806,7 +810,7 @@ function mountSpeakingReport(root, options = {}) {
       const meaning = String(item.meaning || '').trim();
       region.innerHTML = '<h4>' + escapeHtml(w) + '</h4><p>' + escapeHtml(meaning) + '</p>' +
         (item.example ? '<p>' + escapeHtml(item.example) + '</p>' : '') +
-        '<button type="button" data-add-vocab="' + escapeHtml(w) + '" data-meaning="' + escapeHtml(meaning) + '">加入主应用生词本</button>';
+        '<button type="button" data-add-vocab="' + escapeHtml(word) + '" data-meaning="' + escapeHtml(meaning) + '">加入主应用生词本</button>';
     } catch (error) { if (active()) region.textContent = error.message || '查词失败，请重试。'; }
   }
 
@@ -859,7 +863,11 @@ function mountSpeakingReport(root, options = {}) {
     const load = async path => {
       const response = await apiFetch(path, { headers: authHeaders(), signal: requestSignal(15000) });
       if (!response.ok) throw new Error('无法载入答题报告（HTTP ' + response.status + '）。请重新登录后重试。');
-      return response.json();
+      const data = await response.json();
+      if (path === '/api/db/vocab' && active() && typeof rememberCollectionRevision === 'function') {
+        rememberCollectionRevision(owner,'vocab',response);
+      }
+      return data;
     };
     const [user, settings] = await Promise.all([
       options.embedded ? Promise.resolve({ username: owner }) : load('/api/auth/me'),
@@ -881,9 +889,8 @@ function mountSpeakingReport(root, options = {}) {
       const cachedBefore = localStorage.getItem('ai_en_vocab');
       void load('/api/db/vocab').then(words => {
         if (!active()) return;
-        if (localStorage.getItem('ai_en_vocab') === cachedBefore) {
-          localStorage.setItem('ai_en_vocab', JSON.stringify(Array.isArray(words) ? words : []));
-        }
+        if (localStorage.getItem('ai_en_vocab') !== cachedBefore) return;
+        localStorage.setItem('ai_en_vocab', JSON.stringify(Array.isArray(words) ? words : []));
         vocabWritable = true;
         refreshVocab();
         if (currentRun && selectedTab === 'vocabulary') renderTab();

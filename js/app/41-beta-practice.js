@@ -5,7 +5,7 @@
 
 function betaPracticeEnabled() {
   const url = new URL(location.href);
-  return url.searchParams.get('version') === 'beta' || /^\/english-beta(?:\/|$)/.test(url.pathname);
+  return url.searchParams.get('version') !== 'old' && !/^\/english-old(?:\/|$)/.test(url.pathname);
 }
 
 const BETA_DRAFT_KEY = 'betaPracticeDrafts';

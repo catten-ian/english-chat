@@ -479,4 +479,3 @@ new MutationObserver(changes => {
   }
   if (targets.size) requestAnimationFrame(() => targets.forEach(traceLines));
 }).observe(letters,{childList:true,subtree:true,characterData:true});
-

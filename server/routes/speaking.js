@@ -75,14 +75,14 @@ async function score(req, res) {
       if (!validRefs(body.examReferences)) return fail(400, '口语考卷参考格式有误');
       task.examReferences = body.examReferences.map(ref => ref.trim());
     }
-    if ((kind === 'retell' || kind === 'topic') && body.iseReference !== undefined) {
+    if ((['retell', 'topic', 'picture'].includes(kind)) && body.iseReference !== undefined) {
       const { topic, references: variants, keypoints } = body.iseReference || {};
       const validLines = lines => Array.isArray(lines) && lines.length > 0 && lines.length <= 12 &&
         lines.every(line => typeof line === 'string' && line.trim() && line.length <= 1500);
-      if (!validLines(variants) || (kind === 'retell' && (!validLines(keypoints) || !validLines([topic])))) {
+      if ((kind === 'retell' && (!validLines(variants) || !validLines(keypoints) || !validLines([topic]))) || (kind === 'topic' && !validLines(variants)) || (kind === 'picture' && !validLines(keypoints))) {
         return fail(400, '讯飞口语参考格式有误');
       }
-      task.iseReference = kind === 'retell' ? { topic, references: variants, keypoints } : { references: variants };
+      task.iseReference = kind === 'retell' ? { topic, references: variants, keypoints } : kind === 'picture' ? { keypoints } : { references: variants };
     }
     const wav = Buffer.from(encoded, 'base64');
     if (!validRecording(wav)) return fail(422, '录音太短、格式不符或声音太小，请试听后重录');

@@ -685,4 +685,3 @@ test('超长历史缩减时保留本次指令、完整材料和作答，不改�
   assert.equal(compact.selectedMaterials[0].content.length, 9000);
   assert.equal(input.conversationHistory.length, 10);
 });
-

@@ -30,6 +30,8 @@
 
 <link rel="stylesheet" href="css/beta-appearance.css?v=7a1a5d3db18bf691">
 <script defer src="js/beta-appearance.js?v=9f2cfdc496e77262"></script>
+<link rel="stylesheet" href="css/review.css?v=e782c89d89035f04">
+<script defer src="js/review-shell.js?v=385e2f790a69951f"></script>
 </head>
 
 <body><div class="header">
@@ -404,7 +406,9 @@
           <div id="practiceStats"></div>
 
           <div class="pm-actions">
-            <button class="a-btn primary" data-action="start-web-review">✅ 开始网页复习</button>
+            <button class="a-btn primary" data-action="start-web-review">开始网页复习</button>
+            <button class="a-btn" data-action="browse-review-cards">浏览卡片</button>
+            <button class="a-btn" data-action="open-review-options">排程设置</button>
             <button class="a-btn" data-action="push-all-anki">📚 一键同步到 Anki</button>
             <button class="a-btn ghost" data-action="anki-sync">🔄 拉取复习数据</button>
             <button class="a-btn ghost" data-action="toggle-anki">⚙️ 切换自动添加</button>
@@ -827,7 +831,7 @@
 
         <button class="game-tab" data-game="translation" data-action="switch-game-tab">🌐 翻译</button>
 
-        <button class="game-tab" data-game="wordle" data-action="switch-game-tab">🟩 Wordle</button><button class="game-tab" data-game="super-reading" data-action="switch-game-tab">📚 超级阅读</button><button class="game-tab" data-game="lie-detector" data-action="switch-game-tab">🕵️ Lie Detector</button><button class="game-tab" data-game="emergency-command" data-action="switch-game-tab">🚨 Emergency Command</button><button class="game-tab" data-game="teach-human" data-action="switch-game-tab">🤖 Teach Me Human</button><button class="game-tab" id="gameSummaryTab" data-game="summary" data-action="switch-game-tab" style="display:none">✍️ Summary</button>
+        <button class="game-tab" data-game="wordle" data-action="switch-game-tab">🟩 Wordle</button><button class="game-tab" data-game="super-reading" data-action="switch-game-tab">📚 超级阅读</button><button class="game-tab" id="gameSummaryTab" data-game="summary" data-action="switch-game-tab" style="display:none">✍️ Summary</button>
 
         <label class="game-tab-select-wrap" hidden><span class="sr-only">选择练习类型</span><select id="gameTabSelect" class="game-tab-select" data-action="switch-game-select" aria-label="选择练习类型"></select></label>
 
@@ -851,15 +855,6 @@
 
       <!-- Charade -->
 
-      <section class="game-module language-game-area" id="lie-detectorArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
-        <div class="language-game-shell"><div class="language-game-heading"><div><span class="language-game-kicker">CASE FILE</span><h2>Who Is Lying?</h2><p>Question the suspects in English, then decide when you have enough evidence.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="lie-detector">New case</button></div><div id="lie-detectorContent" class="language-game-content"></div></div>
-      </section>
-      <section class="game-module language-game-area" id="emergency-commandArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
-        <div class="language-game-shell"><div class="language-game-heading"><div><span class="language-game-kicker">DISPATCH</span><h2>Emergency Command Center</h2><p>Coordinate the response in English. Choose text or a full-session voice connection.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="emergency-command">New incident</button></div><div id="emergency-commandContent" class="language-game-content"></div></div>
-      </section>
-      <section class="game-module language-game-area" id="teach-humanArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
-        <div class="language-game-shell"><div class="language-game-heading"><div><span class="language-game-kicker">CONCEPT LAB</span><h2>Teach Me Human</h2><p>Explain a human concept in precise English and handle the robot's follow-up questions.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="teach-human">New concept</button></div><div id="teach-humanContent" class="language-game-content"></div></div>
-      </section>
       <div class="game-module" id="charadeArea" style="display:flex;flex-direction:column;flex:1;min-height:0">
 
         <div class="charade-config" style="padding:12px 16px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -1288,11 +1283,15 @@
 
   <div class="tip-body">
 
-    <div class="meaning" id="tipMeaning"><span class="loading">翻译中\.\.\.</span></div>
+    <div class="meaning" id="tipMeaning"></div>
+    <label id="tipLemma" hidden><input type="checkbox" id="tipUseLemma"> 收录为 <strong></strong></label>
 
     <div class="tip-actions">
 
+      <button class="tip-translate" id="tipTranslate" data-action="translate-selection">划词翻译</button>
+
       <button class="tip-add" id="tipAdd" data-action="add-from-tip">加入生词本</button>
+      <button class="tip-note" id="tipNote" data-action="note-from-tip" hidden>加笔记</button>
 
       <button class="tip-close" data-action="hide-tip">关闭</button>
 
@@ -1308,9 +1307,9 @@
 
 <script src="vendor/katex/katex.min.js?v=e6bfe5deebd4c7cc"></script>
 
-<script src="js/config.js?v=2d44e1604b712f64"></script>
+<script src="js/config.js?v=3b44ca89d59a1e1d"></script>
 
-<script src="js/tavern-card.js?v=6ecbee20c42c8cfd"></script>
+<script src="js/tavern-card.js?v=e258dcfc327dfbc4"></script>
 
 <script src="js/shgaoka_bank.js?v=6ed628c927a267ca"></script>
 <script src="js/shanghai-practice-bank.js?v=54af16887dcc009e"></script>
@@ -1365,8 +1364,6 @@
 <script src="js/listening-bank.js?v=50f3b3ed027af72c"></script>
 <script src="js/app/39-question-banks.js?v=197bf0466ed6024a"></script>
 <script src="js/app/40-game-practice-history.js?v=552610929d93d75d"></script>
-<link rel="stylesheet" href="css/language-games.css?v=1">
-<script src="js/language-games.js?v=1"></script>
 <script src="js/app/41-beta-practice.js?v=ebbc84ce5394fe07"></script>
 <script src="js/app/42-beta-reading.js?v=c1145d38f6ef8997"></script>
 <script src="js/beta-reading-bank.js?v=c8df57c3a06faa32"></script>
@@ -1414,7 +1411,9 @@
 <script src="js/app/79-smart-learning-sets.js?v=96342958233b88f4"></script>
 <script src="js/app/80-smart-learning-framework.js?v=50fa68546992019a"></script>
 <script src="js/app/81-smart-learning-analysis-limits.js?v=1"></script>
-<script src="js/app/82-fsrs-dashboard.js?v=1"></script>
+<script type="module" src="js/cards/vocabulary.js?v=a2bfc15dbdafb2ae"></script>
+<script type="module" src="js/cards/translation.js?v=bb67e50e649546a9"></script>
+<script type="module" src="js/cards/reading.js?v=5762baf7af24efae"></script>
 
 
 

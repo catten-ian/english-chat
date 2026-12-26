@@ -7,20 +7,30 @@
 /* ---------- Settings persistence ---------- */
 function getSetting(key, def) {
   try {
-    const k = 'ai_en_setting_' + key;
-    const value = JSON.parse(typeof readAccountCache === 'function' ? readAccountCache(k) : localStorage.getItem(k));
-    return value === null ? def : value;
-  } catch (e) { return def; }
+    if (typeof readSettingQuotaFallback === 'function') {
+      const fallback = readSettingQuotaFallback(key);
+      if (fallback.found) return fallback.value == null ? def : fallback.value;
+    }
+    const storageKey = 'ai_en_setting_' + key;
+    const raw = typeof readLocalCache === 'function' ? readLocalCache(storageKey) : localStorage.getItem(storageKey);
+    const v = JSON.parse(raw);
+    return v === null ? def : v;
+  } catch(e) {
+    try {
+      const fallback = readSettingQuotaFallback(key);
+      return fallback.found && fallback.value != null ? fallback.value : def;
+    } catch (_) { return def; }
+  }
 }
 function setSetting(key, val) {
-  const k = 'ai_en_setting_' + key;
-  const raw = JSON.stringify(val);
-  if (typeof writeAccountCache === 'function') {
-    if (!writeAccountCache(k, raw)) return;
-  } else localStorage.setItem(k, raw);
+  const serialized = JSON.stringify(val);
+  const stored = typeof writeSettingWithQuotaRecovery === 'function'
+    ? writeSettingWithQuotaRecovery(key, serialized)
+    : (localStorage.setItem('ai_en_setting_' + key, serialized), true);
   // 只存在本地的偏好（翻译历史/查词历史/自定义题库等）随 settings 快照上传，
   // 否则登出清缓存即永久丢失。白名单与抑制逻辑见 js/storage.js。
-  if (typeof syncSettingToServer === 'function') syncSettingToServer(key);
+  if (typeof syncSettingToServer === 'function') syncSettingToServer(key, serialized, !stored);
+  return stored;
 }
 
 function toggleAnki() {
@@ -597,8 +607,13 @@ function resumeConversation(convId) {
 
 /* ---------- Conversation Sidebar ---------- */
 function toggleSidebar() {
+  if (document.documentElement.classList.contains('beta-workspace-ready') && !isMobile()) return;
   sidebarOpen = !sidebarOpen;
   const sb = document.getElementById('sidebar');
+  if (isMobile() && sidebarOpen && document.documentElement.classList.contains('beta-workspace-ready')) {
+    document.documentElement.dataset.betaSidebarMode = 'fixed';
+    try { localStorage.setItem('ai_en_beta_sidebar_mode', 'fixed'); } catch (e) {}
+  }
   hideTip();
   sb.classList.toggle('open', sidebarOpen);
   document.body.classList.toggle('drawer-open', isMobile() && sidebarOpen);
@@ -617,6 +632,9 @@ function toggleSidebar() {
   }
   syncDrawerBackdrop();
   document.querySelector('.main-area').style.marginLeft = sidebarOpen ? '0' : '0';
+  if (document.documentElement.classList.contains('beta-workspace-ready') && sidebarOpen) {
+    requestAnimationFrame(() => document.getElementById('betaWorkspaceHeading')?.focus({ preventScroll: true }));
+  }
 }
 
 /* 侧栏初始状态：记住用户上次选择；未选择时大屏（≥1440px）默认展开 */
@@ -625,7 +643,11 @@ function applySidebarPreference() {
   let saved = null;
   try { saved = localStorage.getItem('ai_en_sidebar_open'); } catch (e) {}
   const desktop = window.innerWidth >= 1440;
-  sidebarOpen = document.documentElement.dataset.betaLayout !== 'book' && (saved !== null ? saved === '1' : desktop);
+  const workspace = document.documentElement.classList.contains('beta-workspace-ready');
+  const workspaceMode = workspace ? document.documentElement.dataset.betaSidebarMode : '';
+  sidebarOpen = workspace
+    ? workspaceMode !== 'closed'
+    : (document.documentElement.dataset.betaLayout !== 'book' && (saved !== null ? saved === '1' : desktop));
   const sb = document.getElementById('sidebar');
   const btn = document.getElementById('sidebarToggle');
   if (sb) sb.classList.toggle('open', sidebarOpen);

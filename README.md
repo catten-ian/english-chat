@@ -71,7 +71,7 @@ npm start               # 等价于 node server.js，http://localhost:8091
 
 > ⚠️ `.bat` 文件必须是 **CRLF** 换行。仓库根已加 `.gitattributes`（`*.bat text eol=crlf`）强制 checkout 为 CRLF——LF 换行的 bat 会被 `cmd.exe` 误解析，表现为 `'xxx' 不是内部或外部命令`。脚本内部用 `ping -n` 而非 `timeout` 做延时，因为 `timeout` 需要控制台输入句柄，被重定向或由其它进程调起时会报 `Input redirection is not supported`。
 
-> 需要 **Node 22.5+**（使用内置 `node:sqlite`）。需要在 `ai-english-chat/.env` 中配置 `MINIMAX_API_KEY` 和 `ELEVEN_API_KEY` 才能使用 AI 对话和语音朗读功能。
+> 需要 **Node 24+**（`node:sqlite` 与本地 FSRS-7 依赖 `ts-fsrs`）。首次运行前执行 `npm ci`。需要在 `ai-english-chat/.env` 中配置 `MINIMAX_API_KEY` 和 `ELEVEN_API_KEY` 才能使用 AI 对话和语音朗读功能。
 
 停止服务请在后端窗口按 `Ctrl+C`：会触发优雅关闭（停止接收新连接 → 等待在途请求 → WAL 并回主库 → 关闭数据库）。
 
@@ -142,7 +142,7 @@ npm run check           # 单独跑语法检查（server.js + server/**/*.js + j
 ai-english-chat/
 ├── index.html           # 主页面
 ├── server.js            # 后端入口（node server.js [port]，实现拆分到 server/）
-├── server/              # 后端模块（零依赖，Node 22.5+）
+├── server/              # 后端模块（Node 24+）
 │   ├── app.js           # HTTP 组装：路由分发 + 生命周期 + 监听
 │   ├── config.js        # 路径 / 常量 / env 密钥 / Anki·静态白名单
 │   ├── db.js            # SQLite 连接（WAL）+ 题库播种
@@ -157,7 +157,7 @@ ai-english-chat/
 ├── .env                 # 密钥（gitignored）
 ├── css/
 │   └── style.css        # 样式
-├── package.json         # engines.node >=22.5 + start/test/check 脚本（零第三方依赖）
+├── package.json         # Node 24+；含 ts-fsrs 依赖及 start/test/check 脚本
 ├── js/
 │   ├── app/             # 主应用逻辑，按领域拆分为 23 个切片（原单体 app.js，约 8200 行）
 │   │   ├── 01-core.js        # 全局状态、工具函数、Markdown 渲染、系统提示词、callAPI

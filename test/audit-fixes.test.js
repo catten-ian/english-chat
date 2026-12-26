@@ -279,7 +279,7 @@ describe('登出清缓存覆盖全部用户态键', () => {
     }
     // setSetting 必须真的调用同步钩子，否则白名单是死的
     const chat = fs.readFileSync(path.join(APP_DIR, 'js/app/07-chat-actions.js'), 'utf8');
-    assert.match(chat, /syncSettingToServer\(key\)/, 'setSetting 未接入同步钩子');
+    assert.match(chat, /syncSettingToServer\(key(?:, serialized, !stored)?\)/, 'setSetting 未接入同步钩子');
   });
 });
 

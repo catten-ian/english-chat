@@ -60,8 +60,38 @@ function saveTranslationRecord(rec) {
 }
 
 function retryTranslationGrade(id) {
-  const submission = trFeedbackItems.find(item => item.id === id && item.status === 'error');
+  let submission = trFeedbackItems.find(item => item.id === id && item.status === 'error');
+  if (!submission) {
+    const history = getSetting('trHistory', []);
+    const record = Array.isArray(history) && history.find(item => item && item.id === id &&
+      item.action === 'submit' && (item.status === 'error' || item.score === '错误'));
+    if (record) {
+      const bankItem = record.catKey && Number.isInteger(record.catIdx)
+        ? TRANSLATION_BANK[record.catKey]?.items?.[record.catIdx]
+        : null;
+      const matchedBankItem = bankItem?.zh === record.question ? bankItem :
+        Object.values(TRANSLATION_BANK).flatMap(category => category?.items || []).find(item => item?.zh === record.question);
+      const words = Array.isArray(record.words) ? record.words :
+        (matchedBankItem?.words || matchedBankItem?.q_words || []);
+      let ruleVersion = record.ruleVersion;
+      if (!['standard', 'gaokao', 'legacy'].includes(ruleVersion)) {
+        const categoryLabel = TRANSLATION_BANK[record.catKey]?.label || record.catKey || '';
+        ruleVersion = getSetting('translationRuleVersion', null);
+        if (!['standard', 'gaokao', 'legacy'].includes(ruleVersion)) {
+          ruleVersion = /上海.*(?:高考|一模|二模|三模|模考)/i.test(String(categoryLabel)) ? 'gaokao' : 'standard';
+        }
+      }
+      submission = {
+        id: record.id, question: record.question, ref: record.ref || '', userAnswer: record.userAnswer || '',
+        words: [...words], catKey: record.catKey || null, catIdx: Number.isInteger(record.catIdx) ? record.catIdx : null,
+        ruleVersion, title: String(record.question).substring(0, 20) + '...',
+        submittedAt: Number(record.submittedAt || record.t) || Date.now(), status: 'error', html: ''
+      };
+      trFeedbackItems.push(submission);
+    }
+  }
   if (!submission) { toastMsg('当前页面已没有可重试的评分任务，请从历史记录重新提交'); return; }
+  trFeedbackPage = trFeedbackItems.indexOf(submission);
   gradeTranslationSubmission(submission).catch(() => {});
 }
 
@@ -172,7 +202,7 @@ async function gradeTranslationSubmission(submission) {
   submission.error = '';
   submission.html = '';
   submission.progress = '';
-  saveTranslationRecord({ id: submission.id, question: submission.question, ref: submission.ref, userAnswer: submission.userAnswer, score: '评分中', feedback: '', feedbackHtml: '', action: 'submit', t: submission.submittedAt, catKey: submission.catKey, catIdx: submission.catIdx, status: 'pending' });
+  saveTranslationRecord({ id: submission.id, question: submission.question, ref: submission.ref, userAnswer: submission.userAnswer, words: submission.words, ruleVersion: submission.ruleVersion, submittedAt: submission.submittedAt, score: '评分中', feedback: '', feedbackHtml: '', action: 'submit', t: submission.submittedAt, catKey: submission.catKey, catIdx: submission.catIdx, status: 'pending' });
   renderTranslateHistory();
   if (trFeedbackItems[trFeedbackPage] === submission) renderTranslationFeedbackPager(false);
   try {
@@ -210,6 +240,17 @@ async function gradeTranslationSubmission(submission) {
     submission.obj = obj;
     submission.html = buildTranslationFeedbackHtml(submission, obj);
     const score = obj.score;
+    // Link only explicit bank concepts. A whole-sentence score is not a
+    // reliable label for every word in the sentence.
+    if (submission.catKey && Number.isInteger(submission.catIdx) &&
+        typeof nativeSchedulerAdapter !== 'undefined' && nativeSchedulerAdapter?.recordLearning) {
+      const concept = 'translation:' + submission.catKey + ':' + submission.catIdx;
+      nativeSchedulerAdapter.recordLearning({
+        event_id: 'translation:' + submission.id + ':' + submission.submittedAt,
+        concept_id: concept, source: 'translation', ability: 'production',
+        success: parseFloat(score) === 10
+      }).catch(() => {});
+    }
     saveTranslationRecord({ id: submission.id, question: submission.question, ref: submission.ref, userAnswer: submission.userAnswer, score, feedback: obj.errors.length ? obj.errors.join(' · ') : obj.better_translation, feedbackHtml: submission.html, action: 'submit', t: submission.submittedAt, catKey: submission.catKey, catIdx: submission.catIdx, status: submission.status });
     trUpdateQuestionStat(submission.catKey, submission.catIdx, { submissionId: submission.id, question: submission.question, userAnswer: submission.userAnswer, score, feedback: submission.html, t: submission.submittedAt });
     if (obj.segments.length) submission.segments = obj.segments;

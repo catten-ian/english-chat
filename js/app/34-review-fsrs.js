@@ -13,7 +13,8 @@ function prefersNativeSchedulerMode() {
   try {
     const preference = localStorage.getItem(NATIVE_SCHEDULER_MODE_KEY);
     const prefersWebScheduler = typeof BACKEND_URL === 'string' && ['/api-dev', '/api-beta'].includes(BACKEND_URL);
-    return preference === '1' || (prefersWebScheduler && preference !== '0');
+    const stable = typeof location !== 'undefined' && /^(www\.)?catten\.cyou$/.test(location.hostname) && BACKEND_URL === '';
+    return preference === '1' || ((stable || prefersWebScheduler) && preference !== '0');
   } catch (_) { return false; }
 }
 
@@ -129,13 +130,25 @@ async function webReviewCommitNative(rating) {
   try {
     let pending = st.nativePendingEvent;
     if (!pending || pending.cardId !== cardId || pending.rating !== rating) {
-      pending = st.nativePendingEvent = { cardId, rating, eventId: webReviewNativeEventId() };
+      pending = st.nativePendingEvent = { cardId, rating, eventId: webReviewNativeEventId(),
+        ms: st.responseTimer?.elapsed ?? (st.responseTimer ? webReviewResponseTimeMs(st) : null) };
     }
     const payload = { rating, event_id: pending.eventId };
-    if (st.questionStartedAt) payload.response_ms = Math.max(0, Date.now() - st.questionStartedAt);
+    if (Number.isFinite(pending.ms)) payload.response_time_ms = pending.ms;
     const version = card.expected_version ?? card.version ?? card.card_version;
     if (version !== undefined && version !== null) payload.expected_version = version;
-    await nativeSchedulerAnswer(cardId, payload);
+    if (Number.isInteger(st.scheduleRevision)) payload.schedule_revision = st.scheduleRevision;
+    const answer = await nativeSchedulerAnswer(cardId, payload);
+    if (st !== webReviewState) return;
+    if (answer?.data?.review?.leeched) {
+      toastMsg(answer.data.card.suspended ? '此卡已标记为难卡并暂停，可在卡片浏览器恢复' : '此卡已标记为难卡');
+      if (card.note_id) for (const sibling of st.nativeCards) {
+        if (sibling.id !== card.id && sibling.note_id === card.note_id && !sibling.tags?.includes('leech')) {
+          sibling.tags = answer.data.card.tags;
+          if (!card.tags?.includes('leech')) sibling.version++;
+        }
+      }
+    }
     st.nativeReviewed[cardId] = { rating, label: labels[rating] || '已记录' };
     if (st.judgedCorrect === true || (st.selfGraded && rating >= 3)) st.correct++;
     if (st.queueStats) {
@@ -151,7 +164,23 @@ async function webReviewCommitNative(rating) {
     fetchNextWebReviewCard();
   } catch (e) {
     st.committing = false;
+    if (st !== webReviewState) return;
     dbg('NATIVE_SCHEDULER_ANSWER', e.message);
+    if (e.status === 409 || e.code === 'conflict') {
+      toastMsg('卡片已被其他窗口更新，正在刷新队列');
+      try {
+        const response = await nativeSchedulerDueCards({ limit: st.total || 2000 });
+        if (st !== webReviewState) return;
+        st.nativeCards = Array.isArray(response?.data) ? response.data : [];
+        st.nativeIndex = -1;
+        st.nativePendingEvent = null;
+        st.queueStats = webReviewQueueCounts(st.nativeCards);
+        fetchNextWebReviewCard();
+        return;
+      } catch (refreshError) {
+        e = refreshError;
+      }
+    }
     const modal = document.getElementById('ankiReviewModal');
     const res = modal && modal.querySelector('#wrResult');
     if (res) {

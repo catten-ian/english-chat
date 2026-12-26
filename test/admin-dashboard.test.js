@@ -88,3 +88,24 @@ test('admin dashboard stays protected from ordinary users', () => {
   assert.equal(result.status, 403);
   assert.equal(result.body.error, 'admin required');
 });
+
+
+test('release records prefer channel-local history and retain detailed notes and commit', () => {
+  const source = fs.readFileSync(path.join(BASE, 'server/routes/admin.js'), 'utf8');
+  const body = source.slice(source.indexOf('function releaseHistory()'), source.indexOf('function readSpeakingBankReport()'));
+  const local = path.join(BASE, 'release-history.json');
+  const note = '发布说明'.repeat(100);
+  const files = new Map([
+    [local, JSON.stringify([{version:'dev-release',status:'active',channel:'dev',commit:'a'.repeat(40),note}])],
+    [path.join(DATA_DIR,'release-history.json'), JSON.stringify([{version:'shared-old'}])]
+  ]);
+  const history = vm.runInNewContext(body + '\nreleaseHistory;', {
+    BASE, DATA_DIR, path, fs: {existsSync:file=>files.has(file), readFileSync:file=>files.get(file)}
+  });
+  assert.equal(history()[0].version, 'dev-release');
+  assert.equal(history()[0].channel, 'dev');
+  assert.equal(history()[0].commit, 'a'.repeat(40));
+  assert.equal(history()[0].note, note);
+  files.delete(local);
+  assert.equal(history()[0].version, 'shared-old');
+});

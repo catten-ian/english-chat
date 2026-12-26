@@ -184,7 +184,7 @@ const ANKI_GUI_ACTIONS = new Set(['guiCurrentCard', 'guiShowAnswer', 'guiAnswerC
 // 需要逐项校验参数的动作
 const ANKI_GUARDED_ACTIONS = new Set([
   'addNote', 'addNotes', 'canAddNotes', 'createDeck', 'changeDeck',
-  'findCards', 'cardsInfo', 'getDeckStats', 'guiDeckReview',
+  'findCards', 'cardsInfo', 'getLatestCardReviews', 'getDeckStats', 'guiDeckReview',
   'findNotes', 'notesInfo',
   'updateNoteFields',
   'createModel', 'updateModelStyling', 'updateModelTemplates', 'storeMediaFile'

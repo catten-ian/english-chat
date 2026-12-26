@@ -444,6 +444,41 @@ async function ankiProxy(req, res) {
   const target = pref === 'private' ? privateUrl : 'http://127.0.0.1:8765';
   const cacheKey = req.uid || req.username || 'anonymous';
 
+  if (action === 'getLatestCardReviews') {
+    // Check ownership on the same Anki instance that will serve review history.
+    const cards = payload.params.cards;
+    const call = async (name, params) => {
+      const body = Buffer.from(JSON.stringify({ action: name, version: 6, params }));
+      const response = await ankiCall(target, name, body);
+      if (!response.ok) return null;
+      try {
+        const parsed = JSON.parse(response.body);
+        return parsed.error ? null : parsed.result;
+      } catch (_) { return null; }
+    };
+    const owned = await call('findCards', { query: 'deck:' + ankiUserDeckRoot(req.username) });
+    if (!Array.isArray(owned)) return sendJson(res, 503, { ok: false, error: 'ankiconnect unreachable' }, req);
+    const ownedIds = new Set(owned);
+    if (!cards.every(id => ownedIds.has(id))) {
+      return sendJson(res, 403, { ok: false, error: 'card not owned by current user' }, req);
+    }
+    const histories = await call('getReviewsOfCards', { cards });
+    if (!histories || typeof histories !== 'object' || Array.isArray(histories)) {
+      return sendJson(res, 502, { ok: false, error: 'Anki review history unavailable' }, req);
+    }
+    const latest = {};
+    for (const id of cards) {
+      const history = histories[id];
+      if (!Array.isArray(history)) continue;
+      // Ignore rescheduling entries, which have no answer rating.
+      latest[id] = history.reduce((last, entry) => {
+        return entry && entry.ease >= 1 && entry.ease <= 4 && Number.isSafeInteger(entry.id) &&
+          entry.id > (last || 0) ? entry.id : last;
+      }, null);
+    }
+    return sendJson(res, 200, { ok: true, result: { result: latest } }, req);
+  }
+
   // 更新旧卡之前，先让 Anki 自己确认该 note 位于当前用户的牌组子树，
   // 再按笔记类型限制可改字段：词汇/基础卡只能改 Front，薄弱点题只能改 Question。
   if (action === 'updateNoteFields') {

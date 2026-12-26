@@ -26,6 +26,12 @@ importers:
       quickjs-emscripten-core:
         specifier: 0.32.0
         version: 0.32.0
+      ts-fsrs:
+        specifier: 6.0.1
+        version: 6.0.1
+      wink-lexicon:
+        specifier: 2.2.0
+        version: 2.2.0
     devDependencies:
       esbuild:
         specifier: 0.28.2
@@ -58,6 +64,9 @@ importers:
 
   packages/fsrs:
     dependencies:
+      '@open-spaced-repetition/binding':
+        specifier: 0.6.3
+        version: 0.6.3
       ts-fsrs:
         specifier: 6.0.1
         version: 6.0.1
@@ -148,6 +157,15 @@ packages:
 
   '@bytecodealliance/preview2-shim@0.31.1':
     resolution: {integrity: sha512-uDVB/IhExDW70TquqVx2l2Q5uwwpH7r5M2ltYccux+0YxXBm4TvqyNHTyYxcoLBsoAar28o7uZSj7GOKVx9uvA==}
+
+  '@emnapi/core@2.0.0-beta.3':
+    resolution: {integrity: sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg==}
+
+  '@emnapi/runtime@2.0.0-beta.3':
+    resolution: {integrity: sha512-ayb/PyyLzpwRyFVxeC0uoEHu59QlB1iWGcGsOpXQcaB/Dc+uGfBmNmpCHp3HmTT0t8lSsMmg3j7+tdJW/TlHjQ==}
+
+  '@emnapi/wasi-threads@2.2.0':
+    resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -339,8 +357,85 @@ packages:
     resolution: {integrity: sha512-juG5VWh4qAivzTAeMzvY9xs9HY5rAcr2E4I7tiSSCokRFi7XIZCAu92ZkSTsIj1OPceCifL3cpfteP3pDT9/QQ==}
     engines: {node: '>=14.0.0'}
 
+  '@napi-rs/wasm-runtime@1.2.6':
+    resolution: {integrity: sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
+    peerDependencies:
+      '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
+      '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
+
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
+
+  '@open-spaced-repetition/binding-android-arm64@0.6.3':
+    resolution: {integrity: sha512-PA2Aeu7R1oAMeOrDdT+XFnhjpgcOt21DiivAxCJobCDUGEqPFeoJ/L6MwqddtQft+GwCZqFzCCRWag5xmb4CEQ==}
+    engines: {node: '>=24'}
+    cpu: [arm64]
+    os: [android]
+
+  '@open-spaced-repetition/binding-darwin-arm64@0.6.3':
+    resolution: {integrity: sha512-jUBK0TeVYX9ZaOEoZUVtE7WA/t81NGP8/YiiWAWkiC+l9y/BNCt++vfPnnPulD/czhdUj2EcgNQ0AHbvBQhmOw==}
+    engines: {node: '>=24'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@open-spaced-repetition/binding-darwin-x64@0.6.3':
+    resolution: {integrity: sha512-GVBJn9viGR5Um3ZALNXfuMbHW3ba6uKGT1APonxMKojKYa05zoqbpWJ4EN8ea8oVRB9QlhsGbnxdhluzWhBI1g==}
+    engines: {node: '>=24'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@open-spaced-repetition/binding-linux-arm64-gnu@0.6.3':
+    resolution: {integrity: sha512-hbwqIZCGOIUdQuQ7mD4W3sYkKeobkSEZlwRmi/18v1lbNS22jK+QTWrYSd3AjEdGk9SdIFZFL9MqVp9Y/JuJTQ==}
+    engines: {node: '>=24'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@open-spaced-repetition/binding-linux-arm64-musl@0.6.3':
+    resolution: {integrity: sha512-YCuTVO1ZiQ9P1L/HLfaqs8H/ULTVJtaSyZUDY2Fa09Y+6YV5z+NvGYthw8Jn4fCUEZGuqdl27ThWbo7KG1/Tkw==}
+    engines: {node: '>=24'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@open-spaced-repetition/binding-linux-x64-gnu@0.6.3':
+    resolution: {integrity: sha512-jP8hyvq15yEPVzSzOFLodcsAhSdqhHAC9YcgiJTjPR0si6mm4y8E/24by0dWvPqbllZSL1nwrDAeRSUHFHcGaQ==}
+    engines: {node: '>=24'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@open-spaced-repetition/binding-linux-x64-musl@0.6.3':
+    resolution: {integrity: sha512-VCcwUwpoIiao5lkRGQHkhCpN9xj9BK8X+z0YntQGS9um9R91+Y4yr8pdR9ATIWDG7fm9pD5oPqpS1IPw17gmZg==}
+    engines: {node: '>=24'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@open-spaced-repetition/binding-wasm32-wasi@0.6.3':
+    resolution: {integrity: sha512-ajtKlRl3A+hrVgBBBwWLK0oZGmeDcxjNN904fShc/NthXQ8eELLDram6RM6oeDEMJoYDMyWw80E5i/Sb+IKOCA==}
+    engines: {node: '>=24'}
+
+  '@open-spaced-repetition/binding-wasm32-wasip1@0.6.3':
+    resolution: {integrity: sha512-WUHs+TeFPJxC8QZ0gUUXaHAdGKkz+57WyPc1JZJL/M4iJQdc2AAo6ohpn3c8NqHp5SzEc1Gk6oybKjVjXitV3A==}
+    engines: {node: '>=24'}
+
+  '@open-spaced-repetition/binding-win32-arm64-msvc@0.6.3':
+    resolution: {integrity: sha512-VFHQLvmnMCCh3lX+vkk29Q5t0czt5lUCldyUGVvOus3tnokJI094tW+MgtV5UrjqYaTDhcp3QueuQg2h7hne7Q==}
+    engines: {node: '>=24'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@open-spaced-repetition/binding-win32-x64-msvc@0.6.3':
+    resolution: {integrity: sha512-H1ATrjaSEzYo3zPPep2ioSkISm/RZ1/FOgC4Cqhz+x5YrEXg0XjebWnQd0zhw3x70D4pDDJPftNhxdD2ApFTxA==}
+    engines: {node: '>=24'}
+    cpu: [x64]
+    os: [win32]
+
+  '@open-spaced-repetition/binding@0.6.3':
+    resolution: {integrity: sha512-czG/ynAIDeGXJw6Yu1KAmN9m1gNj7u0i6F6Yv95FXK3gygat8H4u7ibiga7W7rjFAWW6zFRdr20pNQsrmfxA3Q==}
+    engines: {node: '>=24'}
 
   '@open-spaced-repetition/srs-kit@1.0.1':
     resolution: {integrity: sha512-3lByXcLQjnsfoovEQabKLrGQVmjEDjbJMF7f8/d8Zeak/kqCSLtPBKrmYdT8ZxDTqBIZ37lYBbKRcStse57a5Q==}
@@ -552,6 +647,9 @@ packages:
     resolution: {integrity: sha512-iJMO9SnbBXsasVVjZtHBAF6w+zEVKgJCUXqygaJrhrxzCDhQ1fqFXfhMFxOF9lep3x/OOWYFqZ2GcmsM920pUQ==}
     cpu: [x64]
     os: [win32]
+
+  '@tybys/wasm-util@0.10.5':
+    resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -978,6 +1076,9 @@ packages:
     resolution: {integrity: sha512-0p24HPUDf1THvanl/pyq2p0jfst111BKl9lB9p7NiByHhwkEPtNOkBUd6YV2jxiucI8cD/X9DnrQs1PbcrOFmQ==}
     engines: {node: '>=24.0.0'}
 
+  tslib@2.9.1:
+    resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
+
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
     engines: {node: '>=14.17'}
@@ -1056,6 +1157,9 @@ packages:
       typescript:
         optional: true
 
+  wink-lexicon@2.2.0:
+    resolution: {integrity: sha512-QIuHS9r/HV6q3PCCz6pymg4gbsryW9wDk8CHdU+sDn0kJcHpECNDIcdY0Q/mZpqxtFLp9dzIw7pjcStLBbGZGg==}
+
   xml-naming@0.3.1:
     resolution: {integrity: sha512-EJ9yNAfjrIz2z7chbVlj4CD3HkPxXNPD6U6LzhKEfIFlRmEHtl7CN6C0qdPGL4hplTuj2wePPgIZN8aklE/2Og==}
     engines: {node: '>=16.0.0'}
@@ -1113,6 +1217,22 @@ snapshots:
   '@bytecodealliance/preview2-shim@0.31.1':
     dependencies:
       '@bytecodealliance/jco-node-fs': 0.3.2
+
+  '@emnapi/core@2.0.0-beta.3':
+    dependencies:
+      '@emnapi/wasi-threads': 2.2.0
+      tslib: 2.9.1
+    optional: true
+
+  '@emnapi/runtime@2.0.0-beta.3':
+    dependencies:
+      tslib: 2.9.1
+    optional: true
+
+  '@emnapi/wasi-threads@2.2.0':
+    dependencies:
+      tslib: 2.9.1
+    optional: true
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -1227,7 +1347,69 @@ snapshots:
 
   '@mozilla/readability@0.6.0': {}
 
+  '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)':
+    dependencies:
+      '@emnapi/core': 2.0.0-beta.3
+      '@emnapi/runtime': 2.0.0-beta.3
+      '@tybys/wasm-util': 0.10.5
+    optional: true
+
   '@nodable/entities@3.1.0': {}
+
+  '@open-spaced-repetition/binding-android-arm64@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding-darwin-arm64@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding-darwin-x64@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding-linux-arm64-gnu@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding-linux-arm64-musl@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding-linux-x64-gnu@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding-linux-x64-musl@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding-wasm32-wasi@0.6.3':
+    dependencies:
+      '@emnapi/core': 2.0.0-beta.3
+      '@emnapi/runtime': 2.0.0-beta.3
+      '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
+    optional: true
+
+  '@open-spaced-repetition/binding-wasm32-wasip1@0.6.3':
+    dependencies:
+      '@emnapi/core': 2.0.0-beta.3
+      '@emnapi/runtime': 2.0.0-beta.3
+      '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
+    optional: true
+
+  '@open-spaced-repetition/binding-win32-arm64-msvc@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding-win32-x64-msvc@0.6.3':
+    optional: true
+
+  '@open-spaced-repetition/binding@0.6.3':
+    optionalDependencies:
+      '@open-spaced-repetition/binding-android-arm64': 0.6.3
+      '@open-spaced-repetition/binding-darwin-arm64': 0.6.3
+      '@open-spaced-repetition/binding-darwin-x64': 0.6.3
+      '@open-spaced-repetition/binding-linux-arm64-gnu': 0.6.3
+      '@open-spaced-repetition/binding-linux-arm64-musl': 0.6.3
+      '@open-spaced-repetition/binding-linux-x64-gnu': 0.6.3
+      '@open-spaced-repetition/binding-linux-x64-musl': 0.6.3
+      '@open-spaced-repetition/binding-wasm32-wasi': 0.6.3
+      '@open-spaced-repetition/binding-wasm32-wasip1': 0.6.3
+      '@open-spaced-repetition/binding-win32-arm64-msvc': 0.6.3
+      '@open-spaced-repetition/binding-win32-x64-msvc': 0.6.3
 
   '@open-spaced-repetition/srs-kit@1.0.1': {}
 
@@ -1352,6 +1534,11 @@ snapshots:
     optional: true
 
   '@rollup/rollup-win32-x64-msvc@4.71.0':
+    optional: true
+
+  '@tybys/wasm-util@0.10.5':
+    dependencies:
+      tslib: 2.9.1
     optional: true
 
   '@types/estree@1.0.11': {}
@@ -1855,6 +2042,9 @@ snapshots:
     dependencies:
       '@open-spaced-repetition/srs-kit': 1.0.1
 
+  tslib@2.9.1:
+    optional: true
+
   typescript@5.9.3: {}
 
   uhyphen@0.2.0: {}
@@ -1898,5 +2088,7 @@ snapshots:
       '@vue/shared': 3.5.47
     optionalDependencies:
       typescript: 5.9.3
+
+  wink-lexicon@2.2.0: {}
 
   xml-naming@0.3.1: {}

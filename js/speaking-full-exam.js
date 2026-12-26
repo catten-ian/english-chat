@@ -54,9 +54,7 @@
   // C–F also contain question material, so keep their original question audio.
   const videoReplacesFirstAudio = new Set([0, 1]);
   const navigatorPanel = document.querySelector('#exam-navigation');
-  const appVersion = /^(beta|dev)$/.test(new URLSearchParams(location.search).get('version') || '')
-    ? new URLSearchParams(location.search).get('version')
-    : location.pathname.startsWith('/english-dev/') ? 'dev' : 'beta';
+  const appVersion = speakingAppVersion();
   let setup;
   let live;
   let trialOutput;

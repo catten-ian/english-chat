@@ -306,6 +306,8 @@ let selectionTranslationEnabled = false;
 try { selectionTranslationEnabled = localStorage.getItem('bellweather:selection-translation') === 'true'; } catch { /* Optional browser preference. */ }
 const translateToggle = root.querySelector<HTMLButtonElement>('#wg-translate-toggle')!;
 const translateTip = root.querySelector<HTMLElement>('#wg-translate-tip')!;
+const lookupButton = root.querySelector<HTMLButtonElement>('#wg-translate-run')!;
+const vocabButton = root.querySelector<HTMLButtonElement>('#wg-vocab-add')!;
 const gameShell = root.querySelector<HTMLElement>('.wg-shell')!;
 const talkInput = root.querySelector<HTMLTextAreaElement>('#wg-input')!;
 talkInput?.addEventListener('focus', () => gameShell?.classList.add('is-typing'));
@@ -336,7 +338,7 @@ const releaseCamera = (event: PointerEvent) => { if (cameraPointer?.id === event
 root.addEventListener('pointerup', releaseCamera); root.addEventListener('pointercancel', releaseCamera);
 let selectionTimer: ReturnType<typeof setTimeout> | undefined;
 let translationSequence = 0;
-const translateCurrentSelection = (target: EventTarget | null) => {
+const showSelectionActions = (target: EventTarget | null) => {
   if (!selectionTranslationEnabled || (target instanceof HTMLElement && target.closest('button, textarea, input, dialog:not(#wg-journal-panel), #wg-feedback-panel, #wg-translate-tip, .wg-controls, .wg-touch'))) return;
   const selection = window.getSelection(), text = selection?.toString().trim() || '';
   if (!text || text.length > 80 || !/[A-Za-z]/.test(text)) return;
@@ -349,10 +351,41 @@ const translateCurrentSelection = (target: EventTarget | null) => {
     ? range.commonAncestorContainer.closest('p, li, blockquote')
     : range.commonAncestorContainer.parentElement?.closest('p, li, blockquote');
   const context = contextElement?.textContent?.trim().slice(0, 320) || '';
+  const journal = root.querySelector<HTMLDialogElement>('#wg-journal-panel');
+  const parent = journal?.open ? journal : gameShell;
+  if (translateTip.parentElement !== parent) parent.append(translateTip);
   root.querySelector('#wg-translate-word')!.textContent = text;
-  root.querySelector('#wg-translate-result')!.textContent = `Looking up ${mode}…`;
+  root.querySelector('#wg-translate-result')!.textContent = '';
+  const status = root.querySelector('#wg-vocab-status')!;
+  status.textContent = '';
   translateTip.hidden = false;
-  fetch(`${apiBase}/api/proxy/chat`, { method: 'POST', headers: headers(), body: JSON.stringify({ ...providerSettings(), messages: [
+  vocabButton.disabled = lookupButton.disabled = false;
+  vocabButton.onclick = async () => {
+    vocabButton.disabled = true;
+    try {
+      const response = await fetch(apiBase + '/api/vocabulary/add', {
+        method:'POST', headers:headers(), body:JSON.stringify({word:text,context})
+      });
+      if (!response.ok) throw new Error();
+      const saved = await response.json();
+      if (sequence === translationSequence) status.textContent = (saved.added ? '已加入生词本 · ' : '已有生词 · ') + saved.word;
+    } catch {
+      if (sequence === translationSequence) {
+        status.textContent = '未能保存，请检查登录状态后重试。';
+        vocabButton.disabled = false;
+      }
+    }
+  };
+  lookupButton.onclick = () => {
+    lookupButton.disabled = true;
+    root.querySelector('#wg-translate-result')!.textContent = `Looking up ${mode}…`;
+    lookupSelection(sequence, text, mode, context).finally(() => {
+      if (sequence === translationSequence) lookupButton.disabled = false;
+    });
+  };
+};
+function lookupSelection(sequence:number, text:string, mode:string, context:string) {
+  return fetch(`${apiBase}/api/proxy/chat`, { method: 'POST', headers: headers(), body: JSON.stringify({ ...providerSettings(), messages: [
     { role: 'system', content: `You are the English selection tutor inside a story game. The selected text is a ${mode}; answer in Chinese, tailored to this exact selection. Be useful but compact and never invent context. Return plain text with line breaks, no markdown tables. For a word: give lemma, IPA, part of speech, numbered core senses with the context-relevant sense first, one natural bilingual example, two useful collocations, and a brief distinction from a near-synonym when valuable. For a phrase: give phrase type and whole-phrase meaning, explain important component roles, give one bilingual example and two related collocations. For a sentence: give a natural Chinese translation, explain clause structure and key grammar, then explain only the important vocabulary and phrases. Do not list every token. Context: ${context || '(not available)'}` },
     { role: 'user', content: `Selected ${mode}: ${text}${context ? `\nSurrounding sentence: ${context}` : ''}` }
   ], temperature: 0.2, max_tokens: 1800 }) }).then(async response => {
@@ -369,7 +402,7 @@ document.addEventListener('selectionchange', () => {
   selectionTimer = setTimeout(() => {
     const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : undefined;
     const anchor = range?.commonAncestorContainer;
-    translateCurrentSelection(anchor instanceof Element ? anchor : anchor?.parentElement || null);
+    showSelectionActions(anchor instanceof Element ? anchor : anchor?.parentElement || null);
   }, 250);
 });
 function syncPosition(): Promise<boolean> {

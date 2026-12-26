@@ -183,7 +183,10 @@ function summaryQuestionOrderChanged() {
 
 function summaryQuestionFilterChanged(input, event) {
   if (!input) return;
-  const apply = () => { setSetting('gameSummaryQuestionFilter', input.value.trim()); summaryNextQuestion(); };
+  const apply = () => {
+    setSetting('gameSummaryQuestionFilter', input.value.trim());
+    summaryNextQuestion();
+  };
   if (event?.type === 'input') {
     clearTimeout(input._summaryFilterTimer);
     input._summaryFilterTimer = setTimeout(apply, 180);
@@ -227,7 +230,11 @@ function summaryNextQuestion() {
   const requestedId = getSetting('gameSummaryRequestedId', '');
   const requestedItem = requestedId ? categoryItems.find(item => String(item.id) === String(requestedId)) : null;
   if (requestedId) setSetting('gameSummaryRequestedId', '');
-  if (terms.error) { clearExercise(); summarySetStatus(terms.error, true); return; }
+  if (terms.error) {
+    clearExercise();
+    summarySetStatus(terms.error, true);
+    return;
+  }
   if (requestedItem) {
     gameSummaryCurrent = { ...requestedItem };
     renderSummaryExercise('');

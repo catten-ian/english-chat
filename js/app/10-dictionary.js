@@ -27,11 +27,13 @@ function renderDictHistory() {
   if (!el) return;
   const list = getSetting('dictHistory', []);
   if (!list.length) { el.innerHTML = ''; return; }
-  el.innerHTML = '<div class="dh-head">🕘 查询历史' +
+  const collapsible = document.documentElement.dataset.betaLayout === 'classic';
+  const historyOpen = el.querySelector('.beta-dh-disclosure')?.open ?? true;
+  const header = '<div class="dh-head">' + (collapsible ? '' : '🕘 查询历史') +
     '<span class="dh-sub">点击词条回看结果，不重新查询</span>' +
-    '<span data-action="clear-dict-history" class="dh-clear" title="清空历史">🗑️ 清空</span>' +
-    '</div>' +
-    '<div class="dh-list">' +
+    (collapsible ? '<button type="button" data-action="clear-dict-history" class="dh-clear" title="清空历史">清空</button>' :
+      '<span data-action="clear-dict-history" class="dh-clear" title="清空历史">🗑️ 清空</span>') + '</div>';
+  const body = header + '<div class="dh-list">' +
     list.map((x, i) => {
       const tm = new Date(x.t || Date.now());
       const ts = (tm.getMonth() + 1) + '-' + tm.getDate() + ' ' + String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0');
@@ -45,6 +47,8 @@ function renderDictHistory() {
         '</button>';
     }).join('') +
     '</div>';
+  el.innerHTML = collapsible ? '<details class="beta-dh-disclosure"' + (historyOpen ? ' open' : '') +
+    '><summary>查询历史 <span>' + list.length + '</span></summary><div class="beta-dh-content">' + body + '</div></details>' : body;
 }
 
 function clearDictHistory() {

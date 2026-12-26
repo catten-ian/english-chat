@@ -24,6 +24,7 @@ test('setting sync defers serialization and batches changed keys after paint', (
     Set, Array, JSON,
     localStorage: { getItem: key => values.get(key) ?? null },
     currentUser: () => 'test',
+    cacheBelongsToCurrentUser: () => true,
     requestAnimationFrame: callback => rafCallbacks.push(callback),
     setTimeout: callback => timers.push(callback),
     getSettingsBackup: () => ({ ...backup }),

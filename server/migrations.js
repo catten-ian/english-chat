@@ -9,7 +9,7 @@
 
 const logger = require('./services/logger');
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 8;
 
 /* 版本历史：
    0 → 1  初始 schema（users / sessions / user_data / gaokao_questions）
@@ -19,7 +19,6 @@ const SCHEMA_VERSION = 9;
    4 → 5  users.soft_deleted_at 软删除标记
    5 → 6  users.role / api quota / provider preference
    6 → 7  feedback history
-   8 → 9  language game sessions and leaderboard attempts
 */
 
 /* 迁移定义需要 db 实例（up() 里直接执行 SQL），
@@ -189,37 +188,6 @@ CREATE INDEX IF NOT EXISTS idx_usage_day ON usage_log(day);
           PRIMARY KEY (user_id, provider),
           FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
         );`);
-      }
-    },
-    {
-      version: 9,
-      name: 'language game sessions',
-      up() {
-        db.exec(`
-CREATE TABLE IF NOT EXISTS language_game_sessions (
-  id TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL,
-  game TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'active',
-  state TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  finished_at TEXT,
-  score INTEGER,
-  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_language_game_sessions_user ON language_game_sessions(user_id, updated_at);
-CREATE TABLE IF NOT EXISTS language_game_attempts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL,
-  game TEXT NOT NULL,
-  score INTEGER NOT NULL,
-  duration_ms INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_language_game_attempts_leaderboard ON language_game_attempts(game, score DESC, created_at);
-`);
       }
     }
   ];

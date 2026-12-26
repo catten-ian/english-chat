@@ -206,8 +206,12 @@ function renderListeningExercise(root, exercise) {
     controller: new AbortController(),
     loading: false, error: '', url: '', started: false, flagged: new Set()
   };
+  if (typeof beginLearningTiming === 'function') beginLearningTiming(session, exercise.questions.length);
   listeningSession = session;
   bindListeningControls(session);
+  root.querySelectorAll('input[name^="listen-"]').forEach(control => control.addEventListener('change', () => {
+    if (control.checked) markLearningResponse(session, Number(control.name.slice('listen-'.length)));
+  }));
   if (session.waveform && typeof ResizeObserver === 'function') {
     session.waveformObserver = new ResizeObserver(() => drawListeningWaveform(session));
     session.waveformObserver.observe(session.waveform);

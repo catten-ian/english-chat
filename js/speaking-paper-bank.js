@@ -1,10 +1,21 @@
 /* Shanghai speaking paper groups, task metadata and original audio ranges. */
 'use strict';
 
+function speakingAppVersion(url = location) {
+  const mount = /^\/english-(dev|beta|old)\//.exec(url.pathname);
+  const version = new URLSearchParams(url.search).get('version');
+  return mount?.[1] || (['dev', 'beta', 'old'].includes(version) ? version : 'stable');
+}
+
 // Keep the speaking renderer independent from the question-bank module.  The
 // imported Shanghai papers use this marker for inline figures, and speaking
 // tasks must still be constructible when the bank module is a versioned build.
 const SPEAKING_EXAM_IMAGE_MARKER = /\[\[exam-image:([a-f0-9]{16}\.(?:png|jpe?g|webp|gif))\]\]/g;
+
+function speakingReferenceAnswers(task) {
+  const answers = task?.referenceAnswers || task?.references;
+  return Array.isArray(answers) ? answers.filter(answer => typeof answer === 'string' && answer.trim()) : [];
+}
 
 // Boundaries in the original Baoshan MP3, shared by the exam and report.
 // Cuts are in silence. Section B material includes both readings.
@@ -319,6 +330,14 @@ function speakingTasks(group) {
       needsAudio: quick || (passage && index === 0)
     };
   });
+}
+
+function speakingTaskForExercise(groups, exerciseId) {
+  if (typeof exerciseId !== 'string') return null;
+  const group = groups.find(entry => exerciseId === entry.id || exerciseId.startsWith(entry.id + ':'));
+  if (!group) return null;
+  const tasks = speakingTasks(group);
+  return tasks.find(task => task.id === exerciseId) || (group.id === exerciseId ? tasks[0] : null);
 }
 
 function speakingPaperGroups(groups) {

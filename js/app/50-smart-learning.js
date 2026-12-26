@@ -808,4 +808,3 @@ function smartLearningTutorResponse(raw) {
     return { reply: smartLearningCleanText(raw, 8000), activity: null, teach_points: [], profileUpdate: {} };
   }
 }
-

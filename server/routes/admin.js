@@ -24,7 +24,8 @@ function listUsers(req, res) {
 }
 
 function releaseHistory() {
-  const file = path.join(DATA_DIR, 'release-history.json');
+  const localHistory = path.join(BASE, 'release-history.json');
+  const file = fs.existsSync(localHistory) ? localHistory : path.join(DATA_DIR, 'release-history.json');
   let rows = [];
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -35,8 +36,10 @@ function releaseHistory() {
     action: ['release', 'rollback'].includes(row.action) ? row.action : 'release',
     status: String(row.status || 'recorded').slice(0, 40),
     releasedAt: String(row.releasedAt || row.createdAt || row.timestamp || '').slice(0, 80),
-    note: String(row.note || row.message || '').slice(0, 240),
-    source: String(row.source || 'deployment').slice(0, 80)
+    note: String(row.note || row.message || '').slice(0, 4000),
+    source: String(row.source || 'deployment').slice(0, 80),
+    commit: String(row.commit || '').slice(0, 64),
+    channel: String(row.channel || '').slice(0, 20)
   })).slice(-20).reverse();
   return normalized;
 }
@@ -148,7 +151,7 @@ function adminDashboard(req, res) {
         examAssets: { label: '全真模拟本地音视频', ...inspectExamMedia() }
       },
       importReport: { ...importReport, speaking: readSpeakingBankReport() }, backups,
-      release: { current: version, history: releaseHistoryRows, rollback: releaseHistoryRows.filter(row => row.action === 'rollback'), note: releaseHistoryRows.length ? '发布记录来自部署系统写入的 data/release-history.json' : '暂无部署系统写入的发布或回滚记录' }
+      release: { current: version, history: releaseHistoryRows, rollback: releaseHistoryRows.filter(row => row.action === 'rollback'), note: releaseHistoryRows.length ? '发布记录由部署系统按渠道写入 release-history.json' : '暂无部署系统写入的发布或回滚记录' }
     }, req);
   } catch (error) {
     sendJson(res, 500, { error: 'admin dashboard failed', detail: error.message }, req);

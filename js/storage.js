@@ -12,11 +12,14 @@ const _queryVersion = (typeof location !== 'undefined' && typeof location.search
   ? (location.search.match(/[?&]version=([^&]+)/) || [])[1] : '';
 // Versioned reverse-proxy mounts are isolated from the stable API. Keep the
 // decision explicit so a page under a nested mount never resolves a relative URL.
-const BACKEND_URL = (typeof location !== 'undefined' && location.protocol === 'file:') ? 'http://localhost:8091'
+const BACKEND_URL = (() => {
+  if (typeof location !== 'undefined' && /^(www\.)?catten\.cyou$/.test(location.hostname) && (_queryVersion === 'old' || location.pathname.startsWith('/english-old/'))) return '/api-old';
+  return (typeof location !== 'undefined' && location.protocol === 'file:') ? 'http://localhost:8091'
   : ((typeof location !== 'undefined' && /^(www\.)?catten\.cyou$/.test(location.hostname)
       && (_queryVersion === 'beta' || location.pathname.startsWith('/english-beta/'))) ? '/api-beta'
     : ((typeof location !== 'undefined' && /^(www\.)?catten\.cyou$/.test(location.hostname)
       && (_queryVersion === 'dev' || location.pathname.startsWith('/english-dev/'))) ? '/api-dev' : ''));
+})();
 
 const LOCAL_FILE_MODE = typeof location !== 'undefined' && location.protocol === 'file:';
 
@@ -41,8 +44,8 @@ function currentUser() { return authUser; }
 // remember=true → token 存 localStorage（跨会话保持登录）；否则存 sessionStorage（关标签即登出）
 function setAuth(token, user, remember) {
   if (authUser !== user) {
-    resetAccountWriteCache();
-    for (const key of Object.keys(_savePending)) delete _savePending[key];
+    clearUserCache();
+    if (user) ensureCacheOwner(user);
   }
   authToken = token;
   authUser = user;
@@ -136,24 +139,40 @@ async function apiChangePassword(oldPassword, newPassword) {
    在途请求结束后只发送「最后一份」快照。
    这样可以避免旧快照后到、覆盖服务端较新数据（last-write-wins 回退）。 */
 const _saveInflight = {};   // key -> Promise
+const _collectionRevisions = new Map();
+function rememberCollectionRevision(owner,key,response) {
+  const revision = response.headers?.get?.('etag');
+  if (revision && owner === currentUser() && ['weak','vocab'].includes(key)) {
+    _collectionRevisions.set(JSON.stringify([owner,key]),revision);
+  }
+}
 const _savePending = {};    // key -> 最新待发数据（只保留一份）
 // 同步状态（顶栏指示器读取）：pending 在途请求数；failedKeys 当前仍未同步成功的 key 集合；
 // lastError 最近一次错误；lastSavedAt 最近一次成功时间。某 key 成功后即从 failedKeys 移除。
 const syncStatus = { pending: 0, failedKeys: new Set(), lastError: null, lastSavedAt: null };
 
 async function _saveNow(key, data) {
+  const owner = currentUser();
+  const revisionKey = JSON.stringify([owner,key]);
+  const revision = _collectionRevisions.get(revisionKey);
   try {
     const res = await fetch(BACKEND_URL + '/api/db/' + key, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(revision ? {'If-Match':revision} : {}) },
       body: JSON.stringify(data)
     });
+    if (owner !== currentUser()) return false;
+    if (res.status === 409 && revision) {
+      try { sessionStorage.setItem('ai_en_conflict_' + revisionKey,JSON.stringify(data)); } catch (_) {}
+      if (typeof toastMsg === 'function') toastMsg((key === 'weak' ? '薄弱点' : '生词本') + '已在其他设备修改，未覆盖云端。请先导出本地修改再刷新。');
+    }
     if (!res.ok) {
       syncStatus.failedKeys.add(key);
       syncStatus.lastError = key + ': HTTP ' + res.status;
       console.warn('apiSave rejected:', key, res.status);
       return false;
     }
+    rememberCollectionRevision(owner,key,res);
     if (key === 'conversations') {
       const result = await res.json();
       // Do not replace edits made while this request was in flight.
@@ -167,6 +186,7 @@ async function _saveNow(key, data) {
     syncStatus.lastSavedAt = new Date().toISOString();
     return true;
   } catch (e) {
+    if (owner !== currentUser()) return false;
     syncStatus.failedKeys.add(key);
     syncStatus.lastError = key + ': ' + e.message;
     console.warn('apiSave failed:', key, e.message);
@@ -175,10 +195,12 @@ async function _saveNow(key, data) {
 }
 
 function apiSave(key, data) {
-  if (_saveInflight[key]) {
+  const owner = currentUser();
+  const queue = JSON.stringify([owner,key]);
+  if (_saveInflight[queue]) {
     // 已有请求在途：覆盖 pending（只保留最新快照），复用同一条队列
-    _savePending[key] = data;
-    return _saveInflight[key];
+    _savePending[queue] = data;
+    return _saveInflight[queue];
   }
   syncStatus.pending++;
   const run = (async () => {
@@ -187,30 +209,35 @@ function apiSave(key, data) {
     // 循环消费 pending，直到没有新的待发数据
     /* eslint-disable no-constant-condition */
     while (true) {
+      if (currentUser() !== owner) { delete _savePending[queue]; return false; }
       ok = await _saveNow(key, payload);
-      if (Object.prototype.hasOwnProperty.call(_savePending, key)) {
-        payload = _savePending[key];
-        delete _savePending[key];
+      if (Object.prototype.hasOwnProperty.call(_savePending, queue)) {
+        payload = _savePending[queue];
+        delete _savePending[queue];
         continue;
       }
       break;
     }
     return ok;
   })();
-  _saveInflight[key] = run.finally(() => {
-    delete _saveInflight[key];
+  _saveInflight[queue] = run.finally(() => {
+    delete _saveInflight[queue];
     syncStatus.pending = Math.max(0, syncStatus.pending - 1);
   });
-  return _saveInflight[key];
+  return _saveInflight[queue];
 }
-async function apiLoad(key) {
+async function apiLoad(key, failureValue = null) {
+  const owner = currentUser();
   try {
     const res = await fetch(BACKEND_URL + '/api/db/' + key, { headers: authHeaders() });
-    if (!res.ok) return null;
-    return await res.json();
+    if (!res.ok) return failureValue;
+    const data = await res.json();
+    if (owner !== currentUser()) return failureValue;
+    rememberCollectionRevision(owner,key,res);
+    return data;
   } catch (e) {
     console.warn('apiLoad failed:', key, e.message);
-    return null;
+    return failureValue;
   }
 }
 
@@ -219,24 +246,34 @@ async function apiLoad(key) {
    固定本地镜像的数据（对话/生词/薄弱点/设置）；头像、角色卡、阅读进度等
    会在下次各自编辑时自然重试。无 token / 离线时直接跳过。 */
 async function flushLocalToServer() {
-  if (!authToken) return { skipped: true };
+  const owner = currentUser();
+  if (!authToken || !cacheBelongsToCurrentUser()) return { skipped: true };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { offline: true };
   const tasks = [];
-  const parse = (k, fallback) => { try { return JSON.parse(readAccountCache(k)); } catch (e) { return fallback; } };
+  const parse = (k, fallback) => { try { return JSON.parse(readLocalCache(k)); } catch (e) { return fallback; } };
   const convs = parse('ai_en_convs', null);
   if (convs && typeof convs === 'object') tasks.push(['conversations', convs]);
   const vocab = parse('ai_en_vocab', null);
   if (Array.isArray(vocab)) tasks.push(['vocab', vocab]);
   const weak = parse('ai_en_weak', null);
   if (weak && typeof weak === 'object') tasks.push(['weak', weak]);
-  const settings = parse('ai_en_settings_backup', null);
-  if (settings && typeof settings === 'object') tasks.push(['settings', settings]);
+  let settings = parse('ai_en_settings_backup', null);
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) settings = null;
+  if (_settingQuotaFallback.size) {
+    const pendingSettings = { ...(settings || {}) };
+    for (const key of SYNCED_SETTING_KEYS) {
+      if (_settingQuotaFallback.has(key)) pendingSettings[key] = JSON.parse(_settingQuotaFallback.get(key));
+    }
+    settings = pendingSettings;
+  }
+  if (settings) tasks.push(['settings', settings]);
   const deleted = parse('ai_en_conv_deletes', []);
   const deleteIds = Array.isArray(deleted) ? deleted : [];
   let deleteOk = true;
   for (const id of deleteIds) {
     if (!await apiDeleteConversation(id)) deleteOk = false;
   }
+  if (owner !== currentUser()) return { skipped:true };
   const results = await Promise.all(tasks.map(([k, d]) => apiSave(k, d)));
   return { flushed: results.filter(Boolean).length + Number(deleteOk && deleteIds.length > 0), total: tasks.length + Number(deleteIds.length > 0) };
 }
@@ -248,9 +285,9 @@ async function apiDeleteConversation(id) {
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     let pending = [];
-    try { pending = JSON.parse(localStorage.getItem('ai_en_conv_deletes') || '[]'); } catch (e) {}
+    try { pending = JSON.parse(readLocalCache('ai_en_conv_deletes') || '[]'); } catch (e) {}
     if (!Array.isArray(pending)) pending = [];
-    localStorage.setItem('ai_en_conv_deletes', JSON.stringify(pending.filter(item => item !== id)));
+    writeLocalCache('ai_en_conv_deletes', JSON.stringify(pending.filter(item => item !== id)));
     syncStatus.failedKeys.delete('conversation_deletions');
     return true;
   } catch (e) {
@@ -331,8 +368,20 @@ const USER_CACHE_KEYS = [
   'ai_en_draft_writing', 'ai_en_draft_translation', 'ai_en_draft_charade'
 ];
 
+function cacheBelongsToCurrentUser() {
+  try {
+    const owner = localStorage.getItem(CACHE_OWNER_KEY);
+    return !owner || owner === currentUser();
+  } catch (_) { return true; }
+}
+
 function clearUserCache() {
-  resetAccountWriteCache();
+  _settingSyncDirty.clear();
+  _settingSyncOwner = null;
+  storageQuotaNoticeShown = false;
+  _collectionRevisions.clear();
+  if (typeof _settingQuotaFallback !== 'undefined') _settingQuotaFallback.clear();
+  if (typeof _localCacheFallback !== 'undefined') _localCacheFallback.clear();
   try {
     USER_CACHE_KEYS.forEach(k => localStorage.removeItem(k));
     // 所有 ai_en_setting_* 偏好（角色、Anki 开关、阅读、翻译规则等）
@@ -361,39 +410,49 @@ function ensureCacheOwner(username) {
 async function loadUserData() {
   const owner = currentUser();
   ensureCacheOwner(owner);
-  const active = () => owner === currentUser() && accountCacheMatches();
+  const readingCurrentAccount = () => owner === currentUser() && cacheBelongsToCurrentUser();
 
   let pendingDeletes = [];
-  try { pendingDeletes = JSON.parse(localStorage.getItem('ai_en_conv_deletes') || '[]'); } catch (e) {}
+  try { pendingDeletes = JSON.parse(readLocalCache('ai_en_conv_deletes') || '[]'); } catch (e) {}
   if (!Array.isArray(pendingDeletes)) pendingDeletes = [];
   for (const id of pendingDeletes) {
-    if (!active()) return false;
+    if (!readingCurrentAccount()) return false;
     await apiDeleteConversation(id);
   }
-  if (!active()) return false;
+  if (!readingCurrentAccount()) return false;
   const cached = getAllConversations();
   if (Object.keys(cached).length) await apiSave('conversations', cached);
-  if (!active()) return false;
-  // Finish conversation writes before reading the independent account collections.
-  const [convs, vocab, weak, settings, ankiTasks, avatar, characters, strategist] = await Promise.all([
-    apiLoad('conversations'), apiLoad('vocab'), apiLoad('weak'), apiLoad('settings'),
-    apiLoad('anki_tasks'), apiLoad('avatar'), apiLoad('characters'), apiLoad('strategist')
-  ]);
-  if (!active()) return false;
+  if (!readingCurrentAccount()) return false;
+  const unavailable = Symbol('unavailable');
+  const [convs, vocab, weak, settings, ankiTasks, avatar, characters, strategist] = await Promise.all(
+    ['conversations','vocab','weak','settings','anki_tasks','avatar','characters','strategist'].map(key =>
+      apiLoad(key, ['vocab','weak'].includes(key) ? unavailable : null)));
+  if (!readingCurrentAccount()) return false;
   if (convs && typeof convs === 'object' && !Array.isArray(convs) &&
       !syncStatus.failedKeys.has('conversations') && !syncStatus.failedKeys.has('conversation_deletions')) cacheConversations(convs);
 
-  writeAccountCache('ai_en_vocab', JSON.stringify(Array.isArray(vocab) ? vocab : []));
-
-  writeAccountCache('ai_en_weak', JSON.stringify(weak && typeof weak === 'object' && !Array.isArray(weak) ? weak : {}));
+  for (const [key,value] of [['vocab',vocab],['weak',weak]]) {
+    if (value === unavailable) {
+      // A failed read is not an empty collection. Without a baseline, block
+      // replacement writes even if the client does not have an older ETag.
+      const id = JSON.stringify([owner,key]);
+      if (!_collectionRevisions.has(id)) _collectionRevisions.set(id,'"unavailable"');
+      syncStatus.failedKeys.add(key);
+      continue;
+    }
+    const snapshot = key === 'vocab' ? (Array.isArray(value) ? value : [])
+      : (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+    writeLocalCache('ai_en_' + key,JSON.stringify(snapshot));
+    syncStatus.failedKeys.delete(key);
+  }
 
   const settingsObj = settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {};
   saveSettingsBackup(settingsObj);
-  // 展开为可分别读取的设置键，配额不足时仍由本页缓存接续同步。
+  // 服务端 settings 展开写入真实 setting 键（此前只写 backup，导致设置无法跨浏览器恢复）
   hydrateSettingsFromServer(settingsObj);
 
   // Anki 任务队列（换设备/换浏览器时也能继续补发未完成的推送）
-  writeAccountCache('ai_en_anki_tasks', JSON.stringify(Array.isArray(ankiTasks) ? ankiTasks : []));
+  writeLocalCache('ai_en_anki_tasks', JSON.stringify(Array.isArray(ankiTasks) ? ankiTasks : []));
   if (typeof asyncTaskNotify === 'function') asyncTaskNotify();
 
   setSetting('avatar', typeof avatar === 'string' ? avatar : '');
@@ -411,7 +470,7 @@ function hydrateSettingsFromServer(settingsObj) {
   try {
     for (const [k, v] of Object.entries(settingsObj)) {
       if (k === 'current_conv') {
-        if (v) writeAccountCache('ai_en_current_conv', String(v));
+        if (v) writeLocalCache('ai_en_current_conv', String(v));
         continue;
       }
       if (v === undefined) continue;
@@ -427,17 +486,6 @@ function hydrateSettingsFromServer(settingsObj) {
    也不在 saveSettings() 的表单里，所以以前登出清缓存后会永久丢失。
    setSetting 命中白名单时自动合并进 settings 快照并入队上传（apiSave 会合并同键写入）。 */
 const SYNCED_SETTING_KEYS = [
-  'trHistory',        // 翻译作答历史（上限 100 条）
-  'trQuestionStats',  // 每题最佳分/作答次数
-  'trCustomBank',     // 用户导入的自定义翻译题库
-  'trSource',         // 翻译题目来源
-  'trCategory',       // 翻译题库分类
-  'trOnlyNew',         // 翻译只做未答题
-  'trQuestionMode',   // 翻译练习范围：新题/旧题/全部
-  'trUnderScoreEnabled', // 启用历史最高分阈值筛选
-  'trUnderScore',     // 历史最高分上限
-  'trQuestionRegex',  // 翻译题目正则筛选
-  'progressTrendRange', // 翻译得分趋势时间范围
   'smartLearningProfile', // 智能学习目标与个性化偏好
   'smartLearningPlan', // 智能学习任务池与完成状态
   'smartLearningHistory', // 智能学习任务复盘记录
@@ -467,7 +515,19 @@ const SYNCED_SETTING_KEYS = [
   'smartLearningBaseline', // 有证据来源的领域能力基线
   'smartLearningArchivedBaselines', // 按目标隔离保留的历史能力证据
   'smartLearningDiagnosticSnooze', // 用户延后/跳过诊断建议后的目标级提醒状态
+  'trHistory',        // 翻译作答历史（上限 100 条）
+  'trQuestionStats',  // 每题最佳分/作答次数
+  'trCustomBank',     // 用户导入的自定义翻译题库
+  'trSource',         // 翻译题目来源
+  'trCategory',       // 翻译题库分类
+  'trOnlyNew',         // 翻译只做未答题
+  'trQuestionMode',   // 翻译练习范围：新题/旧题/全部
+  'trUnderScoreEnabled', // 启用历史最高分阈值筛选
+  'trUnderScore',     // 历史最高分上限
+  'trQuestionRegex',  // 翻译题目正则筛选
+  'progressTrendRange', // 翻译得分趋势时间范围
   'dictHistory',      // 查词历史（上限 12 条）
+  'vocabAutoLemma',   // 划词加入生词本时保守还原动词原形
   'ankiVocabPhase',   // 生词卡两阶段进度
   'ankiStreak',       // 连续学习天数
   'ankiLastStudy',     // 最近学习日期
@@ -485,53 +545,96 @@ const SYNCED_SETTING_KEYS = [
   'fullSpeakingExamRuns', 'speakingCombinedSession', 'speakingSyncRecordings',
   'speakingAllowPause', 'speakingAutoLimit', 'speakingInputDevice', 'speakingRecordingVolume', 'speakingPlaybackVolume',
   'listeningVolumePercent',
+  'musicFilter', 'musicLibraryPrefs',
   'betaPracticeDrafts', 'betaWritingVersions', 'betaSpeakingVersions', 'betaPaperSession',
   'readingPracticeSource', 'readingPracticeTypes', 'readingPracticeCount', 'readingPracticePreparedArticle'
 ];
+// Keep a same-page copy of account history if even the quota recovery write
+// fails. This lets the UI read it and lets the settings snapshot upload it.
+const _settingQuotaFallback = new Map();
+const _localCacheFallback = new Map();
+let storageQuotaNoticeShown = false;
+
+function freeLocalStorageForSync() {
+  // Keep user-created recovery snapshots intact. Report explanations can be regenerated.
+  try {
+    const remove = [];
+    for (let index = 0; index < localStorage.length; index++) {
+      const name = localStorage.key(index);
+      if (name?.startsWith('ai_en_speaking_report_analysis_')) remove.push(name);
+    }
+    remove.forEach(removeLocalCache);
+  } catch (_) {}
+}
+
+function readLocalCache(key) {
+  if (!cacheBelongsToCurrentUser()) return null;
+  if (_localCacheFallback.has(key)) return _localCacheFallback.get(key);
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+
+function writeLocalCache(key, value) {
+  if (!cacheBelongsToCurrentUser()) return false;
+  const serialized = String(value);
+  try {
+    localStorage.setItem(key, serialized);
+    _localCacheFallback.delete(key);
+    return true;
+  } catch (error) {
+    if (isStorageQuotaError(error)) {
+      freeLocalStorageForSync();
+      try {
+        localStorage.setItem(key, serialized);
+        _localCacheFallback.delete(key);
+        return true;
+      } catch (_) {}
+    }
+    _localCacheFallback.set(key, serialized);
+    if (!storageQuotaNoticeShown && typeof toastMsg === 'function') {
+      storageQuotaNoticeShown = true;
+      try { toastMsg('本地空间不足，记录已暂存在当前页面，仍可同步到服务器。'); } catch (_) {}
+    }
+    if (typeof dbg === 'function') dbg('LS_QUOTA', error?.message || String(error));
+    return false;
+  }
+}
+
+function removeLocalCache(key) {
+  _localCacheFallback.delete(key);
+  try { localStorage.removeItem(key); } catch (_) {}
+}
+
+function isStorageQuotaError(error) {
+  return error?.name === 'QuotaExceededError' || error?.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    [22, 1014].includes(Number(error?.code)) || /quota|storage full/i.test(String(error?.message || ''));
+}
+
+function readSettingQuotaFallback(key) {
+  if (!cacheBelongsToCurrentUser() || !_settingQuotaFallback.has(key)) return { found: false };
+  try { return { found: true, value: JSON.parse(_settingQuotaFallback.get(key)) }; }
+  catch (_) { return { found: true, value: undefined }; }
+}
+
+function writeSettingWithQuotaRecovery(key, serialized) {
+  if (!cacheBelongsToCurrentUser()) return false;
+  const storageKey = 'ai_en_setting_' + key;
+  const stored = writeLocalCache(storageKey, serialized);
+  if (stored) {
+    _settingQuotaFallback.delete(key);
+    return true;
+  }
+  _settingQuotaFallback.set(key, String(serialized));
+  return false;
+}
 let _suppressSettingSync = false;
 const _settingSyncDirty = new Set();
 let _settingSyncScheduled = false;
 let _settingSyncOwner = null;
 
-// localStorage is a cache. A full browser must not make the upload queue
-// re-read an older copy, including when the whole settings snapshot is full.
-const accountWriteOverflow = new Map();
-function resetAccountWriteCache() {
-  accountWriteOverflow.clear();
-  _settingSyncDirty.clear();
-  _settingSyncOwner = null;
-}
-function accountCacheMatches() {
-  try {
-    const owner = localStorage.getItem('ai_en_cache_owner');
-    return !owner || typeof currentUser !== 'function' || owner === currentUser();
-  } catch (_) { return true; }
-}
-function readAccountCache(key) {
-  if (!accountCacheMatches()) return null;
-  if (accountWriteOverflow.has(key)) return accountWriteOverflow.get(key);
-  try { return localStorage.getItem(key); } catch (_) { return null; }
-}
-function writeAccountCache(key, raw) {
-  if (!accountCacheMatches()) return false;
-  try {
-    if (raw == null) localStorage.removeItem(key);
-    else localStorage.setItem(key, raw);
-    accountWriteOverflow.delete(key);
-  } catch (_) {
-    const first = !accountWriteOverflow.size;
-    accountWriteOverflow.set(key, raw);
-    if (first && typeof toastMsg === 'function') {
-      toastMsg('本机缓存空间不足，已暂存在当前页面。请等同步完成后再关闭。');
-    }
-  }
-  return true;
-}
-
 function flushSettingSync() {
   _settingSyncScheduled = false;
-  if (!_settingSyncDirty.size) return _saveInflight.settings;
-  if (!accountCacheMatches() || (typeof currentUser === 'function' && currentUser() !== _settingSyncOwner)) {
+  if (!_settingSyncDirty.size) return _saveInflight[JSON.stringify([currentUser(), 'settings'])];
+  if (!cacheBelongsToCurrentUser() || currentUser() !== _settingSyncOwner) {
     _settingSyncDirty.clear();
     _settingSyncOwner = null;
     return;
@@ -541,8 +644,10 @@ function flushSettingSync() {
   let saved;
   try {
     const snap = getSettingsBackup();
-    for (const key of keys) {
-      const raw = readAccountCache('ai_en_setting_' + key);
+    const snapshotKeys = new Set([...keys, ..._settingQuotaFallback.keys()]);
+    for (const key of snapshotKeys) {
+      const raw = _settingQuotaFallback.has(key) ? _settingQuotaFallback.get(key)
+        : localStorage.getItem('ai_en_setting_' + key);
       if (raw === null) delete snap[key];
       else snap[key] = JSON.parse(raw);
     }
@@ -564,18 +669,20 @@ function scheduleSettingSync() {
   else defer();
 }
 
-function syncSettingToServer(key) {
-  if (_suppressSettingSync) return;
+function syncSettingToServer(key, serializedValue, localWriteFailed = false) {
+  if (_suppressSettingSync || !cacheBelongsToCurrentUser()) return;
   if (SYNCED_SETTING_KEYS.indexOf(key) === -1) return;
+  if (localWriteFailed) _settingQuotaFallback.set(key, String(serializedValue));
   if (!_settingSyncDirty.size) _settingSyncOwner = typeof currentUser === 'function' ? currentUser() : null;
   _settingSyncDirty.add(key);
+  if (localWriteFailed && !key.startsWith('smartLearning') && !_settingSyncScheduled) return flushSettingSync();
   scheduleSettingSync();
 }
 
 /* ---------- Vocabulary ---------- */
 function getVocab() {
   let rows;
-  try { rows = JSON.parse(readAccountCache('ai_en_vocab') || '[]'); } catch(e) { rows = []; }
+  try { rows = JSON.parse(readLocalCache('ai_en_vocab') || '[]'); } catch(e) { rows = []; }
   if (!Array.isArray(rows)) return [];
   // Normalize legacy entries once at read time.  Do not invent a translation:
   // callers can show an explicit "未填写释义" state and fetch one later.
@@ -615,7 +722,7 @@ function normalizeVocabEntry(raw) {
 }
 function saveVocab(v) {
   const normalized = (Array.isArray(v) ? v : []).map(normalizeVocabEntry).filter(x => x.word);
-  writeAccountCache('ai_en_vocab', JSON.stringify(normalized));
+  writeLocalCache('ai_en_vocab', JSON.stringify(normalized));
   return apiSave('vocab', normalized);
 }
 
@@ -631,7 +738,9 @@ function saveVocab(v) {
        "interval": 1,                 // 当前复习间隔（天）
        "ease": 2.5,                   // 难度系数
        "streak": 0,                   // 连续掌握次数
-       "last_quizzed": null,          // 上次复习时间 ISO
+       "last_reviewed_at": null,      // 最近一次实际作答时间 ISO
+       "last_synced_at": null,        // 最近一次读取调度数据的时间 ISO
+       "next_due_at": null,           // 最早到期的关联卡片时间 ISO
        "anki_notes": [],              // 关联的 Anki note id 列表（题目卡）
        "archived": false,             // 是否已掌握归档
        "created_at": "2026-..."
@@ -643,9 +752,68 @@ function newWeakPointId() {
   return 'wp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
 
+function weakReviewTime(value) {
+  if ((typeof value !== 'string' || !value.trim()) &&
+      (typeof value !== 'number' || value <= 0)) return null;
+  const time = new Date(value);
+  return Number.isFinite(time.getTime()) ? time.toISOString() : null;
+}
+
+function isWeakPointDue(point, now = Date.now()) {
+  // 旧 last_quizzed 由同步写入，不能作为真实作答依据。
+  const due = weakReviewTime(point.next_due_at);
+  return !due || Date.parse(due) <= now;
+}
+
+function applyWeakReviewCards(cards, { user, source, syncedAt = null }) {
+  if (user !== currentUser() || !cards.length) return;
+  const prefix = 'wp_' + (user || 'default') + '_';
+  const weak = getWeak();
+  const touched = new Set();
+  for (const card of cards) {
+    if (!card || !card.id || !Array.isArray(card.tags)) continue;
+    for (const tag of card.tags) {
+      if (typeof tag !== 'string' || !tag.startsWith(prefix)) continue;
+      const id = tag.slice(prefix.length);
+      const point = Object.hasOwn(weak, id) && weak[id];
+      if (!point || typeof point !== 'object') continue;
+      const sameSource = point.review_schedule_source === source;
+      const schedules = sameSource ? point.review_cards : {};
+      const key = 'card:' + card.id;
+      const previous = schedules && schedules[key];
+      if (syncedAt && (!point.last_synced_at || syncedAt > point.last_synced_at)) point.last_synced_at = syncedAt;
+      touched.add(id);
+      if (previous && card.version != null && previous.version > card.version) continue;
+      const reviewed = weakReviewTime(card.last_review_at);
+      const due = weakReviewTime(card.due_at);
+      if (reviewed || due || card.newCard || card.historyKnown) {
+        point.review_schedule_source = source;
+        point.review_cards = schedules || {};
+        const reviewTime = reviewed || (card.historyKnown ? null : previous?.last_reviewed_at ?? null);
+        const sameReview = previous && reviewTime === previous.last_reviewed_at;
+        point.review_cards[key] = {
+          last_reviewed_at: reviewTime,
+          next_due_at: due || (!card.newCard && sameReview ? previous.next_due_at : null),
+          version: card.version ?? null
+        };
+      }
+    }
+  }
+  for (const id of touched) {
+    const point = weak[id];
+    const schedules = Object.values(point.review_cards || {});
+    if (!schedules.length) continue;
+    const reviewed = schedules.map(card => card.last_reviewed_at).filter(Boolean).sort();
+    const due = schedules.map(card => card.next_due_at);
+    point.last_reviewed_at = reviewed.at(-1) || null;
+    point.next_due_at = due.every(Boolean) ? due.sort()[0] : null;
+  }
+  if (touched.size) saveWeak(weak);
+}
+
 function getWeak() {
   let w;
-  try { w = JSON.parse(readAccountCache('ai_en_weak') || '{}'); } catch(e) { w = {}; }
+  try { w = JSON.parse(readLocalCache('ai_en_weak') || '{}'); } catch(e) { w = {}; }
   if (!w || typeof w !== 'object' || Array.isArray(w)) return {};
   // 归一化：保证 map 的 key 与对象内部的 id 完全一致。
   // 历史 bug：v1→v2 迁移时 key 与 id 用了两次不同的随机串，导致按 id
@@ -688,7 +856,9 @@ function migrateWeakPoint(v, oldKey) {
     interval: 1,
     ease: 2.5,
     streak: 0,
-    last_quizzed: null,
+    last_reviewed_at: null,
+    last_synced_at: null,
+    next_due_at: null,
     anki_notes: Array.isArray(v.anki_notes) ? v.anki_notes : [],
     archived: false,
     created_at: new Date().toISOString()
@@ -716,11 +886,11 @@ function upsertWeakPoint(wp) {
 }
 
 function saveWeak(w) {
-  writeAccountCache('ai_en_weak', JSON.stringify(w));
+  writeLocalCache('ai_en_weak', JSON.stringify(w));
   apiSave('weak', w);
 }
 
-function addWeakPoint(category, point, suggestion) {
+function addWeakPoint(category, point, suggestion, evidenceSource) {
   const w = getWeak();
   // 尝试匹配已有同类别+同内容的薄弱点（v1 遗留 key 也兼容）
   let found = null;
@@ -748,14 +918,28 @@ function addWeakPoint(category, point, suggestion) {
       interval: 1,
       ease: 2.5,
       streak: 0,
-      last_quizzed: null,
+      last_reviewed_at: null,
+      last_synced_at: null,
+      next_due_at: null,
       anki_notes: [],
       archived: false,
       created_at: new Date().toISOString()
     };
     w[wp.id] = wp;
+    found = wp;
   }
   saveWeak(w);
+  // Only explicitly detected errors contribute evidence. Viewing a page or
+  // synchronizing a deck cannot count as an attempt.
+  if (typeof nativeSchedulerAdapter !== 'undefined' && nativeSchedulerAdapter?.recordLearning && found?.id) {
+    const mode = evidenceSource || '';
+    const source = /听力/.test(category) ? 'listening' : /阅读|六选四/.test(category) ? 'reading'
+      : /口语/.test(category) ? 'speaking' : mode;
+    const ability = ['reading','listening'].includes(source) ? 'recognition'
+      : ['translation','writing','speaking','chat'].includes(source) ? 'production' : 'other';
+    if (source && typeof webReviewNativeEventId === 'function') nativeSchedulerAdapter.recordLearning({event_id:webReviewNativeEventId(),
+      concept_id:found.id,source,ability,success:false}).catch(() => {});
+  }
   renderWeak();
   return found;
 }
@@ -769,10 +953,14 @@ function findKeyByName(w, category, point) {
 
 /* ---------- Conversations ---------- */
 function getAllConversations() {
-  try { return JSON.parse(readAccountCache('ai_en_convs') || '{}'); } catch(e) { return {}; }
+  try { return JSON.parse(readLocalCache('ai_en_convs') || '{}'); } catch(e) { return {}; }
 }
 function cacheConversations(convs) {
-  writeAccountCache('ai_en_convs', JSON.stringify(convs));
+  // 服务端是权威数据源：即使本地写入因配额失败，也必须把这次改动推上去，
+  // 否则用户只看到「回复失败」而对话内容实际已丢。
+  if (!writeLocalCache('ai_en_convs', JSON.stringify(convs)) && typeof toastMsg === 'function') {
+    try { toastMsg('⚠️ 本地存储已满，本地缓存未更新（对话仍会保存到服务器）', 'error', 4000); } catch (_) {}
+  }
 }
 function saveAllConversations(convs) {
   cacheConversations(convs);
@@ -781,7 +969,7 @@ function saveAllConversations(convs) {
 async function pullConversations() {
   if (!isAuthed() || _saveInflight.conversations || syncStatus.failedKeys.has('conversations')) return;
   let pending = [];
-  try { pending = JSON.parse(localStorage.getItem('ai_en_conv_deletes') || '[]'); } catch (e) {}
+  try { pending = JSON.parse(readLocalCache('ai_en_conv_deletes') || '[]'); } catch (e) {}
   if (pending.length) return;
   if (syncStatus.failedKeys.has('conversation_deletions')) return;
   const remote = await apiLoad('conversations');
@@ -792,10 +980,11 @@ async function pullConversations() {
   }
 }
 function getCurrentConvId() {
-  return readAccountCache('ai_en_current_conv') || null;
+  return readLocalCache('ai_en_current_conv') || null;
 }
 function setCurrentConvId(id) {
-  if (!writeAccountCache('ai_en_current_conv', id || null)) return;
+  if (id) writeLocalCache('ai_en_current_conv', id);
+  else removeLocalCache('ai_en_current_conv');
   // current_conv 一并持久化到 DB settings。
   // 必须同时更新本地 backup 快照，否则下次读到的是旧快照，会把新保存的设置覆盖回去。
   const settings = getSettingsBackup();
@@ -804,10 +993,10 @@ function setCurrentConvId(id) {
   apiSave('settings', settings);
 }
 function getSettingsBackup() {
-  try { return JSON.parse(readAccountCache('ai_en_settings_backup') || '{}'); } catch(e) { return {}; }
+  try { return JSON.parse(readLocalCache('ai_en_settings_backup') || '{}'); } catch(e) { return {}; }
 }
 function saveSettingsBackup(settings) {
-  writeAccountCache('ai_en_settings_backup', JSON.stringify(settings || {}));
+  writeLocalCache('ai_en_settings_backup', JSON.stringify(settings || {}));
 }
 
 function generateConvId() {
@@ -864,10 +1053,10 @@ function deleteConversation(id) {
   delete convs[id];
   cacheConversations(convs);
   let pending = [];
-  try { pending = JSON.parse(localStorage.getItem('ai_en_conv_deletes') || '[]'); } catch (e) {}
+  try { pending = JSON.parse(readLocalCache('ai_en_conv_deletes') || '[]'); } catch (e) {}
   if (!Array.isArray(pending)) pending = [];
   if (!pending.includes(id)) pending.push(id);
-  localStorage.setItem('ai_en_conv_deletes', JSON.stringify(pending));
+  writeLocalCache('ai_en_conv_deletes', JSON.stringify(pending));
   apiDeleteConversation(id);
   if (getCurrentConvId() === id) {
     setCurrentConvId(null);

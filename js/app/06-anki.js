@@ -17,6 +17,10 @@ function ankiVocabDeck() { return ankiBaseDeck() + '::词汇'; }
 function ankiCorrDeck() { return ankiBaseDeck() + '::纠错'; }
 function ankiExtDeck() { return ankiBaseDeck() + '::拓展'; }
 function ankiUserTag() { return 'ai-english'; }
+function vocabConceptId(value) {
+  const word = String(value || '').trim().toLowerCase().replace(/\s+/g,'_');
+  return /^[a-z][a-z'_-]{0,120}$/.test(word) ? 'word:' + word : '';
+}
 function wpTag(id) { return 'wp_' + (currentUser() || 'default') + '_' + id; }
 
 /* 词汇卡正面统一为「中文释义 + 作答形式提示」。历史数据里有些释义
@@ -396,6 +400,7 @@ ${multiWp ? '- One question should test AS MANY weak points as possible (ideally
   empty string for blanks with no supplied root (articles, prepositions, pronouns, conjunctions,
   modal verbs, and similar no-prompt blanks). One blank may require several written words; keep
   it as one ___ and put the complete phrase in answer.
+- Vary real-life contexts for the same concept. Label each scenario in English.
 - ALL question stems, options and answers MUST be in ENGLISH. The learner is Chinese, but
   they are learning ENGLISH — never write questions in Chinese and never ask them to choose
   between Chinese characters/words (e.g. do NOT write "Which sentence uses 方位 correctly?"
@@ -424,6 +429,7 @@ Return ONLY valid JSON (no markdown, no thinking):
   "questions": [
     {
       "type": "multiple_choice|fill_blank|error_correction",
+      "scenario": "short context label, e.g. travel",
       "question": "English question text (use ___ for blanks, or the erroneous English sentence)",
       "options": ["A. ...", "B. ...", "C. ...", "D. ..."],   // only for multiple_choice, all in English
       "answer": "for MC: the option letter only (A/B/C/D); for fill: the missing English word/phrase; for error: the corrected English",
@@ -588,7 +594,9 @@ async function autoGenerateQuizQuestions(wpList) {
       deckName: ankiWeakDeck(),
       modelName: ANKI_QUIZ_MODEL,
       fields: { Question: qText, Answer: esc(q.answer || ''), Explanation: esc(q.explanation || '') },
-      tags: [ankiUserTag(), 'weak-point', ...(q.weak_point_ids || []).map(wpTag)]
+      tags: [ankiUserTag(), 'weak-point', q.type === 'multiple_choice' ? 'ability:recognition' : 'ability:production', ...(q.weak_point_ids || []).map(wpTag),
+        ...(q.weak_point_ids || []).map(id => 'concept:' + id),
+        ...(typeof q.scenario === 'string' && /^[-a-z0-9_ ]{1,48}$/i.test(q.scenario.trim()) ? ['scenario:' + q.scenario.trim().toLowerCase().replace(/ +/g, '-')] : [])]
     };
   });
   const res = (typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode() && typeof nativeSchedulerCreateQuizNotes === 'function')
@@ -716,6 +724,7 @@ async function ankiAttachAudio(text) {
 // 薄弱点：调用 autoGenerateQuizQuestions 生成 薄弱点问答 题目卡
 async function pushAllToAnki() {
   if (!isAuthed()) { toastMsg('请先登录'); return; }
+  const owner = currentUser();
   toastMsg('📚 正在准备同步...');
   const nativeMode = typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode();
   // 1. 检查 Anki 连接
@@ -742,7 +751,19 @@ async function pushAllToAnki() {
     const repairCandidates = [];
     try {
       if (nativeMode) {
-        existingWords.clear();
+        const adapter = nativeSchedulerAdapter;
+        const query = {deck_name:ankiVocabDeck(), limit:200, offset:0};
+        for (;;) {
+          const page = await adapter.allCards(query);
+          if (owner !== currentUser() || adapter !== nativeSchedulerAdapter) return;
+          if (!Array.isArray(page.data)) throw new Error('无法确认词汇卡片');
+          for (const card of page.data) {
+            const word = webReviewVocabAnswer(webReviewFieldText(card, 'Back'), webReviewFieldRaw(card, 'Front'));
+            if (word) existingWords.add(word.trim().toLowerCase());
+          }
+          query.offset += page.data.length;
+          if (!page.data.length || query.offset >= (page.total ?? query.offset)) break;
+        }
       } else {
       const allNotes = await ankiPostCall({ action: 'findNotes', version: 6, params: { query: 'deck:' + ankiVocabDeck() + ' tag:vocabulary' } });
       if (allNotes && allNotes.ok && allNotes.result && allNotes.result.result) {
@@ -786,7 +807,10 @@ async function pushAllToAnki() {
         }
       }
       }
-    } catch (e) { dbg('ANKI_VOCAB_FETCH', e.message); }
+    } catch (e) {
+      dbg('ANKI_VOCAB_FETCH', e.message);
+      if (nativeMode) { toastMsg('无法读取已有词汇卡，本次同步已暂停，请重试。'); return; }
+    }
     if (repairCandidates.length) {
       const generated = await generateMissingVocabMeanings(repairCandidates.map(c => c.word));
       for (const candidate of repairCandidates) {
@@ -817,9 +841,16 @@ async function pushAllToAnki() {
       }
       if (example) back += '\n\n' + example.replace(/\n/g, ' ').slice(0, 200);
       if (v.context && v.context !== example && v.context.trim().toLowerCase() !== v.word.trim().toLowerCase()) back += '\n\n💬 语境：' + v.context.replace(/\n/g, ' ').slice(0, 200);
-      notes.push({ deckName: ankiVocabDeck(), modelName: VOCAB_MODEL, fields: { Front: front, Back: back }, tags: [ankiUserTag(), 'vocabulary'] });
+      const concept = vocabConceptId(v.word);
+      const tags = [ankiUserTag(), 'vocabulary'];
+      if (nativeMode && concept) {
+        tags.push('concept:' + concept, v.direction === 'word-to-meaning' ? 'ability:recognition' : 'ability:production');
+      }
+      existingWords.add(v.word.trim().toLowerCase());
+      notes.push({ deckName: ankiVocabDeck(), modelName: VOCAB_MODEL, fields: { Front: front, Back: back }, tags });
     }
     if (notes.length) {
+      if (currentUser() !== owner) return;
       const r = (typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode() && typeof nativeSchedulerCreateNotes === 'function')
         ? await nativeSchedulerCreateNotes(notes)
         : await ankiAddNotesBatch(notes);
@@ -859,57 +890,58 @@ async function pushAllToAnki() {
   if (typeof renderAnkiSidebar === 'function') renderAnkiSidebar();
 }
 
-// ---- 从 Anki 拉取复习数据 → 更新 weak points 掌握状态 ----
+// ---- 从 Anki 读取作答记录和排程 ----
+let ankiReviewSyncRequest = 0;
+
+function ankiWeakReviewCard(card, tags, latestReviews) {
+  const historyKnown = Object.hasOwn(latestReviews, card.cardId);
+  const reviewedAt = weakReviewTime(latestReviews[card.cardId]);
+  let dueAt = null;
+  if (card.queue === 1 && Number.isInteger(card.due) && card.due >= 1e9) {
+    // 秒级学习队列存 Unix 秒，日级队列的 due 是集合内的天数。
+    dueAt = weakReviewTime(card.due * 1000);
+  } else if (reviewedAt && (card.queue === 2 || card.queue === 3) && card.interval > 0) {
+    // AnkiConnect 不返回集合的日切时间。按真实作答日和间隔估算。
+    dueAt = weakReviewTime(Date.parse(reviewedAt) + card.interval * 86400000);
+  }
+  return {
+    id: card.cardId, tags, last_review_at: reviewedAt, due_at: dueAt,
+    newCard: card.queue === 0, historyKnown
+  };
+}
+
 async function syncAnkiReviewData() {
   if (typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode()) {
     try { await syncNativeSchedulerReviewData(); } catch (e) { dbg('NATIVE_SYNC', e.message); }
     return;
   }
+  const user = currentUser();
+  const request = ++ankiReviewSyncRequest;
+  const deck = ankiWeakDeck();
+  const active = () => request === ankiReviewSyncRequest && user === currentUser();
   try {
-    // 检查连接
     const ver = await ankiPostCall({ action: 'version', version: 6 });
-    if (!ver || !ver.ok) return;
-    // 拉取薄弱点牌组中所有卡片的信息
-    const cardIds = await ankiPostCall({ action: 'findCards', version: 6, params: { query: 'deck:' + ankiWeakDeck() } });
+    if (!ver?.ok || !active()) return;
+    const cardIds = await ankiPostCall({ action: 'findCards', version: 6, params: { query: 'deck:' + deck } });
     const ids = cardIds && cardIds.result && cardIds.result.result;
-    if (!Array.isArray(ids) || !ids.length) return;
+    if (!Array.isArray(ids) || !ids.length || !active()) return;
     const cardsInfo = await ankiPostCall({ action: 'cardsInfo', version: 6, params: { cards: ids.slice(0, 200) } });
     const cards = cardsInfo && cardsInfo.result && cardsInfo.result.result;
-    if (!Array.isArray(cards)) return;
-    // 按 tag 归类到 weak point
-    const w = getWeak();
-    let changed = false;
-    for (const card of cards) {
-      if (!card || !card.note) continue;
-      // 从 tags 中提取 wp 前缀
-      const tags = card.tags || [];
-      const wpTagPrefix = 'wp_' + (currentUser() || 'default') + '_';
-      const wpIds = tags.filter(t => t.startsWith(wpTagPrefix)).map(t => t.slice(wpTagPrefix.length));
-      for (const wpId of wpIds) {
-        if (w[wpId]) {
-          const wp = w[wpId];
-          // 更新排程信息
-          const prevInterval = wp.interval || 1;
-          wp.interval = Math.max(1, card.interval || prevInterval);
-          wp.ease = (card.factor || 2500) / 1000;
-          wp.streak = Math.max(0, wp.interval > 1 ? card.reps || 0 : 0);
-          wp.last_quizzed = new Date().toISOString();
-          // 如果 lapses 过高（反复遗忘），增加 count
-          if (card.lapses > 2 && wp.count < 20) {
-            wp.count = Math.min(20, (wp.count || 0) + 1);
-          }
-          // 如果 interval > 21 天且 reps >= 3，趋向掌握
-          if (card.interval > 21 && card.reps >= 3 && (wp.count || 0) > 0) {
-            wp.count = Math.max(0, (wp.count || 0) - 1);
-          }
-          if ((wp.count || 0) <= 0 && card.interval > 21) {
-            wp.archived = true;
-          }
-          changed = true;
-        }
-      }
-    }
-    if (changed) saveWeak(w);
+    if (!Array.isArray(cards) || !active()) return;
+    const deckCards = cards.filter(card => card?.cardId && card.note &&
+      (card.deckName === deck || card.deckName?.startsWith(deck + '::')));
+    if (!deckCards.length) return;
+    const notes = Array.from(new Set(deckCards.filter(card => !Array.isArray(card.tags)).map(card => card.note)));
+    const [notesInfo, reviewInfo] = await Promise.all([
+      notes.length ? ankiPostCall({ action: 'notesInfo', version: 6, params: { notes } }).catch(() => null) : null,
+      ankiPostCall({ action: 'getLatestCardReviews', version: 6, params: { cards: deckCards.map(card => card.cardId) } }).catch(() => null)
+    ]);
+    if (!active() || (typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode())) return;
+    const noteRows = notesInfo?.result?.result;
+    const tagsByNote = new Map(Array.isArray(noteRows) ? noteRows.filter(Boolean).map(note => [note.noteId, note.tags]) : []);
+    const latest = reviewInfo?.result?.result || {};
+    const schedules = deckCards.map(card => ankiWeakReviewCard(card, card.tags || tagsByNote.get(card.note), latest));
+    applyWeakReviewCards(schedules, { user, source: 'anki', syncedAt: new Date().toISOString() });
   } catch (e) { dbg('ANKI_SYNC', e.message); }
 }
 
@@ -919,9 +951,11 @@ async function renderAnkiSidebar() {
   if (!el) return;
   if (typeof isNativeSchedulerMode === 'function' && isNativeSchedulerMode()) {
     try {
-      const response = await nativeSchedulerDueCards({ limit: 2000 });
+      const response = typeof nativeSchedulerAdapter !== 'undefined' && nativeSchedulerAdapter?.browseCards
+        ? await nativeSchedulerDueCards({ limit: 2000, counts_only:true })
+        : await nativeSchedulerDueCards({ limit: 2000 });
       const cards = Array.isArray(response && response.data) ? response.data : [];
-      const queueCounts = typeof webReviewQueueCounts === 'function'
+      const queueCounts = response?.counts || (typeof webReviewQueueCounts === 'function'
         ? webReviewQueueCounts(cards)
         : cards.reduce((counts, card) => {
             const state = String(card && (card.state_name || card.state) || '').toLowerCase();
@@ -929,13 +963,13 @@ async function renderAnkiSidebar() {
             else if (state === 'learning' || state === 'relearning' || state === 'learn') counts.learn++;
             else if (state === 'review') counts.review++;
             return counts;
-          }, { new: 0, learn: 0, review: 0 });
+          }, { new: 0, learn: 0, review: 0 }));
       const total = Number(response && (response.total ?? response.total_cards ?? response.count));
       const pending = Number.isFinite(total) && total >= 0 ? total : cards.length;
       el.innerHTML = '<div class="anki-sidebar-section"><div class="anki-sidebar-header">网页 FSRS</div>' +
         '<div class="anki-sidebar-stat">待处理 ' + pending + '</div>' +
         '<div class="anki-sidebar-detail">待新学 ' + queueCounts.new + ' · 待重来 ' + queueCounts.learn + ' · 待复习 ' + queueCounts.review + '</div>' +
-        '<button data-action="start-web-review" style="width:100%;padding:6px 0;border-radius:6px;border:none;background:var(--primary);color:#fff;font-size:12px;cursor:pointer;margin-top:4px">▶ 开始复习</button></div>';
+        '<button data-action="start-web-review" data-review-mode="window" style="width:100%;padding:6px 0;border-radius:6px;border:none;background:var(--primary);color:#fff;font-size:12px;cursor:pointer;margin-top:4px">开始复习</button><button class="wr-browse-link" data-action="browse-review-cards">浏览卡片</button></div>';
     } catch (_) {
       el.innerHTML = '<div class="anki-sidebar-section"><div class="anki-sidebar-header">网页 FSRS</div><div class="anki-sidebar-stat" style="color:var(--text2)">服务不可用</div></div>';
     }
@@ -997,7 +1031,7 @@ async function renderAnkiSidebar() {
       </div>
       <div style="font-size:11px;color:var(--text2);margin:4px 0">📊 今日复习: ${today || 0}  &nbsp;|&nbsp; 🔥 连续 ${streak} 天</div>
       ${barHtml ? '<div style="display:flex;gap:2px;margin:6px 0;align-items:flex-end;height:48px">' + barHtml + '</div>' : ''}
-      <button data-action="start-web-review" style="width:100%;padding:6px 0;border-radius:6px;border:none;background:var(--primary);color:#fff;font-size:12px;cursor:pointer;margin-top:4px">▶ 开始复习</button>
+      <button data-action="start-web-review" data-review-mode="window" style="width:100%;padding:6px 0;border-radius:6px;border:none;background:var(--primary);color:#fff;font-size:12px;cursor:pointer;margin-top:4px">▶ 开始复习</button>
     </div>`;
   } catch (e) {
     el.innerHTML = '<div class="anki-sidebar-section"><div class="anki-sidebar-header">📚 Anki</div><div class="anki-sidebar-stat" style="color:var(--text2)">❌ 连接失败</div></div>';
