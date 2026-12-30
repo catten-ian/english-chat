@@ -2,8 +2,8 @@
 (() => {
   'use strict';
 
-  const rendererURL = new URL('book-renderer.js', document.currentScript.src);
-  rendererURL.search = new URL(document.currentScript.src).search;
+  const appearanceURL = new URL(document.currentScript.src);
+  const rendererURL = new URL('book-renderer.js' + appearanceURL.search, appearanceURL);
   let renderer;
   const preferencesKey = 'ai_en_beta_appearance';
   const uploadKey = 'ai_en_beta_wallpaper';
