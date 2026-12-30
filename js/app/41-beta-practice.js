@@ -225,7 +225,7 @@ function initBetaPracticeNavigation() {
     const exam = group('考试练习');
     const games = group('语言游戏');
     tabs.querySelectorAll('[data-game]').forEach(tab => {
-      (['charade', 'wordle', 'world'].includes(tab.dataset.game) ? games : exam).append(tab);
+      (['charade', 'wordle', 'world', 'lie-detector', 'emergency-command', 'teach-human'].includes(tab.dataset.game) ? games : exam).append(tab);
     });
     exam.insertAdjacentHTML('beforeend', '<button type="button" class="game-tab" data-game="paper" data-action="switch-game-tab">整卷模拟</button>');
     tabs.append(exam, games);

@@ -246,5 +246,42 @@ function runMigrations(db) {
   }
 }
 
-module.exports = { SCHEMA_VERSION, runMigrations };
+// These tables are additive. An older channel can still open the same
+// database or a snapshot without hitting the global schema-version guard.
+function initLanguageGameTables(db) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.exec(`
+    CREATE TABLE IF NOT EXISTS language_game_sessions (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      game TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      state TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      finished_at TEXT,
+      score INTEGER,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_language_game_sessions_user ON language_game_sessions(user_id, updated_at);
+    CREATE TABLE IF NOT EXISTS language_game_attempts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      game TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_language_game_attempts_leaderboard ON language_game_attempts(game, score DESC, created_at);
+    `);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+module.exports = { SCHEMA_VERSION, runMigrations, initLanguageGameTables };
 

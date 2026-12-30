@@ -143,11 +143,11 @@ async function learning(req, res) {
   if (!res.destroyed) return completeChat(req, res, prepared);
 }
 
-async function completeChat(req, res, prepared, callerSignal) {
-  if (prepared.error) { sendJson(res, prepared.status, prepared, req); return; }
+async function executeChat(req, res, prepared, callerSignal) {
+  if (prepared.error) return prepared;
   const { upstream, payload } = prepared;
   const quota = reserveGiftCall(req.uid, { provider: upstream.id, kind: 'chat', model: payload.model, personal: upstream.personal });
-  if (!quota.allowed) { sendJson(res, quota.status, { error: quota.error, quota }, req); return; }
+  if (!quota.allowed) return { status: quota.status, error: quota.error, quota };
   // IncomingMessage.signal can abort when reading the body finishes. The
   // response socket is what tells us whether the client still wants a reply.
   const controller = new AbortController();
@@ -170,8 +170,15 @@ async function completeChat(req, res, prepared, callerSignal) {
     promptTokens: u.promptTokens, completionTokens: u.completionTokens, totalTokens: u.totalTokens,
     status: r.status, reservationId: quota.reservationId, personal: billedProvider.personal
   });
+  return { response: r, model: payload.model };
+}
+
+async function completeChat(req, res, prepared, callerSignal) {
+  const result = await executeChat(req, res, prepared, callerSignal);
   if (res.destroyed) return;
-  res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders(req), ...modelHeaders(payload.model) });
+  if (result.error) return sendJson(res, result.status, result, req);
+  const r = result.response;
+  res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders(req), ...modelHeaders(result.model) });
   res.end(r.data);
 }
 
@@ -555,7 +562,7 @@ async function ankiProxy(req, res) {
   }
 }
 
-module.exports = { chat, chatStream, learning, websearch, tts, ankiProxy };
+module.exports = { chat, chatStream, learning, websearch, tts, ankiProxy, prepareChatPayload, executeChat };
 
 
 

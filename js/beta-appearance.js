@@ -2130,6 +2130,8 @@
         if (modes.previousSibling !== originalPosition) originalPosition.after(modes);
       }
       if (preferences.layout === 'book') {
+        if (gameTabs.parentNode !== exerciseIndex) exerciseIndex.append(gameTabs);
+        updateGameTabOverflow();
         foldBankPickers(gameArea);
         bindInline();
       } else {

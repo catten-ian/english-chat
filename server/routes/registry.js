@@ -16,6 +16,7 @@ const admin = require('./admin');
 const feedback = require('./feedback');
 const providers = require('./providers');
 const speaking = require('./speaking');
+const languageGames = require('./language-games');
 const { learningRoute } = require('./learning');
 
 const routeKey = (method, pathname) => method + ' ' + pathname;
@@ -48,6 +49,12 @@ const authenticatedRoutes = mapOf([
   ['POST', '/api/keys/rotate', keys.keysRotate], ['POST', '/api/keys/rotate-base', keys.keysRotateBase],
   ['POST', '/api/proxy/chat', proxy.chat], ['POST', '/api/proxy/chat/stream', proxy.chatStream],
   ['POST', '/api/proxy/websearch', proxy.websearch], ['POST', '/api/proxy/transcribe', transcription.transcribe],
+  ['POST', '/api/language-games/start', languageGames.start],
+  ['POST', '/api/language-games/turn', languageGames.turn],
+  ['POST', '/api/language-games/finish', languageGames.finish],
+  ['POST', '/api/language-games/voice-sdp', languageGames.voiceSdp],
+  ['POST', '/api/language-games/dispatch-command', languageGames.dispatchCommand],
+  ['GET', '/api/language-games/leaderboard', languageGames.leaderboard],
   ['POST', '/api/proxy/anki', proxy.ankiProxy]
 ]);
 

@@ -89,7 +89,7 @@ function updateGameTabOverflow() {
   if (typeof document?.querySelector !== 'function') return;
   const tabs = document.querySelector('.game-tabs');
   if (!tabs) return;
-  if (tabs.closest?.('.beta-workspace-scroll')) {
+  if (tabs.closest?.('.beta-workspace-scroll, .beta-exercise-index')) {
     tabs.classList.remove('game-tabs-overflow');
     const selectWrap = tabs.querySelector('.game-tab-select-wrap');
     if (selectWrap) selectWrap.hidden = true;
@@ -130,7 +130,7 @@ function isBetaSummaryEnabled() {
 // 在 Game 中心内切换子游戏（Charade / Cloze / Wordle）
 function switchGameTab(game) {
   observeGameTabs();
-  const gameTabs = ['charade', 'cloze', 'wordle', 'reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking', 'translation', 'super-reading'];
+  const gameTabs = ['charade', 'cloze', 'wordle', 'reading', 'cloze-practice', 'grammar-practice', 'six-four', 'listening', 'speaking', 'translation', 'super-reading', 'lie-detector', 'emergency-command', 'teach-human'];
   if (isBetaSummaryEnabled()) gameTabs.push('summary');
   if (typeof betaPracticeEnabled === 'function' && betaPracticeEnabled()) gameTabs.push('paper');
   if (!gameTabs.includes(game)) game = 'charade';

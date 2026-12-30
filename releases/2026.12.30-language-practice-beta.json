@@ -1,0 +1,7 @@
+{
+  "version": "2026.12.30-language-practice-beta",
+  "channel": "beta",
+  "source": "beta",
+  "sourceCommit": "dad4652511c07829598aac2c5d50368847b401b0",
+  "note": "新增「谁在说谎」「紧急指挥中心」和「Teach Me Human」三项英语练习，支持 AI 文字互动、结算和排行榜。恢复魔法书「题型目录」并修复手机端目录被正文遮挡的问题。补入 87 套高考翻译卷、348 道题。紧急指挥中心语音选用 Qwen Realtime，普通用户需配置自己的 Qwen 凭据；实时通话尚未通过验收。"
+}

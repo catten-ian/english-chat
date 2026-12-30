@@ -1242,6 +1242,9 @@
 }
 [data-beta-layout="book"] .beta-exercise-index[open] > summary,
 [data-beta-layout="book"] .beta-exercise-index > summary:hover { background: var(--primary-bg); }
+[data-beta-layout="book"] .main-area > .beta-book-chapter-bar:has(.beta-exercise-index[open]) {
+  z-index: 5;
+}
 [data-beta-layout="book"] .beta-exercise-index > .game-tabs {
   position: absolute;
   z-index: 4;

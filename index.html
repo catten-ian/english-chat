@@ -28,11 +28,12 @@
 
 <link rel="stylesheet" href="vendor/katex/katex.min.css?v=717bc9ae7853b61f">
 
-<link rel="stylesheet" href="css/beta-appearance.css?v=fluent2-layout">
+<link rel="stylesheet" href="css/beta-appearance.css?v=beta-language-practice">
 <link rel="stylesheet" href="css/fluent2.css?v=2">
-<script defer src="js/beta-appearance.js?v=fluent2-layout"></script>
+<script defer src="js/beta-appearance.js?v=beta-language-practice"></script>
 <link rel="stylesheet" href="css/review.css?v=e782c89d89035f04">
 <script defer src="js/review-shell.js?v=385e2f790a69951f"></script>
+<link rel="stylesheet" href="css/language-games.css?v=beta-language-practice">
 </head>
 
 <body><div class="header">
@@ -886,6 +887,10 @@
 
         <button class="game-tab" data-game="wordle" data-action="switch-game-tab">🟩 Wordle</button><button class="game-tab" data-game="super-reading" data-action="switch-game-tab">📚 超级阅读</button><button class="game-tab" id="gameSummaryTab" data-game="summary" data-action="switch-game-tab" style="display:none">✍️ Summary</button>
 
+        <button class="game-tab" data-game="lie-detector" data-action="switch-game-tab">谁在说谎</button>
+        <button class="game-tab" data-game="emergency-command" data-action="switch-game-tab">紧急指挥中心</button>
+        <button class="game-tab" data-game="teach-human" data-action="switch-game-tab">Teach Me Human</button>
+
         <label class="game-tab-select-wrap" hidden><span class="sr-only">选择练习类型</span><select id="gameTabSelect" class="game-tab-select" data-action="switch-game-select" aria-label="选择练习类型"></select></label>
 
       </div>
@@ -905,6 +910,18 @@
       </div>
 
 
+
+      <section class="game-module language-game-area" id="lie-detectorArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
+        <div class="language-game-shell"><div class="language-game-heading"><div><h2>Who Is Lying?</h2><p>Question the suspects in English, then decide when you have enough evidence.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="lie-detector">New case</button></div><div id="lie-detectorContent" class="language-game-content"></div></div>
+      </section>
+
+      <section class="game-module language-game-area" id="emergency-commandArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
+        <div class="language-game-shell"><div class="language-game-heading"><div><h2>Emergency Command Center</h2><p>Coordinate the response in English. Choose text or a full-session voice connection.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="emergency-command">New incident</button></div><div id="emergency-commandContent" class="language-game-content"></div></div>
+      </section>
+
+      <section class="game-module language-game-area" id="teach-humanArea" style="display:none;flex-direction:column;flex:1;min-height:0;padding:18px;overflow:auto">
+        <div class="language-game-shell"><div class="language-game-heading"><div><h2>Teach Me Human</h2><p>Explain a human concept in precise English and handle the robot's follow-up questions.</p></div><button class="a-btn primary" data-action="language-game-start" data-arg1="teach-human">New concept</button></div><div id="teach-humanContent" class="language-game-content"></div></div>
+      </section>
 
       <!-- Charade -->
 
@@ -1389,10 +1406,11 @@
 <script src="js/app/13-banks.js?v=14dbddccecb1c55c"></script>
 <script src="js/shanghai_exam_bank.js?v=bec5ff4e42d8f4d4"></script>
 <script src="js/app/14-music.js?v=5df1c235007edd1a"></script>
-<script src="js/app/15-modes.js?v=62bdd47235eb4b59"></script>
+<script src="js/app/15-modes.js?v=beta-language-practice"></script>
 <script src="js/app/16-reading.js?v=5bcf27a6236f7624"></script>
 <script src="js/app/17-practice.js?v=dda8171c14303834"></script>
 <script src="js/app/18-games.js?v=dde66f8e54ee51ab"></script>
+<script src="js/language-games.js?v=beta-language-practice"></script>
 <script src="js/app/19-init.js?v=f790dbbf474003ab"></script>
 <script src="js/app/20-progress.js?v=79c03129f00f3b8c"></script>
 <script src="js/app/21-anki-tasks.js?v=d344dca9fd98f1b6"></script>
@@ -1417,7 +1435,7 @@
 <script src="js/listening-bank.js?v=50f3b3ed027af72c"></script>
 <script src="js/app/39-question-banks.js?v=197bf0466ed6024a"></script>
 <script src="js/app/40-game-practice-history.js?v=552610929d93d75d"></script>
-<script src="js/app/41-beta-practice.js?v=5af32256e3080c41"></script>
+<script src="js/app/41-beta-practice.js?v=beta-language-practice"></script>
 <script src="js/app/42-beta-reading.js?v=c1145d38f6ef8997"></script>
 <script src="js/beta-reading-bank.js?v=c8df57c3a06faa32"></script>
 <script src="js/app/43-beta-revisions.js?v=9cd36837d486fe42"></script>

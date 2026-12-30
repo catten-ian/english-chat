@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { DATA_DIR, DB_PATH } = require('./config');
-const { runMigrations } = require('./migrations');
+const { runMigrations, initLanguageGameTables } = require('./migrations');
 const logger = require('./services/logger');
 
 const db = new DatabaseSync(DB_PATH);
@@ -21,6 +21,7 @@ db.exec('PRAGMA busy_timeout = 5000');
 db.exec('PRAGMA synchronous = NORMAL');
 
 runMigrations(db);
+initLanguageGameTables(db);
 
 /* 周期性 WAL checkpoint。
    不能只依赖优雅关闭时的 checkpoint：Windows 上直接关闭控制台窗口
@@ -46,11 +47,12 @@ function pruneSessions() {
 }
 pruneSessions();
 
-// 启动时若 gaokao_questions 为空，从 data/gaokao_translations.json 导入
+// 数据目录的自定义题库仍按原方式处理。内置题库只为共享库为空时提供初始题目。
 (function seedGaokao() {
   try {
-    const fp = path.join(DATA_DIR, 'gaokao_translations.json');
-    if (!fs.existsSync(fp)) { logger.warn('gaokao_translations.json 不存在，跳过题库初始化'); return; }
+    const external = path.join(DATA_DIR, 'gaokao_translations.json');
+    const useBundledBank = !fs.existsSync(external);
+    const fp = useBundledBank ? path.join(__dirname, 'banks', 'shanghai-translation.json') : external;
     // 先读取并解析源文件；解析失败直接中止，绝不能先清空旧库
     const raw = fs.readFileSync(fp, 'utf8');
     const data = JSON.parse(raw);
@@ -59,13 +61,18 @@ pruneSessions();
     const cnt = db.prepare('SELECT COUNT(*) AS c FROM gaokao_questions').get().c;
     // 若库已有数据且含「词」字段，视为已导入，跳过（避免每次启动重复导入）
     const wordsCount = db.prepare("SELECT COUNT(*) AS c FROM gaokao_questions WHERE q_words IS NOT NULL AND q_words != ''").get().c;
-    if (cnt > 0 && wordsCount > 0) return;
+    if (cnt > 0 && (useBundledBank || wordsCount > 0)) return;
 
     // 需要导入 / 重建：把 DELETE 放进与 INSERT 同一个事务，JSON 解析失败时旧数据不受影响
     const insert = db.prepare('INSERT INTO gaokao_questions (exam, q_no, q_text, a_text, q_words, source_file, exam_year) VALUES (?,?,?,?,?,?,?)');
     const count = { exams: 0, questions: 0 };
-    db.exec('BEGIN');
+    db.exec('BEGIN IMMEDIATE');
     try {
+      // 共享数据库可能在另一个进程中已完成导入。
+      if (useBundledBank && db.prepare('SELECT 1 FROM gaokao_questions LIMIT 1').get()) {
+        db.exec('COMMIT');
+        return;
+      }
       if (cnt > 0) {
         logger.info('旧数据缺少「词」字段，清表重建...');
         db.exec('DELETE FROM gaokao_questions');
