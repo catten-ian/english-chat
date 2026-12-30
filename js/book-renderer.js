@@ -6,10 +6,6 @@ const nav = document.getElementById('modeNav');
 const desktop = matchMedia('(min-width: 768px)');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const active = () => desktop.matches && root.dataset.betaLayout === 'book';
-const style = document.createElement('link');
-style.rel = 'stylesheet';
-style.href = new URL('../css/book-reader.css' + new URL(import.meta.url).search, import.meta.url);
-document.head.append(style);
 const limit = (v, min, max) => Math.min(max, Math.max(min, v));
 const pi = Math.PI;
 
