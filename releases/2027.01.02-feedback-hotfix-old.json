@@ -1,0 +1,7 @@
+{
+  "channel": "old",
+  "source": "old",
+  "version": "2027.01.02-feedback-hotfix-old",
+  "sourceCommit": "f7c87e4c55376d32829e657a0cc125d7c9366f02",
+  "note": "旧版修复「设置 → 提交反馈」点击提交后无响应的问题。提交中防止重复发送，失败保留正文以便重试，成功后刷新历史反馈。本次仅更新反馈功能。"
+}

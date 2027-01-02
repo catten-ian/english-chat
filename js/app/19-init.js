@@ -92,6 +92,7 @@ registerAction('toggle-music', function () { toggleMusic(); });
 registerAction('prompt-new-conv', function () { promptNewConversation(); });
 registerAction('open-settings', function () { openSettings(); });
 registerAction('open-feedback', function () { openFeedbackForm(); });
+registerAction('submit-feedback', function () { return submitFeedback(); });
 registerAction('tr-question-mode-changed', function (e) { if (e.type === 'change') trSaveQuestionMode(this.value); });
 registerAction('tr-score-filter-toggled', function (e) { if (e.type === 'click') trSaveQuestionFilters(); });
 registerAction('tr-filter-changed', function (e) { if (e.type === 'change') trSaveQuestionFilters(); });
