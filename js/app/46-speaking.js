@@ -260,7 +260,7 @@ function speakingCaptureMarkup(task, wholePaper = false) {
       '<button type="button" data-action="speaking-record-pause" aria-label="暂停录音">暂停录音</button>') + '</div>';
 }
 
-async function speakingInputStream(view) {
+async function speakingInputStream(view = null) {
   const deviceId = String(getSetting('speakingInputDevice', '') || '');
   const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: false };
   if (!deviceId) return navigator.mediaDevices.getUserMedia({ audio });
@@ -268,7 +268,7 @@ async function speakingInputStream(view) {
   catch (error) {
     if (error.name !== 'OverconstrainedError' && error.name !== 'NotFoundError') throw error;
     setSetting('speakingInputDevice', '');
-    speakingStatus(view, '所选麦克风不可用，已切换到系统默认设备');
+    if (view) speakingStatus(view, '所选麦克风不可用，已切换到系统默认设备');
     return navigator.mediaDevices.getUserMedia({ audio });
   }
 }
@@ -410,14 +410,18 @@ function speakingSyncRecordingsEnabled() {
   return getSetting('speakingSyncRecordings', true) !== false;
 }
 
-async function speakingAudioBase64(blob) {
-  const wav = await speakingWav(blob);
+function speakingFileBase64(wav) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve({ wav, audio: String(reader.result).split(',')[1] });
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
     reader.onerror = () => reject(new Error('录音读取失败，请重试'));
     reader.readAsDataURL(wav);
   });
+}
+
+async function speakingAudioBase64(blob) {
+  const wav = await speakingWav(blob);
+  return { wav, audio: await speakingFileBase64(wav) };
 }
 
 async function uploadSpeakingRecording(view, row, blob) {

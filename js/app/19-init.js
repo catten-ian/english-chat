@@ -110,6 +110,10 @@ registerAction('toggle-notes', function () { toggleNotesPanel(); });
 registerAction('reading-tts', function () { readingTts(); });
 registerAction('open-reading-picker', function () { openReadingPicker(); });
 registerAction('open-recite', function () { openReciteInMain(); });
+registerAction('open-reading-practice', function () { void openReadingPractice('typing', this); });
+window.addEventListener?.('app-auth-changed', () => {
+  if (typeof closeReadingPractice === 'function') closeReadingPractice();
+});
 registerAction('reset-reading-picker', function () { resetReadingPicker(); });
 registerAction('start-reading-paste', function () { startReadingFromPaste(); });
 registerAction('start-web-review', function () { startWebReview(undefined, this.dataset.reviewMode || 'full'); });

@@ -39,6 +39,8 @@ function rememberStudyView(key, value) {
 }
 
 function showHome() {
+  if (typeof closeReadingPractice === 'function') closeReadingPractice();
+  if (currentMode === 'reading' && typeof stopReadingTts === 'function') stopReadingTts();
   modeActivationId++;
   if (typeof hideTip === 'function') hideTip();
   if (currentMode === 'smart-learning' && typeof smartLearningLeaveView === 'function') smartLearningLeaveView();
@@ -299,6 +301,10 @@ function switchMode(mode, force) {
   const home = document.getElementById('homePage');
   const onHome = home && home.style.display !== 'none';
   if (currentMode === mode && !force && !onHome) return;
+  if (currentMode === 'reading' && mode !== 'reading') {
+    if (typeof closeReadingPractice === 'function') closeReadingPractice();
+    if (typeof stopReadingTts === 'function') stopReadingTts();
+  }
   const startedAt = modePerfNow();
   if (typeof hideTip === 'function') hideTip();
   if (mode !== 'chat' && typeof stopChatVoiceInput === 'function') stopChatVoiceInput();

@@ -1,0 +1,103 @@
+#rdPractice {
+  margin: auto;
+  padding: 0;
+  width: min(680px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  border: 1px solid var(--border);
+  border-radius: var(--fluent-window-radius, 14px);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--fluent-dialog-shadow, var(--shadow-lg));
+  font: inherit;
+  font-size: 14px;
+  overflow: hidden;
+}
+#rdPractice::backdrop { background: var(--overlay); }
+#rdPractice[open] { display: flex; flex-direction: column; }
+#rdPractice :is(.rdp-header, .rdp-toolbar, .rdp-footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  flex: none;
+}
+#rdPractice .rdp-header { padding-block: 18px 12px; align-items: flex-start; }
+#rdPractice .rdp-header h2 { font-size: 21px; line-height: 28px; font-weight: 600; }
+#rdPractice .rdp-header p { color: var(--text2); margin-top: 2px; overflow-wrap: anywhere; }
+#rdPractice .rdp-toolbar { border-bottom: 1px solid var(--border); padding-top: 0; }
+#rdPractice .rdp-footer { border-top: 1px solid var(--border); }
+#rdPractice :is(button, select, textarea) {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--fluent-control-stroke, var(--border));
+  border-radius: var(--control-radius, 6px);
+  min-height: 36px;
+  padding: 5px 12px;
+}
+#rdPractice button { cursor: pointer; font-weight: 600; }
+#rdPractice button:hover:not(:disabled) { background: var(--fluent-neutral-hover, var(--bg)); }
+#rdPractice button:disabled { opacity: .55; cursor: default; }
+#rdPractice .rdp-close { line-height: 1; font-size: 24px; font-weight: 400; width: 36px; padding: 0; border-color: transparent; }
+#rdPractice .rdp-modes { display: flex; gap: 2px; }
+#rdPractice .rdp-modes button { border-color: transparent; position: relative; }
+#rdPractice .rdp-modes button[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: auto 12px 1px; height: 3px; border-radius: 3px;
+  background: var(--primary);
+}
+#rdPractice .rdp-size { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+#rdPractice .rdp-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+#rdPractice .rdp-primary:hover:not(:disabled) { background: var(--primary-light); }
+#rdPractice .rdp-body {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px 24px 20px;
+}
+#rdPractice .rdp-body h3 { font-size: 16px; line-height: 22px; font-weight: 600; }
+#rdPractice .rdp-passage {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--fluent-window-radius, 8px);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 17px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#rdPractice .rdp-answer { background: var(--surface); }
+#rdPractice .rdp-passage-label { display: block; color: var(--text2); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+#rdPractice .rdp-correct { background: color-mix(in srgb, var(--green) 19%, transparent); }
+#rdPractice .rdp-wrong {
+  background: color-mix(in srgb, var(--red) 24%, transparent);
+  text-decoration: underline wavy var(--red);
+  text-underline-offset: .18em;
+}
+#rdPractice .rdp-field { display: grid; gap: 6px; width: 100%; font-weight: 600; }
+#rdPractice textarea { width: 100%; resize: vertical; min-height: 84px; font-size: 16px; line-height: 1.55; }
+#rdPractice :is(.rdp-recall, .rdp-voice) { display: grid; justify-items: start; gap: 12px; width: 100%; min-width: 0; }
+#rdPractice .rdp-meta { color: var(--text2); }
+#rdPractice .rdp-success { color: var(--text); border-inline-start: 3px solid var(--green); padding-inline-start: 8px; }
+#rdPractice :is(.rdp-error, .rdp-recording) { color: var(--text); border-inline-start: 3px solid var(--red); padding-inline-start: 8px; }
+#rdPractice :is(.rdp-actions, .rdp-differences) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#rdPractice .rdp-differences { list-style: none; }
+#rdPractice .rdp-differences li { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; overflow-wrap: anywhere; }
+#rdPractice .rdp-differences del { background: color-mix(in srgb, var(--red) 20%, transparent); }
+#rdPractice .rdp-differences ins { background: color-mix(in srgb, var(--green) 20%, transparent); text-decoration: none; }
+#rdPractice audio { display: block; width: min(100%, 360px); }
+#rdPractice .rdp-grade { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+#rdPractice .speaking-grade { display: grid; gap: 7px; border-top: 1px solid var(--border); padding-top: 12px; }
+#rdPractice .speaking-grade .qg-score { line-height: 1.15; }
+#rdPractice .speaking-grade .qg-review-row { margin: 0; }
+#rdPractice .speaking-grade ul { padding-inline-start: 22px; }
+@media (max-width: 540px) {
+  #rdPractice { width: calc(100% - 16px); max-height: calc(100dvh - 24px); }
+  #rdPractice :is(.rdp-header, .rdp-toolbar, .rdp-footer, .rdp-body) { padding-inline: 14px; }
+  #rdPractice :is(button, select) { min-height: 42px; padding-inline: 9px; }
+}

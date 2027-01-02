@@ -7,7 +7,7 @@
 /* ============================================================
    Reading Mode（阅读模式）
    - 文章来源：时政精选 / 粘贴文章 / 最近阅读
-   - 功能：高亮（多色）/ 划词翻译 / 一键进入主应用背诵练习
+   - 功能：高亮（多色）/ 划词翻译 / 跟打 / 背诵 / 跟读
    ============================================================ */
 let readingState = {
   article: null,           // { id, title, source, lang, content }
@@ -235,6 +235,8 @@ function renderReadingPicker() {
 }
 
 function openReadingPicker() {
+  closeReadingPractice();
+  stopReadingTts();
   resetReadingPicker(false);
   // 显示空状态（如果当前没有文章则显示，否则返回阅读）
   const ra = document.getElementById('readingArea');
@@ -310,6 +312,8 @@ function startReadingFromHistory(id) {
 }
 
 function startReading(article) {
+  closeReadingPractice();
+  stopReadingTts();
   readingState.article = article;
   readingState.highlights = article.highlights || [];
   // 写入历史（去重）
@@ -639,58 +643,177 @@ function deleteReadingNote(id) {
 }
 
 /* ---- 阅读模式 TTS ---- */
-// 停止朗读：统一交给 AudioManager（也会停止聊天朗读并恢复背景音乐）
+let readingTtsRequest = null;
+
 function stopReadingTts() {
+  readingTtsRequest?.abort();
   if (typeof AudioManager !== 'undefined') AudioManager.stopSpeech();
 }
 
-async function readingTts() {
-  const a = readingState.article;
-  if (!a) { toastMsg('请先选择一篇文章', 'error'); return; }
-  const text = a.paragraphs.join(' ');
-  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'audio', label: '阅读文章朗读', stage: '请求语音' }) : null;
-  try {
-    const btn = document.getElementById('rdTtsBtn');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ 生成中…'; }
-    const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + defaultTtsVoice(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ text: text.substring(0, 4000), model_id: ELEVEN_MODEL, voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.95 } })
+async function requestReadingSpeech(text, signal) {
+  return speakingWithTimeout(signal, 45000, async requestSignal => {
+    const response = await apiFetch('/api/proxy/tts/' + defaultTtsVoice(), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, signal: requestSignal,
+      body: JSON.stringify({ text, model_id: ELEVEN_MODEL, voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.95 } })
     });
-    if (!res.ok) { const t = await res.text(); throw new Error('TTS ' + res.status + ': ' + t.substring(0, 100)); }
-    const blob = await res.blob();
-    // 统一走 AudioManager：替换正在播放的朗读（聊天/阅读）、自动压低背景音乐并在结束后恢复
-    AudioManager.speakBlob(blob, function (reason) {
+    if (!response.ok) throw new Error('示范语音生成失败（' + response.status + '），请重试。');
+    return response.blob();
+  });
+}
+
+async function readingTts() {
+  const article = readingState.article;
+  if (!article) { toastMsg('请先选择一篇文章', 'error'); return; }
+  readingTtsRequest?.abort();
+  const controller = readingTtsRequest = new AbortController();
+  const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'audio', label: '阅读文章朗读', stage: '请求语音' }) : null;
+  const btn = document.getElementById('rdTtsBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 生成中…'; }
+  try {
+    const blob = await requestReadingSpeech(article.paragraphs.join(' ').slice(0, 4000), controller.signal);
+    if (controller.signal.aborted) return;
+    AudioManager.speakBlob(blob, reason => {
       if (reason === 'error') toastMsg('播放失败，请重试', 'error');
     });
     if (taskId && typeof completeAsyncTask === 'function') completeAsyncTask(taskId, '音频已准备');
     toastMsg('开始朗读', 'success');
-  } catch (e) {
-    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, e);
-    toastMsg('朗读失败：' + e.message, 'error');
+  } catch (error) {
+    if (taskId && typeof failAsyncTask === 'function') failAsyncTask(taskId, error, controller.signal.aborted ? 'cancelled' : undefined);
+    if (!controller.signal.aborted) toastMsg('朗读失败：' + error.message, 'error');
   } finally {
-    const btn = document.getElementById('rdTtsBtn');
-    if (btn) { btn.disabled = false; btn.textContent = '🔊 朗读'; }
+    if (readingTtsRequest === controller) {
+      readingTtsRequest = null;
+      if (btn) { btn.disabled = false; btn.textContent = '🔊 朗读'; }
+    }
   }
 }
 
-/* ---- 一键进入主应用背诵练习 ---- */
-function openReciteInMain() {
-  const a = readingState.article;
-  if (!a) { toastMsg('请先选择一篇文章', 'error'); return; }
-  const text = a.paragraphs.join('\n\n');
-  // 主应用 (article-memorizing) 端口 3000：通过 URL hash 直接预填
-  // 主应用需要支持 ?paste=<base64> 来预填；这里直接打开新窗口
-  const lang = a.lang === 'zh' ? 'zh' : 'en';
-  const title = a.title || '阅读文章';
-  const payload = encodeURIComponent(text);
-  // 检测主应用端口：从 ?main 读取，默认 3000
-  const params = new URLSearchParams(location.search);
-  const mainPort = params.get('main') || '3000';
-  const mainBase = `http://localhost:${mainPort}`;
-  const url = `${mainBase}/?paste=${payload}&lang=${lang}&title=${encodeURIComponent(title)}`;
-  window.open(url, '_blank');
-  toastMsg('已在新标签页打开背诵练习', 'success');
+/* ---- 阅读练习 ---- */
+let readingPracticeSession = null;
+
+function closeReadingPractice() {
+  const session = readingPracticeSession;
+  if (!session) return;
+  readingPracticeSession = null;
+  session.unmount?.();
+  if (session.dialog.open) session.dialog.close();
+  session.dialog.remove();
+  if (session.trigger?.isConnected && session.trigger.getClientRects().length) session.trigger.focus();
+  else if (session.trigger?.closest('.beta-reading-tools')) session.trigger.closest('.beta-reading-tools').querySelector('summary')?.focus();
 }
 
+async function openReadingPractice(initialMode, trigger = document.activeElement) {
+  const article = readingState.article;
+  if (!article?.paragraphs?.some(text => text.trim())) { toastMsg('请先选择一篇有正文的文章', 'error'); return; }
+  if (readingPracticeSession) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'rdPractice';
+  dialog.setAttribute('aria-labelledby', 'rdPracticeTitle');
+  const session = { dialog, trigger, owner: currentUser(), unmount: null };
+  readingPracticeSession = session;
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (readingPracticeSession === session) closeReadingPractice();
+  });
+  dialog.addEventListener('close', () => {
+    if (readingPracticeSession === session) closeReadingPractice();
+  });
+  try {
+    const feature = globalThis.ReadingFeature;
+    if (!feature?.loadPractice) throw new Error('阅读练习尚未加载，请刷新后重试');
+    const mount = await feature.loadPractice();
+    if (readingPracticeSession !== session) return;
+    if (readingState.article !== article || currentMode !== 'reading' || session.owner !== currentUser()) {
+      closeReadingPractice();
+      return;
+    }
+    stopReadingTts();
+    document.body.append(dialog);
+    session.unmount = mount(dialog, {
+      title: article.title,
+      paragraphs: article.paragraphs,
+      initialMode,
+      connection: { sample: requestReadingSpeech, playSample: playReadingPracticeSample,
+        capture: captureReadingPractice, prepare: speakingWav, assess: assessReadingPractice },
+      close: closeReadingPractice
+    });
+    dialog.showModal();
+    dialog.querySelector('.rdp-body h3')?.focus();
+  } catch (error) {
+    if (readingPracticeSession !== session) return;
+    closeReadingPractice();
+    toastMsg(error.message || '无法打开文章练习，请重试', 'error');
+  }
+}
 
+// Preserve the older action for pages that still load its toolbar markup.
+function openReciteInMain() {
+  return openReadingPractice('recall');
+}
+
+function playReadingPracticeSample(blob, onDone) {
+  let active = true;
+  AudioManager.speakBlob(blob, reason => {
+    active = false;
+    onDone(reason);
+  });
+  return () => { if (active) AudioManager.stopSpeech(); };
+}
+
+async function captureReadingPractice(signal) {
+  speakingCheckSupport();
+  speakingThrowIfAborted(signal);
+  const stream = await speakingInputStream();
+  if (signal.aborted) {
+    stream.getTracks().forEach(track => track.stop());
+    speakingThrowIfAborted(signal);
+  }
+  const music = typeof musicAudio === 'undefined' ? null : musicAudio;
+  const playing = music && !music.paused;
+  const source = music?.currentSrc;
+  if (playing) music.pause();
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    stream.getTracks().forEach(track => track.stop());
+    if (playing && music.paused && music.currentSrc === source) music.play().catch(() => {});
+  };
+  try {
+    const capture = speakingCapture(stream, signal, 110000);
+    return { stop: capture.stop, result: capture.result.finally(release), dispose: () => {
+      capture.stop();
+      release();
+    } };
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
+
+async function assessReadingPractice(blob, text, kind, signal) {
+  if (!isAuthed()) throw new Error('请登录后再提交跟读评分。');
+  const owner = currentUser();
+  try {
+    const audio = await speakingFileBase64(blob);
+    speakingThrowIfAborted(signal);
+    if (currentUser() !== owner) throw new Error('账户已切换，请重新打开文章练习。');
+    const { ok, data } = await speakingWithTimeout(signal, 155000, async requestSignal => {
+      const response = await apiFetch('/api/speaking/score', {
+        method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, signal: requestSignal,
+        body: JSON.stringify({ mode: 'dual', kind, prompt: text, references: [text], audio })
+      });
+      return { ok: response.ok, data: await response.json().catch(() => ({})) };
+    });
+    speakingThrowIfAborted(signal);
+    const grade = data.grade;
+    const complete = ok && Number.isFinite(grade?.overall) && Number.isFinite(grade?.scores?.xfyun?.overall) &&
+      Number.isFinite(grade?.scores?.chivox?.overall);
+    const html = grade ? renderSpeakingGrade(grade) : '';
+    const detail = Object.values(grade?.errors || {}).join('；');
+    return { html, complete, error: complete ? '' : (detail || data.error || '双评未完成') + '。本次录音已保留，可以重试。' };
+  } catch (error) {
+    if (error.name === 'TimeoutError') throw new Error('双评超时，本次录音已保留，可以重试。');
+    throw error;
+  }
+}
