@@ -1,0 +1,55 @@
+
+.music-source-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.music-source-picker span { flex: none; }
+.music-source-picker select, .music-source-link input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+.music-sources {
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.music-sources summary { cursor: pointer; font-weight: 600; }
+.music-sources p { margin: 8px 0; color: var(--text2); }
+.music-sources p:empty { margin: 0; }
+.music-source-buttons, .music-source-link {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: end;
+  margin-top: 8px;
+}
+.music-source-link label { flex: 1 1 130px; min-width: 0; display: grid; gap: 4px; }
+.music-source-link input { box-sizing: border-box; }
+.music-source-entries { padding: 0; margin: 8px 0 0; list-style: none; }
+.music-source-entries li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.music-source-entries li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.music-source-entries small { display: block; color: var(--text2); }
+.music-sources [hidden] { display: none; }
+#musicPop { box-sizing: border-box; max-height: calc(100dvh - 24px); overflow: auto; }
+#musicPop:not(.show) { visibility: hidden; }
+.music-pop [data-action="settings-music-sources"] { margin-top: 6px; }
+#setMusicTrack, #musicPopTrack { min-width: 0; }
+

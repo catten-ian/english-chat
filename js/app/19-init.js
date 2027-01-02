@@ -285,7 +285,12 @@ registerAction('music-prev', function () { musicPrev(); });
 registerAction('settings-music-toggle', function () { settingsMusicToggle(); });
 registerAction('music-next', function () { musicNext(); });
 registerAction('music-cycle-mode', function () { cycleMusicMode(); });
-registerAction('music-set-filter', function () { musicSetFilter(this.value); });
+registerAction('music-set-filter', function (event) { if (event.type === 'change') musicSetFilter(this.value); });
+registerAction('music-set-source', function (event) { if (event.type === 'change') musicSources.choose(this.value); });
+registerAction('settings-music-sources', function () {
+  hideMusicPopover();
+  openSettings('music');
+});
 registerAction('music-favorite', function () { musicToggleTrackPreference('favorites'); });
 registerAction('music-hide', function () { musicToggleTrackPreference('hidden'); });
 registerAction('music-restore-hidden', function () { musicRestoreHidden(); });
@@ -299,7 +304,7 @@ registerAction('save-settings', function () { saveSettings(); });
 registerAction('save-new-character', function () { saveNewCharacter(); });
 registerAction('choose-slash-command', function () { chooseSlashCommand(this.getAttribute('data-arg1'), this.getAttribute('data-target-input') || 'userInput'); });
 registerAction('upload-avatar', function () { uploadAvatar(this); });
-registerAction('settings-music-select', function () { settingsMusicSelect(this.value); });
+registerAction('settings-music-select', function (event) { if (event.type === 'change') settingsMusicSelect(this.value); });
 registerAction('set-music-vol', function () { setMusicVol(this.value); });
 registerAction('set-tts-duck-ratio', function () {
   const v = Math.max(0, Math.min(100, parseInt(this.value, 10) || 0));

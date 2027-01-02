@@ -328,6 +328,8 @@ describe('背景音乐播放逻辑', () => {
 
   before(() => {
     vm.createContext(sandbox);
+    const sources = fs.readFileSync(path.join(APP_DIR, 'js/music-sources.js'), 'utf8');
+    vm.runInContext(sources, sandbox);
     const src = fs.readFileSync(path.join(APP_DIR, 'js/app/14-music.js'), 'utf8');
     // let 声明不挂 globalThis，用同脚本内的钩子读写内部状态
     const hooks = `;globalThis.__t = {

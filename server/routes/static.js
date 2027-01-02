@@ -32,6 +32,10 @@ const CSP = [
   "form-action 'self'"
 ].join('; ');
 
+// The main player accepts user-provided media URLs. External resources still
+// need to match the original CSP for scripts, fetch, frames and other pages.
+const PLAYER_CSP = CSP.replace("media-src 'self' blob:", "media-src 'self' blob: https:");
+
 // Loading WebAssembly is limited to the dedicated calculation worker. The
 // document and the sandboxed lesson frame never receive this exception.
 const ANALYSIS_WORKER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'";
@@ -67,6 +71,9 @@ function sendFile(res, abs, cacheControl, req) {
   const ext = path.extname(abs).toLowerCase();
   const mime = STATIC_MIME[ext];
   if (!mime) { sendJson(res, 404, { error: 'not found' }); return; }
+  const policy = abs === INDEX_FILE ? PLAYER_CSP
+    : path.basename(abs) === 'learning-analysis-worker.js' ? ANALYSIS_WORKER_CSP
+    : CSP;
   fs.readFile(abs, (err, data) => {
     if (err) { sendJson(res, 404, { error: 'not found' }); return; }
     if (!['.js','.css','.html','.json'].includes(ext)) {
@@ -87,7 +94,7 @@ function sendFile(res, abs, cacheControl, req) {
       'Content-Type': mime,
       'Cache-Control': cacheControl || 'no-cache',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': path.basename(abs) === 'learning-analysis-worker.js' ? ANALYSIS_WORKER_CSP : CSP
+      'Content-Security-Policy': policy
     });
     res.end(data);
   });
@@ -167,7 +174,7 @@ function serveStatic(res, pathname, opts) {
           sendJson(res, 503, { error: 'entry page temporarily unavailable' });
           return;
         }
-        res.writeHead(200, { 'Content-Type': STATIC_MIME['.html'], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP });
+        res.writeHead(200, { 'Content-Type': STATIC_MIME['.html'], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': PLAYER_CSP });
         res.end(updated);
       });
       return;

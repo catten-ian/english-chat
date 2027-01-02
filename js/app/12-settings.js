@@ -309,7 +309,7 @@ function openSettings(targetSection = '') {
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="music">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
       <div style="font-size:14px;font-weight:600">🎵 背景音乐</div>
-        <span id="setMusicStatus" style="font-size:11px;color:var(--text2)">${musicItems.length ? musicItems.length + ' 首曲目' : '正在读取 music/ 目录…'}</span>
+        <span id="setMusicStatus" style="font-size:11px;color:var(--text2)"></span>
       </div>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin-bottom:8px">
         <input type="checkbox" id="setMusicEnabled" ${isMusic ? 'checked' : ''} style="width:16px;height:16px"> 启用顶部音乐按钮
@@ -317,6 +317,7 @@ function openSettings(targetSection = '') {
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin-bottom:8px">
         <input type="checkbox" id="setMusicAutoNext" ${isMusicAutoNext ? 'checked' : ''} style="width:16px;height:16px"> 播放结束自动切换下一首
       </label>
+      ${musicSources.markup()}
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">
         <span style="white-space:nowrap">听歌清单</span>
         <select id="setMusicFilter" data-action="music-set-filter" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12px">
@@ -326,8 +327,8 @@ function openSettings(targetSection = '') {
         </select>
       </label>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--text2);line-height:1.5;margin:0 0 8px">
-        <span>收藏和“不再推荐”只影响你的账户；专注清单只收录明确标注为纯音乐或伴奏的曲目。</span>
-        <button type="button" id="setMusicRestoreHidden" data-action="music-restore-hidden" class="a-btn small" ${((musicLibraryPrefs().hidden || []).length ? '' : 'hidden')}>恢复推荐</button>
+        <span>本地和链接曲目的收藏、隐藏保存在此浏览器。专注清单收录标有纯音乐或伴奏的曲目。</span>
+        <button type="button" id="setMusicRestoreHidden" data-action="music-restore-hidden" class="a-btn small" hidden>恢复推荐</button>
       </div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
         <span style="font-size:12px;white-space:nowrap">播放模式</span>
@@ -762,6 +763,9 @@ function openSettings(targetSection = '') {
 
   // 将设置内容按组折叠（DOM 重组，不破坏逻辑，只改视觉层级）
   restructureSettingsModal(modal);
+  musicSources.bind();
+  if (targetSection === 'music') modal.querySelector('#setMusicSources').open = true;
+  refreshMusicSettingsControls();
   void initSpeakingSettings(modal, targetSection);
 }
 
@@ -1048,7 +1052,6 @@ function saveSettings() {
   const speakingPlaybackVolume = Math.max(0, Math.min(100, Number(document.getElementById('setSpeakingPlaybackVolume')?.value) || 0));
   const speakingCandidateName = (document.getElementById('setSpeakingCandidateName')?.value || '').trim().slice(0, 60);
   const speakingCandidateNumberId = (document.getElementById('setSpeakingCandidateNumberId')?.value || '').trim().slice(0, 40);
-  const musicTrackSetting = parseInt(document.getElementById('setMusicTrack')?.value, 10);
   const musicVolumeSetting = parseInt(document.getElementById('setMusicVol')?.value, 10) || 0;
   const userTopic = (document.getElementById('setUserTopic').value || '').trim();
   const respLen = (document.getElementById('setRespLen').value || '').trim();
@@ -1125,10 +1128,6 @@ function saveSettings() {
   setSetting('speakingCandidateName', speakingCandidateName);
   setSetting('speakingCandidateNumberId', speakingCandidateNumberId);
   setMusicVol(musicVolumeSetting);
-  if (Number.isInteger(musicTrackSetting) && musicTrackSetting >= 0) {
-    localStorage.setItem('ai_en_music_idx', String(musicTrackSetting));
-    musicIdx = musicTrackSetting;
-  }
   setSetting('userTopic', userTopic);
   setSetting('responseLengthGuide', respLen);
   setSetting('answerFontSize', answerFontSize);
@@ -1164,7 +1163,6 @@ function saveSettings() {
     musicAutoNext: musicAutoNextSetting,
     musicMode: musicMode(),
     musicVolume: musicVolumeSetting,
-    musicTrack: Number.isInteger(musicTrackSetting) ? musicTrackSetting : 0,
     ttsVoice, eyeCare, ttsRate: ttsRateSetting,
     ttsDuckMusic: ttsDuckSetting,
     ttsDuckRatio: ttsDuckRatioSetting,

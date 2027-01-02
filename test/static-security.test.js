@@ -93,6 +93,9 @@ describe('静态文件服务', () => {
     assert.match(csp, /script-src 'self' https:\/\/cdn\.jsdelivr\.net/);
     assert.match(csp, /connect-src 'self' blob: https:\/\/cdn\.jsdelivr\.net https:\/\/esm\.sh https:\/\/dl\.polyhaven\.org/);
     assert.match(csp, /object-src 'none'/, '应禁用插件对象');
+    assert.match(csp, /media-src 'self' blob: https:;/);
+    const exam = await request({ port: srv.port, path: '/speaking-exam.html' });
+    assert.match(exam.headers['content-security-policy'], /media-src 'self' blob:;/);
   });
 
   test('音乐清单带文件版本，音频资源使用长期本地缓存', async (t) => {

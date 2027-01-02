@@ -14,6 +14,13 @@
 ============================================================ */
 /* ============ 背景音乐（顶部导航栏按钮） ============ */
 let musicItems = [];          // [{ file, name }]
+let musicBuiltinItems = [];
+let musicInitialization;
+let musicObjectUrl = '';
+let musicRequest = 0;
+let musicAudioTrack = '';
+let musicPending = false;
+const MUSIC_TRACK_KEY = 'ai_en_music_track';
 let musicIdx = -1;            // 当前播放索引
 let musicAudio = null;        // Audio 实例
 let musicPreloadAudio = null; // 下一首的预加载 Audio 实例
@@ -22,7 +29,6 @@ let musicBubbleTimer = null;  // 气泡自动隐藏定时器
 let musicClickTimer = null;   // 单击/双击区分定时器
 let musicTabId = null;        // 本标签页唯一 ID（跨标签页互斥用）
 let musicBC = null;           // BroadcastChannel 实例（多标签页互斥）
-let musicErrStreak = 0;       // 连续播放失败计数（全部失败时停止自动跳过）
 let musicPopEl = null;        // 迷你播放器弹层元素
 let musicPopShowTimer = null; // 弹层悬停展开定时器
 let musicPopHideTimer = null; // 弹层隐藏定时器
@@ -48,16 +54,22 @@ function musicModeLabel(id) {
 function musicTrackIsLyricFree(item) {
   return /纯音乐|伴奏|instrumental|no\s*lyrics|ludovico\s*einaudi|竹笛版/i.test(String(item && (item.name || item.file) || ''));
 }
-function musicLibraryPrefs() {
-  const value = getSetting('musicLibraryPrefs', {});
+function musicLibraryPrefs(isCustom = false) {
+  let value;
+  if (isCustom) {
+    try { value = JSON.parse(localStorage.getItem('ai_en_music_custom_prefs')); } catch (_) {}
+  } else {
+    value = getSetting('musicLibraryPrefs', {});
+  }
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 }
-function musicTrackFavorite(item) {
-  return !!(item && Array.isArray(musicLibraryPrefs().favorites) && musicLibraryPrefs().favorites.includes(item.file));
+function musicTrackPreference(item, kind) {
+  if (!item) return false;
+  const values = musicLibraryPrefs(!!item.source)[kind];
+  return Array.isArray(values) && values.includes(item.file);
 }
-function musicTrackHidden(item) {
-  return !!(item && Array.isArray(musicLibraryPrefs().hidden) && musicLibraryPrefs().hidden.includes(item.file));
-}
+function musicTrackFavorite(item) { return musicTrackPreference(item, 'favorites'); }
+function musicTrackHidden(item) { return musicTrackPreference(item, 'hidden'); }
 function musicFilter() {
   const value = getSetting('musicFilter', 'all');
   return ['all', 'focus', 'favorites'].includes(value) ? value : 'all';
@@ -67,32 +79,45 @@ function musicLibraryLabel() {
 }
 function musicAvailableIndices() {
   const filter = musicFilter();
-  return musicItems.map((item, index) => ({ item, index }))
-    .filter(({ item }) => !musicTrackHidden(item))
-    .filter(({ item }) => filter !== 'focus' || musicTrackIsLyricFree(item))
-    .filter(({ item }) => filter !== 'favorites' || musicTrackFavorite(item))
-    .map(({ index }) => index);
+  const builtin = musicLibraryPrefs();
+  const custom = musicLibraryPrefs(true);
+  const values = key => new Set([...(Array.isArray(builtin[key]) ? builtin[key] : []),
+    ...(Array.isArray(custom[key]) ? custom[key] : [])]);
+  const hidden = values('hidden');
+  const favorites = filter === 'favorites' ? values('favorites') : null;
+  const indices = [];
+  musicItems.forEach((item, index) => {
+    if (!musicSources.includes(item) || hidden.has(item.file)) return;
+    if (filter === 'focus' && !musicTrackIsLyricFree(item)) return;
+    if (favorites && !favorites.has(item.file)) return;
+    indices.push(index);
+  });
+  return indices;
 }
 function musicSetFilter(value) {
   if (!['all', 'focus', 'favorites'].includes(value)) return;
   setSetting('musicFilter', value);
-  const indices = musicAvailableIndices();
-  if (indices.length && !indices.includes(musicIdx)) musicIdx = indices[0];
-  if (musicIdx >= 0) localStorage.setItem('ai_en_music_idx', String(musicIdx));
   refreshMusicSettingsControls();
 }
+function musicUseAllTracks() {
+  if (musicFilter() !== 'all') setSetting('musicFilter', 'all');
+}
+
 function musicToggleTrackPreference(kind) {
   const item = musicItems[musicIdx];
   if (!item || !['favorites', 'hidden'].includes(kind)) return;
-  const prefs = musicLibraryPrefs();
+  const prefs = musicLibraryPrefs(!!item.source);
   const values = new Set(Array.isArray(prefs[kind]) ? prefs[kind] : []);
   if (values.has(item.file)) values.delete(item.file); else values.add(item.file);
-  setSetting('musicLibraryPrefs', { ...prefs, [kind]: [...values] });
+  const updated = { ...prefs, [kind]: [...values] };
+  if (item.source) localStorage.setItem('ai_en_music_custom_prefs', JSON.stringify(updated));
+  else setSetting('musicLibraryPrefs', updated);
   refreshMusicSettingsControls();
 }
 function musicRestoreHidden() {
   const prefs = musicLibraryPrefs();
   setSetting('musicLibraryPrefs', { ...prefs, hidden: [] });
+  localStorage.setItem('ai_en_music_custom_prefs', JSON.stringify({ ...musicLibraryPrefs(true), hidden: [] }));
   refreshMusicSettingsControls();
 }
 function musicTrackKind(item) { return musicTrackIsLyricFree(item) ? '无歌词' : '歌曲'; }
@@ -125,19 +150,12 @@ function initMusicChannel() {
       if (!m || m.tabId === musicTabId) return;
       if (m.type === 'play') {
         // 其它标签页开始播放 → 本页若在播则静默暂停（互斥，不重叠）
-        if (musicAudio && !musicAudio.paused) {
-          musicAudio.pause();
-          updateMusicUI();
-          showMusicBubble('🎵 已在另一页面播放，本页已暂停');
-        }
-        // 跟随当前曲目（localStorage 共享，但内存变量需手动同步）
-        if (Number.isInteger(m.idx) && m.idx >= 0 && m.idx < musicItems.length) {
-          musicIdx = m.idx;
-          if (musicAudio && musicAudio.src) {
-            musicAudio.src = musicAssetUrl(musicItems[m.idx]);
-          }
-          updateMusicUI();
-        }
+        if (!musicPending && (!musicAudio || musicAudio.paused)) return;
+        // Local playlists and permissions can differ between pages.
+        if (musicPending) stopMusicTrack(false);
+        else musicAudio.pause();
+        updateMusicUI();
+        showMusicBubble('🎵 已在另一页面播放，本页已暂停');
       } else if (m.type === 'pause') {
         // 另一页面暂停：保持本页已暂停状态即可（无需额外动作）
         if (musicAudio && musicAudio.paused) updateMusicUI();
@@ -150,14 +168,17 @@ function musicSettingsOptions() {
   if (!musicItems.length) return '<option value="">暂无曲目</option>';
   const indices = musicAvailableIndices();
   if (!indices.length) return '<option value="">此清单暂无曲目</option>';
-  return indices.map(i => {
+  const placeholder = indices.includes(musicIdx) ? '' : '<option value="" selected>选择曲目</option>';
+  return placeholder + indices.map(i => {
     const item = musicItems[i];
-    return `<option value="${i}" ${i === musicIdx ? 'selected' : ''}>${esc(item.name || item.file)} · ${musicTrackKind(item)}</option>`;
+    const label = item.relativePath?.includes('/') ? item.relativePath : item.name || item.file;
+    return `<option value="${i}" ${i === musicIdx ? 'selected' : ''}>${esc(label)} · ${musicTrackKind(item)}</option>`;
   }).join('');
 }
 
 function musicAssetUrl(item) {
   if (!item) return '';
+  if (item.url) return item.url;
   const file = encodeURIComponent(String(item.file || '')).replace(/%2F/gi, '');
   const version = item.version ? '?v=' + encodeURIComponent(String(item.version)) : '';
   const mount = BACKEND_URL || (typeof location !== 'undefined' && location.pathname.startsWith('/english/') ? '/english' : '');
@@ -178,7 +199,7 @@ function musicNextIndex() {
 
 function musicPreloadNext() {
   const next = musicNextIndex();
-  if (next < 0 || next === musicIdx || musicPreloadIdx === next) return;
+  if (next < 0 || next === musicIdx || musicItems[next].source || musicPreloadIdx === next) return;
   try {
     if (musicPreloadAudio) { musicPreloadAudio.src = ''; musicPreloadAudio = null; }
     const audio = new Audio();
@@ -200,6 +221,7 @@ function applyMusicEnabledUI() {
     btn.disabled = !enabled;
     btn.classList.toggle('disabled', !enabled);
   }
+  if (!enabled && musicPending) stopMusicTrack();
   if (!enabled && musicAudio && !musicAudio.paused) {
     musicAudio.pause();
     localStorage.removeItem(MUSIC_PLAYING_FLAG);
@@ -209,13 +231,15 @@ function applyMusicEnabledUI() {
 }
 
 function refreshMusicSettingsControls() {
-  const select = document.getElementById('setMusicTrack');
-  if (select) {
-    select.innerHTML = musicSettingsOptions();
-    if (musicIdx >= 0) select.value = String(musicIdx);
+  for (const id of ['setMusicTrack', 'musicPopTrack']) {
+    const select = document.getElementById(id);
+    if (select) select.innerHTML = musicSettingsOptions();
   }
+  musicSources.render();
+  const filter = document.getElementById('setMusicFilter');
+  if (filter) filter.value = musicFilter();
   const status = document.getElementById('setMusicStatus');
-  if (status) status.textContent = musicItems.length ? `${musicAvailableIndices().length} 首 · ${musicLibraryLabel()}` : 'music/ 目录暂无音频';
+  if (status) status.textContent = musicAvailableIndices().length + ' 首 · ' + musicLibraryLabel();
   const item = musicItems[musicIdx];
   const favorite = document.getElementById('setMusicFavoriteBtn');
   if (favorite) {
@@ -228,23 +252,55 @@ function refreshMusicSettingsControls() {
     hide.setAttribute('aria-pressed', String(musicTrackHidden(item)));
   }
   const restore = document.getElementById('setMusicRestoreHidden');
-  if (restore) restore.hidden = !(musicLibraryPrefs().hidden || []).length;
+  if (restore) restore.hidden = !musicLibraryPrefs().hidden?.length && !musicLibraryPrefs(true).hidden?.length;
   musicSyncProgress();
   updateMusicUI();
 }
 
-async function musicInit() {
+function stopMusicTrack(clearPlayingFlag = true) {
+  musicRequest++;
+  musicPending = false;
+  if (musicAudio) {
+    musicAudio.onended = musicAudio.onerror = null;
+    musicAudio.pause();
+    musicAudio.removeAttribute('src');
+    musicAudio.load();
+  }
+  if (musicObjectUrl) URL.revokeObjectURL(musicObjectUrl);
+  musicObjectUrl = '';
+  musicAudioTrack = '';
+  if (clearPlayingFlag) localStorage.removeItem(MUSIC_PLAYING_FLAG);
+}
+
+function musicRebuildLibrary() {
+  const current = musicItems[musicIdx]?.file || localStorage.getItem(MUSIC_TRACK_KEY);
+  musicItems = [...musicBuiltinItems, ...musicSources.items()];
+  if (musicAudioTrack && !musicItems.some(item => item.file === musicAudioTrack && musicSources.includes(item))) stopMusicTrack();
+  if (musicPreloadAudio) musicPreloadAudio.removeAttribute('src');
+  musicPreloadAudio = null;
+  musicPreloadIdx = -1;
+  musicIdx = musicItems.findIndex(item => item.file === current && musicSources.includes(item));
+  if (musicIdx < 0 && !current) {
+    const previous = Number(localStorage.getItem('ai_en_music_idx'));
+    if (musicBuiltinItems[previous] && musicSources.includes(musicBuiltinItems[previous])) musicIdx = previous;
+  }
+  refreshMusicSettingsControls();
+}
+
+function musicInit() {
+  return musicInitialization ||= initializeMusic();
+}
+
+async function initializeMusic() {
   try {
-    const res = await fetch((BACKEND_URL || '') + '/api/music/list', { cache: 'no-store' });
-    if (!res.ok) throw new Error('music list HTTP ' + res.status);
-    const data = await res.json();
-    musicItems = (data.files || []).map(f => ({ file: f.file, name: f.name, version: f.version || '' }));
-    if (musicItems.length) {
-      const savedIdx = parseInt(localStorage.getItem('ai_en_music_idx') || '-1', 10);
-      musicIdx = (savedIdx >= 0 && savedIdx < musicItems.length) ? savedIdx : 0;
-    } else {
-      musicIdx = -1;
-    }
+    const builtin = apiFetch('/api/music/list', { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(async res => {
+      if (!res.ok) throw new Error('music list HTTP ' + res.status);
+      const data = await res.json();
+      musicBuiltinItems = (data.files || []).map(f => ({ file: f.file, name: f.name, version: f.version || '' }));
+    }).catch(error => dbg('MUSIC_LOAD_ERR', error.message));
+    await Promise.all([musicSources.init(), builtin]);
+    const resume = localStorage.getItem(MUSIC_PLAYING_FLAG) === '1';
+    musicRebuildLibrary();
     applyMusicEnabledUI();
     refreshMusicSettingsControls();
     // 双击下一首 + 滚轮调音量 + 悬停展开迷你播放器（仅绑定一次）
@@ -273,9 +329,7 @@ async function musicInit() {
     // 构建悬停迷你播放器
     buildMusicPopover();
     // 刷新前正在播放 → 尝试续播（浏览器可能拦截自动播放，失败则提示点击）
-    if (localStorage.getItem(MUSIC_PLAYING_FLAG) === '1' && musicEnabled() && musicItems.length) {
-      musicPlayIdx(musicIdx < 0 ? 0 : musicIdx, true);
-    }
+    if (resume && musicEnabled() && musicAvailableIndices().includes(musicIdx)) void musicPlayIdx(musicIdx, true);
   } catch (e) {
     dbg('MUSIC_LOAD_ERR', e.message);
   }
@@ -292,21 +346,29 @@ function toggleMusic() {
 
 function doToggleMusic() {
   if (!musicEnabled()) { showMusicBubble('请先在设置中启用背景音乐'); return; }
-  if (!musicItems.length) {
-    musicInit().then(function() {
-      if (!musicItems.length) { showMusicBubble('music/ 目录暂无音乐，请放入音频文件'); return; }
-      musicPlayIdx(musicIdx < 0 ? 0 : musicIdx);
-    });
+  if (musicPending) {
+    stopMusicTrack();
+    updateMusicUI();
     return;
   }
-  // Playback must be initiated by the user's click. Keep this path explicit
-  // so a rejected autoplay promise does not silently swallow the failure.
-  if (musicIdx < 0) musicIdx = 0;
-  if (!musicAudio || !musicAudio.src) { musicPlayIdx(musicIdx); return; }
+  if (!musicAudio || !musicAudio.src || (musicAudio.paused && !musicAvailableIndices().includes(musicIdx))) {
+    if (!musicItems.length && musicInitialization) {
+      void musicInitialization.then(() => musicPlayIdx(musicIdx));
+    } else {
+      void musicPlayIdx(musicIdx);
+    }
+    return;
+  }
   if (musicAudio.paused) {
-    musicAudio.play().catch(function() {});
-    localStorage.setItem(MUSIC_PLAYING_FLAG, '1');
-    musicBroadcast({ type: 'play', idx: musicIdx });   // 本页恢复播放 → 顶掉其它页
+    const request = musicRequest;
+    musicAudio.play().then(() => {
+      if (request !== musicRequest || musicAudio.paused) return;
+      localStorage.setItem(MUSIC_PLAYING_FLAG, '1');
+      musicBroadcast({ type: 'play' });
+      updateMusicUI();
+    }).catch(error => {
+      if (request === musicRequest && error.name !== 'AbortError') showMusicBubble('无法继续播放，请重新选择曲目');
+    });
   } else {
     musicAudio.pause();
     localStorage.removeItem(MUSIC_PLAYING_FLAG);
@@ -328,71 +390,81 @@ function advanceTrack() {
   musicNext();
 }
 
-function musicPlayIdx(i, isResume) {
+async function musicPlayIdx(i, isResume = false, skipped = new Set()) {
+  if (!musicEnabled()) { showMusicBubble('请先在设置中启用背景音乐'); return; }
   const indices = musicAvailableIndices();
-  if (!indices.length) { showMusicBubble('当前清单没有可播放曲目'); return; }
-  if (i < 0 || i >= musicItems.length || !indices.includes(i)) i = indices[0];
+  if (!indices.length) { showMusicBubble('当前来源没有可播放曲目，可在设置中添加来源'); return; }
+  if (!indices.includes(i)) i = indices[0];
+  const item = musicItems[i];
+  const preloaded = musicPreloadIdx === i ? musicPreloadAudio : null;
+  stopMusicTrack();
+  const request = musicRequest;
+  musicPending = true;
   musicIdx = i;
-  localStorage.setItem('ai_en_music_idx', String(i));
-  // encodeURIComponent leaves the path valid for spaces and non-ASCII names,
-  // but replace the encoded slash defensively if a malformed server entry ever
-  // contains one. Audio URLs are same-origin and therefore work for both stable
-  // and /api-dev deployments.
-  const preloaded = musicPreloadAudio && musicPreloadIdx === i ? musicPreloadAudio : null;
-  if (musicAudio && musicAudio !== preloaded) musicAudio.pause();
+  musicAudioTrack = item.file;
+  localStorage.setItem(MUSIC_TRACK_KEY, item.file);
+  if (!item.source) localStorage.setItem('ai_en_music_idx', String(i));
   if (preloaded) {
     musicAudio = preloaded;
     musicPreloadAudio = null;
     musicPreloadIdx = -1;
-  } else {
-    if (!musicAudio) musicAudio = new Audio();
-    musicAudio.src = musicAssetUrl(musicItems[i]);
   }
-  musicAudio.loop = false;
-  musicAudio.volume = (parseFloat(localStorage.getItem('ai_en_music_vol') || '60') / 100);
-  musicAudio.onended = function() {
-    localStorage.removeItem(MUSIC_PLAYING_FLAG);
-    // 单曲循环不受「自动切换」开关影响；列表/随机模式下关闭自动切换则播完即停
-    if (musicMode() !== 'single' && !musicAutoNext()) { updateMusicUI(); return; }
-    advanceTrack();
-  };
-  musicAudio.onerror = function() {
-    musicErrStreak++;
-    localStorage.removeItem(MUSIC_PLAYING_FLAG);
-    if (musicErrStreak >= musicItems.length) {
-      showMusicBubble('⚠️ 所有曲目均播放失败，请检查 music/ 目录文件');
-      updateMusicUI();
+  musicAudio ||= new Audio();
+  const audio = musicAudio;
+  const failed = error => {
+    if (request !== musicRequest) return;
+    stopMusicTrack();
+    refreshMusicSettingsControls();
+    if (isResume || error?.name === 'NotAllowedError') {
+      showMusicBubble('点击播放继续听音乐');
       return;
     }
-    showMusicBubble('⚠️ 播放失败，自动跳过：' + (musicItems[i].name || musicItems[i].file));
-    setTimeout(function() { advanceTrack(); }, 400);
+    skipped.add(item.file);
+    const candidates = musicAvailableIndices().filter(index => !skipped.has(musicItems[index].file));
+    const next = candidates.find(index => index > musicIdx) ?? candidates[0];
+    const description = item.url ? '请检查链接是否直接指向可播放音频' : item.localFile ? '请检查文件格式或刷新文件夹' : '请检查站点音频';
+    showMusicBubble('无法播放：' + item.name + '。' + description);
+    if (next !== undefined && musicAutoNext() && musicMode() !== 'single') {
+      const failedRequest = musicRequest;
+      const nextFile = musicItems[next].file;
+      setTimeout(() => {
+        const nextIndex = musicItems.findIndex(entry => entry.file === nextFile);
+        if (failedRequest === musicRequest && musicAvailableIndices().includes(nextIndex)) void musicPlayIdx(nextIndex, false, skipped);
+      }, 450);
+    }
   };
-  if (!musicAudio.dataset.eventsBound) {
-    musicAudio.dataset.eventsBound = '1';
-    musicAudio.addEventListener('loadedmetadata', musicSyncProgress);
-    musicAudio.addEventListener('timeupdate', musicSyncProgress);
-    musicAudio.addEventListener('playing', function() {
-      musicErrStreak = 0;
-      updateMusicUI();
-      musicPreloadNext();
-    });
+  audio.onerror = failed;
+  audio.onended = () => {
+    localStorage.removeItem(MUSIC_PLAYING_FLAG);
+    if (musicMode() === 'single' || musicAutoNext()) advanceTrack();
+    else updateMusicUI();
+  };
+  if (!audio.dataset.eventsBound) {
+    audio.dataset.eventsBound = '1';
+    audio.addEventListener('loadedmetadata', musicSyncProgress);
+    audio.addEventListener('timeupdate', musicSyncProgress);
   }
-  musicErrStreak = 0;
-  localStorage.setItem(MUSIC_PLAYING_FLAG, '1');
-  const p = musicAudio.play();
-  if (p && typeof p.then === 'function') {
-    p.catch(function(err) {
-      // 刷新后续播可能被浏览器自动播放策略拦截 → 提示用户手动点击
-      localStorage.removeItem(MUSIC_PLAYING_FLAG);
-      updateMusicUI();
-      if (isResume || (err && err.name === 'NotAllowedError')) showMusicBubble('点击 🎵 开始播放音乐');
-    });
-  }
-  showMusicBubble('🎵 ' + (musicItems[i].name || musicItems[i].file));
-  musicBroadcast({ type: 'play', idx: i });            // 播放新曲 → 顶掉其它页
-  musicSyncProgress();
-  updateMusicUI();
-  musicPreloadNext();
+  audio.loop = false;
+  audio.volume = parseFloat(localStorage.getItem('ai_en_music_vol') || '60') / 100;
+  refreshMusicSettingsControls();
+  try {
+    if (item.localFile) {
+      const file = await item.localFile();
+      if (request !== musicRequest) return;
+      musicObjectUrl = URL.createObjectURL(file);
+      audio.src = musicObjectUrl;
+    } else if (!preloaded) {
+      audio.src = musicAssetUrl(item);
+    }
+    await audio.play();
+    if (request !== musicRequest) return;
+    musicPending = false;
+    localStorage.setItem(MUSIC_PLAYING_FLAG, '1');
+    musicBroadcast({ type: 'play' });
+    showMusicBubble('🎵 ' + item.name);
+    updateMusicUI();
+    musicPreloadNext();
+  } catch (error) { failed(error); }
 }
 
 function musicNext() {
@@ -408,7 +480,7 @@ function musicPrev() {
   const indices = musicAvailableIndices();
   if (!indices.length) return;
   // 已播放超过 3 秒 → 回到本曲开头；否则切上一首（常见播放器行为）
-  if (musicAudio && musicAudio.currentTime > 3) {
+  if (indices.includes(musicIdx) && musicAudio && musicAudio.currentTime > 3) {
     musicAudio.currentTime = 0;
     return;
   }
@@ -418,7 +490,7 @@ function musicPrev() {
 
 function settingsMusicSelect(v) {
   const i = parseInt(v, 10);
-  if (Number.isInteger(i) && i >= 0 && i < musicItems.length) musicPlayIdx(i);
+  if (Number.isInteger(i) && musicAvailableIndices().includes(i)) void musicPlayIdx(i);
 }
 
 function settingsMusicToggle() { doToggleMusic(); }
@@ -437,7 +509,7 @@ function musicSyncProgress() {
   const dur = (isFinite(musicAudio.duration) && musicAudio.duration > 0) ? musicAudio.duration : 0;
   const sk = document.getElementById('setMusicSeek');
   if (sk) {
-    if (dur > 0) sk.max = String(dur);
+    sk.max = String(dur || 100);
     if (document.activeElement !== sk) sk.value = String(cur);
   }
   const st = document.getElementById('setMusicTime');
@@ -446,7 +518,7 @@ function musicSyncProgress() {
   if (sd) sd.textContent = dur ? fmtMusicTime(dur) : '--:--';
   const pk = document.getElementById('musicPopSeek');
   if (pk) {
-    if (dur > 0) pk.max = String(dur);
+    pk.max = String(dur || 100);
     if (document.activeElement !== pk) pk.value = String(cur);
   }
   const pt = document.getElementById('musicPopTime');
@@ -491,7 +563,7 @@ function updateMediaSessionMeta() {
 
 function updateMusicUI() {
   const btn = document.getElementById('musicToggle');
-  const playing = !!(musicAudio && !musicAudio.paused);
+  const playing = musicPending || !!(musicAudio && !musicAudio.paused);
   if (btn) btn.classList.toggle('playing', playing);
   // 播放/暂停按钮文案（设置面板 + 迷你播放器）
   const playLabels = [
@@ -512,7 +584,11 @@ function updateMusicUI() {
   const nameEl = document.getElementById('musicPopName');
   if (nameEl) nameEl.textContent = name || '未播放';
   const idxEl = document.getElementById('musicPopIdx');
-  if (idxEl) idxEl.textContent = musicItems.length ? ((musicIdx < 0 ? 0 : musicIdx) + 1) + ' / ' + musicItems.length : '';
+  if (idxEl) {
+    const indices = musicAvailableIndices();
+    const position = indices.indexOf(musicIdx);
+    idxEl.textContent = indices.length ? (position < 0 ? '–' : position + 1) + ' / ' + indices.length : '';
+  }
   const kindEl = document.getElementById('musicPopKind');
   if (kindEl) kindEl.textContent = musicItems[musicIdx] ? musicTrackKind(musicItems[musicIdx]) : '';
   const favoriteEl = document.getElementById('musicPopFavorite');
@@ -565,6 +641,7 @@ function buildMusicPopover() {
   const pop = document.createElement('div');
   pop.id = 'musicPop';
   pop.className = 'music-pop';
+  pop.inert = true;
   pop.setAttribute('role', 'group');
   pop.setAttribute('aria-label', '背景音乐播放器');
   pop.innerHTML =
@@ -573,6 +650,8 @@ function buildMusicPopover() {
       '<span id="musicPopIdx" class="music-pop-idx"></span>' +
     '</div>' +
     '<div class="music-pop-meta"><span id="musicPopKind">背景音乐</span><button type="button" id="musicPopFavorite" data-action="music-favorite" aria-label="收藏这首歌" aria-pressed="false">♡</button></div>' +
+    musicSources.picker('musicPopSource') +
+    '<label class="music-source-picker"><span>曲目</span><select id="musicPopTrack" data-action="settings-music-select"></select></label>' +
     '<label class="music-pop-filter">学习清单<select id="musicPopFilter" data-action="music-set-filter"><option value="focus">无歌词专注</option><option value="all">全部曲目</option><option value="favorites">我的收藏</option></select></label>' +
     '<div class="music-pop-seek">' +
       '<input type="range" id="musicPopSeek" min="0" max="100" step="0.1" value="0" data-action="music-seek" aria-label="播放进度">' +
@@ -588,6 +667,7 @@ function buildMusicPopover() {
       '<span>🔉</span>' +
       '<input type="range" id="musicPopVol" min="0" max="100" step="1" data-action="set-music-vol" aria-label="音量">' +
     '</div>' +
+    '<button type="button" class="a-btn small" data-action="settings-music-sources">管理音乐来源</button>' +
     '<div id="musicPopStatus" class="music-pop-status"></div>';
   document.body.appendChild(pop);
   musicPopEl = pop;
@@ -595,7 +675,7 @@ function buildMusicPopover() {
   pop.addEventListener('mouseleave', scheduleMusicPopHide);
   const pv = pop.querySelector('#musicPopVol');
   if (pv) pv.value = String(parseFloat(localStorage.getItem('ai_en_music_vol') || '60'));
-  updateMusicUI();
+  refreshMusicSettingsControls();
 }
 
 function scheduleMusicPopShow() {
@@ -623,17 +703,20 @@ function showMusicPopover() {
   const r = btn.getBoundingClientRect();
   const w = Math.min(320, window.innerWidth - 24);
   const left = Math.max(12, Math.min(r.right - w, window.innerWidth - w - 12));
-  const popHeight = musicPopEl.offsetHeight || 190;
+  musicPopEl.style.width = w + 'px';
+  const popHeight = musicPopEl.offsetHeight;
   const below = r.bottom + popHeight + 16 <= window.innerHeight;
   const top = below ? r.bottom + 8 : Math.max(12, r.top - popHeight - 8);
-  musicPopEl.style.width = w + 'px';
   musicPopEl.style.left = left + 'px';
   musicPopEl.style.top = top + 'px';
+  musicPopEl.inert = false;
   musicPopEl.classList.add('show');
   updateMusicUI();
 }
 
 function hideMusicPopover() {
-  if (musicPopEl) musicPopEl.classList.remove('show');
+  if (!musicPopEl) return;
+  musicPopEl.inert = true;
+  musicPopEl.classList.remove('show');
 }
 
