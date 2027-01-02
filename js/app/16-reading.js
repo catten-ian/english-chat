@@ -92,6 +92,82 @@ const READING_PRESETS = [
   }
 ];
 
+function saveReadingPreferences() {
+  const ttsVoice = defaultTtsVoice(document.getElementById('setTtsVoice')?.value);
+  const eyeCare = !!document.getElementById('setEyeCare')?.checked;
+  setSetting('ttsVoice', ttsVoice);
+  setSetting('eyeCare', eyeCare);
+  applyReadingPreferences();
+  return {ttsVoice,eyeCare};
+}
+
+function applyReadingPreferences() {
+  document.documentElement.classList.toggle('eye-care', !!getSetting('eyeCare', false));
+  const slider = document.getElementById('rdOpacity');
+  if (!slider) return;
+  slider.value = getSetting('readingOpacity', 100);
+  slider.oninput = () => {
+    document.getElementById('rdOpacityValue').textContent = slider.value + '%';
+    document.documentElement.style.setProperty('--paper-opacity', slider.value + '%');
+  };
+  slider.onchange = () => setSetting('readingOpacity', Number(slider.value));
+  slider.oninput();
+}
+
+let readingEditId = null;
+let readingImportVersion = 0;
+
+async function importReadingFile(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!/\.(md|markdown|mdown|txt)$/i.test(file.name) || file.size > 1048576)
+    return toastMsg('请选择 1 MB 以内的 Markdown 或 TXT 文件', 'error');
+  const version = ++readingImportVersion;
+  const user = currentUser();
+  try {
+    const raw = (await file.text()).replace(/\r\n?/g, '\n').trim();
+    if (version !== readingImportVersion || user !== currentUser()) return;
+    if (!raw || raw.includes('\0')) return toastMsg('文件为空或不是文本', 'error');
+    const markdown = !/\.txt$/i.test(file.name);
+    const title = markdown && raw.match(/^#\s+([^\n]+)/);
+    document.getElementById('rdPasteTitle').value = title ? title[1] : file.name.replace(/\.[^.]+$/, '');
+    const input = document.getElementById('rdPasteText');
+    input.value = raw;
+    input.dataset.format = markdown ? 'Markdown' : 'TXT';
+  } catch { toastMsg('无法读取文件', 'error'); }
+}
+
+function editReadingArticle() {
+  const article = readingState.article;
+  if (!article?.id.startsWith('pasted-')) return;
+  openReadingPicker();
+  readingEditId = article.id;
+  document.querySelector('#rdSourceTabs [data-src="paste"]').click();
+  document.getElementById('rdSourceTabs').style.display = 'none';
+  document.getElementById('rdPasteTitle').value = article.title;
+  const input = document.getElementById('rdPasteText');
+  input.value = article.raw || article.paragraphs.join('\n\n');
+  input.dataset.format = article.source;
+  document.querySelector('[data-action="start-reading-paste"]').textContent = '保存修改';
+}
+
+function relocateReadingHighlight(h, previous, paragraphs) {
+  if (h.globalNote || !h.text) return h;
+  const same = paragraphs.indexOf(previous[h.pIdx]);
+  if (same >= 0 && same === paragraphs.lastIndexOf(previous[h.pIdx]) &&
+      paragraphs[same].slice(h.startOffset,h.endOffset) === h.text) return {...h,pIdx:same};
+  const detached = {...h,pIdx:null,startOffset:null,endOffset:null};
+  let match;
+  for (const [pIdx,p] of paragraphs.entries()) {
+    const startOffset = p.indexOf(h.text);
+    if (startOffset < 0) continue;
+    if (match || startOffset !== p.lastIndexOf(h.text)) return detached;
+    match = {...h,pIdx,startOffset,endOffset:startOffset + h.text.length};
+  }
+  return match || detached;
+}
+
 function ensureReadingLoaded() {
   if (!Array.isArray(readingState.history) || !readingState.history.length) {
     // 加载历史
@@ -126,6 +202,7 @@ function saveReadingState() {
 }
 
 function renderReadingPicker() {
+  document.getElementById('rdFile').onchange = importReadingFile;
   // 渲染预设列表
   const list = document.getElementById('rdPresetsList');
   if (list) {
@@ -158,6 +235,7 @@ function renderReadingPicker() {
 }
 
 function openReadingPicker() {
+  resetReadingPicker(false);
   // 显示空状态（如果当前没有文章则显示，否则返回阅读）
   const ra = document.getElementById('readingArea');
   if (ra) ra.classList.remove('has-article');
@@ -177,7 +255,14 @@ function openReadingPicker() {
   }
 }
 
-function resetReadingPicker() {
+function resetReadingPicker(restore = true) {
+  const editing = readingEditId;
+  readingEditId = null;
+  readingImportVersion++;
+  document.getElementById('rdSourceTabs').style.display = '';
+  document.querySelector('[data-action="start-reading-paste"]').textContent = '开始阅读';
+  delete document.getElementById('rdPasteText').dataset.format;
+  if (restore && editing) renderReadingArticle();
   // 在粘贴面板中作为取消按钮
   document.getElementById('rdPasteText').value = '';
   document.getElementById('rdPasteTitle').value = '';
@@ -201,10 +286,18 @@ function startReadingFromPaste() {
   const text = document.getElementById('rdPasteText').value.trim();
   if (!text) { toastMsg('请粘贴文章内容', 'error'); return; }
   const title = (document.getElementById('rdPasteTitle').value || '').trim() || '我的文章';
-  const paragraphs = text.split(/\n\s*\n/).filter(p => p.trim()).length ? text.split(/\n\s*\n/) : [text];
-  const id = 'pasted-' + Date.now();
-  const lang = detectReadingLang(text);
-  startReading({ id, title, lang, source: '粘贴', paragraphs });
+  const source = document.getElementById('rdPasteText').dataset.format || '粘贴';
+  const markdown = source === 'Markdown';
+  const body = markdown ? text.replace(/^#\s+[^\n]+\n+/, '').replace(/^#{1,6}[ \t]+/gm, '')
+    .replace(/!?\[([^\]\n]+)\]\([^)]+\)/g, '$1').replace(/\*\*([^*\n]+)\*\*/g, '$1') : text;
+  const paragraphs = body.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  if (!paragraphs.length) return toastMsg('请填写正文');
+  const old = readingEditId && readingState.article;
+  if (readingEditId && old?.id !== readingEditId) return toastMsg('文章已切换，请重新编辑');
+  const highlights = old ? readingState.highlights.map(h => relocateReadingHighlight(h,old.paragraphs,paragraphs)) : [];
+  resetReadingPicker(false);
+  startReading({ ...old, id:old?.id || 'pasted-' + Date.now(), title, source, lang:detectReadingLang(body),
+    paragraphs, raw:markdown ? text : undefined, highlights });
 }
 
 function startReadingFromHistory(id) {
@@ -218,12 +311,10 @@ function startReadingFromHistory(id) {
 
 function startReading(article) {
   readingState.article = article;
-  readingState.highlights = [];
+  readingState.highlights = article.highlights || [];
   // 写入历史（去重）
   readingState.history = [{
-    id: article.id, title: article.title, source: article.source || '',
-    lang: article.lang, updatedAt: new Date().toISOString(),
-    paragraphs: article.paragraphs, highlights: []
+    ...article, updatedAt: new Date().toISOString(), highlights: readingState.highlights
   }, ...readingState.history.filter(x => x.id !== article.id)].slice(0, 30);
   saveReadingState();
   renderReadingArticle();
@@ -242,6 +333,7 @@ function renderReadingArticle() {
   const paper = document.getElementById('rdPaper');
   if (!paper || !readingState.article) return;
   const a = readingState.article;
+  document.getElementById('rdEdit').hidden = !a.id.startsWith('pasted-');
   // 有文章 → 显示工具栏
   const ra = document.getElementById('readingArea');
   if (ra) ra.classList.add('has-article');
@@ -560,7 +652,7 @@ async function readingTts() {
   try {
     const btn = document.getElementById('rdTtsBtn');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ 生成中…'; }
-    const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + ELEVEN_VOICE_ID, {
+    const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + defaultTtsVoice(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ text: text.substring(0, 4000), model_id: ELEVEN_MODEL, voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.95 } })

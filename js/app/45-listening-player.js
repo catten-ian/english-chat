@@ -330,12 +330,13 @@ function stopListeningPlayer() {
 async function getListeningAudio(session) {
   const text = listeningSpeechText(session.exercise);
   if (!text) throw new Error('当前题组没有可用的语音原稿');
-  const cacheKey = ELEVEN_VOICE_ID + ':' + ELEVEN_MODEL + ':' + text;
+  const voice = typeof defaultTtsVoice === 'function' ? defaultTtsVoice() : ELEVEN_VOICE_ID;
+  const cacheKey = voice + ':' + ELEVEN_MODEL + ':' + text;
   const cached = questionGameAudioCache.get(cacheKey);
   if (cached) return cached;
   const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'audio', label: '听力音频', stage: '生成音频' }) : null;
   try {
-    const response = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + ELEVEN_VOICE_ID, {
+    const response = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + voice, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ text, model_id: ELEVEN_MODEL, voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),

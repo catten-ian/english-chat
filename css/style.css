@@ -3030,3 +3030,22 @@ button.a-btn {
 .settings-guide::backdrop { background: #17120fc2; }
 .settings-guide button { align-self: end; background: transparent; color: var(--primary); border: none; padding: 10px 16px; cursor: pointer; }
 .settings-guide iframe { border: 0; width: 100%; flex: 1; }
+html.eye-care::after {
+  content:""; position:fixed; inset:0; pointer-events:none;
+  background:rgba(235,166,56,.11); z-index:2147483647;
+}
+.reading-area.has-article #rdPaper {
+  background-color:color-mix(in srgb,var(--surface) var(--paper-opacity,100%),transparent);
+}
+#rdEdit[hidden] {display:none}
+#rdContent p {white-space:pre-wrap}
+.rd-opacity, .voice-picker, .eye-option, .tip-senses label {
+  display:flex; align-items:center; gap:8px; cursor:pointer;
+}
+.rd-opacity {white-space:nowrap}
+#rdOpacity {width:90px; padding:0}
+.rd-import,.tip-senses {display:grid; gap:8px; padding:10px; border:1px solid var(--border); border-radius:10px; font-size:13px; min-width:0}
+.tip-senses {margin:0 0 12px}
+.tip-senses small,.rd-import {color:var(--text2)}
+.tip-senses input,.eye-option input {width:auto; flex:none}
+.voice-picker select,#rdFile {min-width:0; max-width:100%}

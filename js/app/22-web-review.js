@@ -449,8 +449,11 @@ function webReviewQuizType(cardData) {
     const parts = backRaw.split('\n').map(s => s.trim()).filter(Boolean);
     const answerLine = parts.findIndex(line => webReviewVocabAnswerLine(line, frontRaw));
     if (answerLine >= 0) parts.splice(answerLine, 1);
-    const example = parts.join('\n').trim();
-    return webReviewVocabQuiz(word, meaning, example);
+    const definitions = parts.find(line => line.startsWith('全部释义：'));
+    const example = parts.filter(line => line !== definitions).join('\n').trim();
+    const quiz = webReviewVocabQuiz(word, meaning, example);
+    if (definitions && quiz.fullMeaning === quiz.meaning) quiz.fullMeaning = definitions.slice(5);
+    return quiz;
   }
   aText = webReviewTextFromHTML(answerRaw).trim();
   const explanationText = webReviewTextFromHTML(explanationRaw);
@@ -675,7 +678,7 @@ function showWebReviewQuestion(cardData) {
     webReviewState.stage = 'graded';
     const res = modal.querySelector('#wrResult');
     if (res) {
-      const answer = quiz.type === 'recall' ? quiz.meaning : (quiz.answerRaw || quiz.answer || quiz.word || '');
+      const answer = quiz.type === 'recall' ? (quiz.fullMeaning || quiz.meaning) : (quiz.answerRaw || quiz.answer || quiz.word || '');
       res.innerHTML = `<div style="padding:12px 14px;border-radius:10px;margin-bottom:12px;background:#f8fafc;border:1px solid var(--border)"><b>已评分：${esc(reviewed.label)}</b><div style="margin-top:8px">参考答案：${esc(answer)}</div>${quiz.explanation ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(quiz.explanation)}</div>` : ''}<div style="font-size:12px;color:var(--text2);margin-top:4px">上一题仅供回看，不会重复提交评分。</div></div><div style="display:flex;gap:8px;justify-content:center"><button id="wrPrevReviewed" style="padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff">◀ 上一题</button><button id="wrNextReviewed" style="padding:9px 14px;border:0;border-radius:8px;background:var(--primary);color:#fff">继续 ▶</button></div>`;
       const previous = res.querySelector('#wrPrevReviewed');
       const next = res.querySelector('#wrNextReviewed');
@@ -836,7 +839,9 @@ function webReviewSubmitDictation(raw) {
   const g = webReviewNormalize(raw);
   if (!g) { const i = document.querySelector('#wrFill'); if (i) i.focus(); return; }
   const correct = webReviewBlankMatch(raw, quiz.word);
-  webReviewGrade(correct, correct ? '' : quiz.word, quiz.example ? '例句：' + quiz.example : '');
+  const details = [quiz.fullMeaning && '全部释义：' + quiz.fullMeaning,
+    quiz.example && '例句：' + quiz.example].filter(Boolean).join('\n');
+  webReviewGrade(correct, correct ? '' : quiz.word, details);
 }
 
 /* 判分后进入「评分阶段」：展示结果 + 四档评分按钮，等待用户操作，不自动跳题 */
@@ -874,7 +879,7 @@ function webReviewReveal() {
   if (res) {
     let answerBlock = '';
     if (quiz.type === 'recall') {
-      answerBlock = webReviewVocabMeaningBlock(quiz.meaning, quiz.word);
+      answerBlock = webReviewVocabMeaningBlock(quiz.fullMeaning || quiz.meaning, quiz.word);
       if (quiz.example) answerBlock += `<div class="wr-vocab-example"><span>例句与语境</span>${esc(quiz.example)}</div>`;
     } else {
       answerBlock = quiz.answer ? `<div style="font-size:16px;font-weight:700;color:#15803d;margin-bottom:6px;white-space:pre-wrap">✅ ${quiz.answerHtml || esc(quiz.answer)}</div>` : '';

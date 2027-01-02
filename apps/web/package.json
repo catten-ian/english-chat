@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "vue-tsc --noEmit && vite build",
-    "e2e": "node src/features/fsrs/tests/review.e2e.cjs",
+    "e2e": "node src/features/fsrs/tests/review.e2e.cjs && node src/features/reading/tests/reader.e2e.cjs",
     "test": "node --test src/features/fsrs/tests/*.test.js"
   },
   "dependencies": {

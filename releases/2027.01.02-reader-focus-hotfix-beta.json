@@ -1,0 +1,7 @@
+{
+  "version": "2027.01.02-reader-focus-hotfix-beta",
+  "channel": "beta",
+  "source": "beta",
+  "sourceCommit": "45130f0c5b175bd859ece780d923bfd48812f7a9",
+  "note": "划词翻译可按语境还原词形并直接保存重点释义，复习背面显示完整释义。阅读新增导入、编辑和纸面透明度，设置新增护眼模式及默认音色试听。修复反馈提交，调试移入设置。"
+}

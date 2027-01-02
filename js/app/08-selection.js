@@ -7,6 +7,44 @@
 /* ---------- TTS ---------- */
 let chatSpeech = null;
 
+function renderVoicePicker() {
+  return `<div class="voice-picker"><label for="setTtsVoice">默认音色</label>
+          <select id="setTtsVoice">${defaultVoices().map(([id,label]) => '<option value="' + id + '"' + (defaultTtsVoice() === id ? ' selected' : '') + '>' + label + '</option>').join('')}</select>
+          <button type="button" class="a-btn" data-action="preview-tts">试听</button>
+        </div>`;
+}
+
+function defaultVoices() {
+  return [[ELEVEN_VOICE_ID, '原始音色'], ['EXAVITQu4vr4xnSDxMaL','Sarah · 女声'],
+    ['JBFqnCBsd6RMkjVDRZzb','George · 男声'], ['Xb7hH8MSUJpSbSDYk0k2','Alice · 女声'],
+    ['pNInz6obpgDQGcFmaJgB','Adam · 男声']];
+}
+function defaultTtsVoice(value = typeof getSetting === 'function' ? getSetting('ttsVoice', '') : '') {
+  return defaultVoices().find(([id]) => id === value)?.[0] || ELEVEN_VOICE_ID;
+}
+
+async function previewDefaultVoice(button) {
+  const select = document.getElementById('setTtsVoice');
+  const voice = defaultTtsVoice(select.value);
+  button.disabled = true;
+  button.textContent = '生成中…';
+  try {
+    const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + voice, {
+      method:'POST', headers:{ ...authHeaders(), 'Content-Type':'application/json' },
+      body:JSON.stringify({text:'A quiet morning is a wonderful time to read.', model_id:ELEVEN_MODEL,
+        voice_settings:{stability:0.5, similarity_boost:0.75, speed:0.95}}),
+      signal:AbortSignal.timeout(35000)
+    });
+    if (!res.ok) throw Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    if (!blob.size || !blob.type.startsWith('audio/')) throw Error('未返回音频');
+    if (select.isConnected && select.value === voice) AudioManager.speakBlob(blob, reason => {
+      if (reason === 'error') toastMsg('播放失败，请重试');
+    });
+  } catch (err) { if (button.isConnected) toastMsg('试听失败，' + err.message); }
+  finally { button.disabled = false; button.textContent = '试听'; }
+}
+
 function stopChatSpeech(automaticOnly = false) {
   const speech = chatSpeech;
   if (!speech || (automaticOnly && !speech.automatic)) return;
@@ -35,7 +73,7 @@ async function speakText(btn, { automatic = false } = {}) {
   btn.textContent = '⏳ 生成中…';
   try {
     // Use backend TTS proxy (same-origin, avoids CORS)
-    const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + ELEVEN_VOICE_ID, {
+    const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + defaultTtsVoice(), {
       method: 'POST',
       signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
@@ -74,6 +112,94 @@ async function speakText(btn, { automatic = false } = {}) {
 let tipSelectionContext = '';
 let tipTranslationContext = '';
 let tipMeaningText = '';
+let tipEntry = null;
+
+function selectionEntry(obj, text, phrase) {
+  const raw = obj.senses?.length && Array.isArray(obj.senses) ? obj.senses
+    : Array.isArray(obj.meanings) && obj.meanings.length ? obj.meanings : [obj.meaning || obj.translation];
+  const senses = [];
+  for (const [index, value] of raw.entries()) {
+    const meaning = String(typeof value === 'string' ? value : value?.meaning || value?.text || '').trim();
+    if (!meaning || senses.some(s => s.text === meaning)) continue;
+    senses.push({ text: meaning, pos: String(value?.pos || obj.part || ''),
+      example: String(value?.example?.en || value?.example || obj.examples?.[index]?.en || obj.example || ''),
+      exampleZh: String(value?.exampleZh || value?.example?.zh || obj.examples?.[index]?.zh || '') });
+  }
+  const headword = phrase ? obj.phrase : obj.word;
+  const proposed = String(obj.lemma || (headword !== text ? headword : '') || '').trim();
+  const lemma = /^[A-Za-z][A-Za-z'’ -]{0,119}$/.test(proposed) ? proposed : vocabHeadword(text, tipSelectionContext);
+  return { lemma, senses, phonetic: String(obj.phonetic || '') };
+}
+
+function presentSelectionEntry(entry) {
+  tipEntry = entry;
+  if (!entry) return;
+  const preview = document.getElementById('tipLemma');
+  const use = document.getElementById('tipUseLemma');
+  if (preview.hidden) use.checked = getSetting('vocabAutoLemma', true) !== false;
+  preview.hidden = entry.lemma === tipSelected;
+  preview.querySelector('strong').textContent = entry.lemma;
+  const target = document.getElementById('tipMeaning');
+  if (entry.senses.length > 1) {
+    target.insertAdjacentHTML('afterbegin', '<fieldset class="tip-senses"><legend>重点释义 · 可多选</legend>' +
+      entry.senses.map((s,i) => '<label><input type="checkbox" data-tip-sense="' + i + '"' +
+        (i === 0 ? ' checked' : '') + '> ' + esc(s.pos + ' ' + s.text) + '</label>').join('') +
+      '<small>只考勾选项，背面保留全部释义。全不选则复习全部。</small></fieldset>');
+  }
+  publishSelectionCard();
+}
+function selectionCardData() {
+  return {
+    word: tipSelected, entry: tipEntry, context: tipSelectionContext,
+    useLemma: document.getElementById('tipUseLemma').checked,
+    focus: [...document.querySelectorAll('#tipMeaning [data-tip-sense]:checked')].map(el => Number(el.dataset.tipSense))
+  };
+}
+function publishSelectionCard() {
+  if (!tipEntry?.senses.length) return;
+  const card = selectionCardData();
+  document.dispatchEvent(new CustomEvent('beta-desk-lookup', {detail:{
+    update:true, word:card.word, meaning:card.entry.senses[card.focus[0] || 0].text, card
+  }}));
+}
+document.addEventListener('change', event => {
+  if (event.target.matches?.('#tipUseLemma, #tipMeaning [data-tip-sense]')) publishSelectionCard();
+});
+function saveSelectionEntry({word:selected, entry, context, useLemma, focus}) {
+  const word = useLemma ? entry.lemma : selected;
+  const list = getVocab();
+  let item = list.find(v => v.word.toLowerCase() === word.toLowerCase());
+  if (!item) {
+    item = { word, direction:'meaning-to-word', senses:[], added:new Date().toISOString().slice(0,10) };
+    list.push(item);
+  }
+  if (entry.senses.length > 1) item.senses.forEach(s => { s.focus = false; });
+  entry.senses.forEach((s,i) => {
+    let row = item.senses.find(old => old.text === s.text && (!old.pos || !s.pos || old.pos === s.pos));
+    if (!row) {
+      row = { ...s, id:'sense-' + (crypto.randomUUID?.() || Date.now() + '-' + i), direction:item.direction === 'word-to-meaning' ? 'en2zh' : 'zh2en' };
+      item.senses.push(row);
+    }
+    row.pos ||= s.pos;
+    row.example ||= s.example;
+    row.exampleZh ||= s.exampleZh;
+    if (entry.senses.length > 1) row.focus = focus.includes(i);
+  });
+  const primary = item.senses.find(s => s.focus) || item.senses[0];
+  item.context ||= context;
+  item.phonetic ||= entry.phonetic;
+  item.part = primary.pos;
+  item.example = primary.example;
+  item.meaningStatus = 'ready';
+  item.meaningFormatVersion = 1;
+  item.needsMeaningStandardization = false;
+  item.meanings = item.senses.map(s => s.text);
+  item.translation = item.meanings.join(' / ');
+  saveVocab(list);
+  renderVocab();
+  toastMsg('已保存「' + word + '」的 ' + item.senses.length + ' 条释义');
+}
+
 let tipLookupController;
 function vocabHeadword(word, context) {
   return typeof normalizeVocabLemma === 'function'
@@ -82,6 +208,7 @@ function vocabHeadword(word, context) {
 function showSelectionActions(rect, text, translationContext = '', vocabContext = '', reading = false) {
   tipLookupController?.abort();
   tipLookupController = null;
+  tipEntry = null;
   tipMeaningText = '';
   tipSelected = String(text || '').trim();
   const source = String(vocabContext || tipSelected);
@@ -106,6 +233,9 @@ function translateTipSelection() {
   const text = String(tipSelected || '').trim();
   if (!text || tipLookupController) return;
   const controller = tipLookupController = new AbortController();
+  tipEntry = null;
+  const add = document.getElementById('tipAdd');
+  if (add) add.disabled = true;
   const wordCount = text.split(/\s+/).length;
   const hasSentencePunct = /[,.!?;:。！？]/.test(text);
   const hasChinese = /[\u4e00-\u9fff]/.test(text);
@@ -122,6 +252,7 @@ function translateTipSelection() {
     .finally(() => {
       if (controller !== tipLookupController) return;
       tipLookupController = null;
+      if (add) add.disabled = false;
       if (button?.isConnected) { button.disabled = false; button.textContent = '划词翻译'; }
     });
 }
@@ -184,9 +315,12 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock, sign
   const wordEl = document.getElementById('tipWord');
   const meanEl = document.getElementById('tipMeaning');
   wordEl.textContent = text;
-  if (Object.hasOwn(translateCache,text)) {
-    meanEl.innerHTML = translateCache[text].html;
-    tipMeaningText = translateCache[text].meaning;
+  const owner = currentUser();
+  const cacheKey = JSON.stringify([owner, text, contextBlock, tipSelectionContext, getSetting('vocabAutoLemma',true)]);
+  if (Object.hasOwn(translateCache,cacheKey)) {
+    meanEl.innerHTML = translateCache[cacheKey].html;
+    tipMeaningText = translateCache[cacheKey].meaning;
+    presentSelectionEntry(translateCache[cacheKey].entry);
     repositionTip();
     return;
   }
@@ -202,6 +336,13 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock, sign
     } else {
       systemPrompt = 'You are a dictionary assistant. For the given English word/phrase, provide a detailed dictionary entry in Chinese. If the word is a morphological variant (plural, past tense, -ing, etc.), show the base/lemma form as the main entry and list all variants. Return ONLY valid JSON (no markdown, no thinking):\n{\n  "word": "base form",\n  "input": "the original selected text",\n  "phonetic": "/IPA/",\n  "part": "词性 (n./v./adj./adv.)",\n  "variants": {"plural": "forms", "past": "forms", "present": "forms", "comparative": "forms"} as applicable,\n  "meanings": ["释义1", "释义2"],\n  "examples": [{"en": "English sentence", "zh": "中文翻译"}],\n  "collocations": ["搭配1 (翻译)", "搭配2 (翻译)"],\n  "synonyms": [{"word": "同义词", "note": "辨析说明"}],\n  "etymology": "word origin explanation in Chinese"\n}' + contextBlock;
       maxTokens = 1000;
+    }
+    const possiblePhrase = isSentence && /^[A-Za-z'’ -]+$/.test(text) && text.split(/\s+/).length <= 12;
+    if (possiblePhrase) systemPrompt += '\nIf this is a phrase or idiom rather than a sentence, return a dictionary entry with type "phrase", phrase, part, phonetic and the fields below instead.';
+    if (!isSentence || possiblePhrase) {
+      if (tipSelectionContext && tipSelectionContext !== text) systemPrompt += '\nSource excerpt: ' + JSON.stringify(tipSelectionContext);
+      systemPrompt += '\nFor dictionary entries return "lemma" and "senses":[{"pos":"v.","meaning":"简短中文释义","example":"English sentence","exampleZh":"中文例句翻译"}]. Use context to choose the dictionary headword for the entire selection. Undo incidental inflections including plurals, tense and third-person -s, retaining particles, idiomatic plurals, proper names and meaning-bearing forms. Put the contextual sense first, then other common senses, up to five. One meaning per sense.';
+      if (!isSentence) maxTokens = 2200;
     }
     const messages = [
       { role: 'system', content: systemPrompt },
@@ -248,6 +389,17 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock, sign
       if (signal?.aborted) return;
       obj = retried.obj;
       if (retried.raw) accText = retried.raw;
+    }
+    if (currentUser() !== owner) return;
+    if (possiblePhrase && obj?.type === 'phrase') { isSentence = false; isPhrase = true; }
+    const entry = obj && !isSentence && obj.type !== 'sentence' ? selectionEntry(obj, text, isPhrase) : null;
+    if (entry?.senses.length) {
+      obj.meanings = entry.senses.map(s => s.text);
+      if (isPhrase) {
+        obj.type = 'phrase';
+        obj.phrase = entry.lemma;
+        obj.meaning = obj.meanings.join(' / ');
+      } else obj.word = entry.lemma;
     }
     let html;
     if (obj && obj.type === 'sentence') {
@@ -354,11 +506,15 @@ async function translateSelection(text, isSentence, isPhrase, contextBlock, sign
       html = renderDictFallback(stripThinking(accText), text);
     }
     const meaning = obj?.meanings?.[0] || obj?.meaning || obj?.translation;
-    if (typeof meaning === 'string') document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text, meaning, update: true } }));
-    // Only cache single-word lookups; sentence/phrase meanings are context-dependent
+    if (!entry?.senses.length && typeof meaning === 'string') document.dispatchEvent(new CustomEvent('beta-desk-lookup', { detail: { word: text, meaning, update: true } }));
     tipMeaningText = typeof meaning === 'string' ? meaning.trim() : '';
-    if (!isPhrase && !isSentence) translateCache[text] = {html,meaning:tipMeaningText};
+    if (entry?.senses.length) {
+      const keys = Object.keys(translateCache);
+      if (keys.length >= 80) delete translateCache[keys[0]];
+      translateCache[cacheKey] = {html,meaning:tipMeaningText,entry};
+    }
     meanEl.innerHTML = html;
+    presentSelectionEntry(entry);
     repositionTip();
   } catch (err) {
     if (signal?.aborted) return;
@@ -400,7 +556,7 @@ function quickAddVocab(word, meaning, contextOverride = '', useLemma = true) {
         }
       }
     }
-    v.push({ word, translation: meaning, meanings: meaning ? [meaning] : [], direction: 'meaning-to-word', context, added: new Date().toISOString().slice(0, 10) });
+    v.push({ word, translation: meaning, senses: meaning ? [{text:meaning}] : [], meaningFormatVersion: meaning ? 1 : 0, meanings: meaning ? [meaning] : [], direction: 'meaning-to-word', context, added: new Date().toISOString().slice(0, 10) });
     saveVocab(v);
     renderVocab();
     toastMsg((word !== original ? '✅ 已按原形「' + word + '」加入生词本' : '✅ 已加入生词本') + (meaning ? '' : '，可稍后补充释义'));
@@ -415,12 +571,13 @@ async function quickAddToAnki(word, meaning) {
   try {
     await ensureQuizModelAndDeck();
     // 默写题型：Front=中文释义 + 答案形式，禁止把英文答案回退到正面。
-    const frontText = vocabFrontText(meaning, word);
+    const savedWord = getVocab().find(v => v.word.toLowerCase() === word.trim().toLowerCase());
+    const frontText = vocabFrontText(savedWord?.senses?.length ? vocabPromptMeaning(savedWord) : meaning, word);
     if (!frontText) { toastMsg('⚠️ 没有可用的中文释义，暂不生成默写卡'); return; }
     const backText = word + '\n\n💬 语境：' + ctx.substring(0, 120);
     const res = await ankiAddNotesBatch([{
       deckName: ankiVocabDeck(), modelName: VOCAB_MODEL,
-      fields: { Front: frontText, Back: backText },
+      fields: { Front: frontText, Back: vocabCompleteBack(backText, savedWord) },
       tags: [ankiUserTag(), 'vocabulary']
     }]);
     if (res.added > 0) toastMsg('📚 已添加到 Anki 词汇牌组');
@@ -537,6 +694,7 @@ function showTip(rect, word) {
 function hideTip() {
   tipLookupController?.abort();
   tipLookupController = null;
+  tipEntry = null;
   tipSelected = tipMeaningText = tipSelectionContext = tipTranslationContext = '';
   const tip = document.getElementById('translateTip');
   tip.style.display = 'none';
@@ -595,14 +753,16 @@ function hideTip() {
 
 function addFromTip() {
   const selected = String(tipSelected || '').trim();
-  if (selected) quickAddVocab(selected,tipMeaningText,tipSelectionContext,document.getElementById('tipUseLemma').checked);
+  if (tipLookupController) return;
+  if (selected && tipEntry?.senses.length) saveSelectionEntry(selectionCardData());
+  else if (selected) quickAddVocab(selected,tipMeaningText,tipSelectionContext,document.getElementById('tipUseLemma').checked);
   hideTip();
 }
 
 // Dismiss before a new selection starts. The click following mouseup belongs
 // to the selection gesture and must leave its menu open.
 document.addEventListener('pointerdown', function(e) {
-  if (tipSelected && !e.target.closest('#translateTip')) hideTip();
+  if (tipSelected && !e.target.closest('#translateTip, .beta-desk-card')) hideTip();
 });
 
 /* ---------- Debug Export ---------- */

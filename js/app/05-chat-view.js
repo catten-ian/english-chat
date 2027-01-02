@@ -395,7 +395,7 @@ function addVocabManual(idx) {
 
 function vocabSenseEditorRow(sense, index) {
   const item = typeof sense === 'string' ? { text: sense } : (sense || {});
-  return `<div class="vocab-sense-editor" data-sense-row style="border:1px solid var(--border);border-radius:6px;padding:9px;display:grid;gap:7px">
+  return `<div class="vocab-sense-editor" data-sense-row data-sense-id="${esc(item.id || '')}" style="border:1px solid var(--border);border-radius:6px;padding:9px;display:grid;gap:7px">
     <div style="display:grid;grid-template-columns:1fr 80px auto;gap:6px"><input data-sense-field="text" value="${esc(item.text || '')}" placeholder="中文释义" aria-label="中文释义 ${index + 1}" style="min-width:0;padding:7px"><input data-sense-field="pos" value="${esc(item.pos || '')}" placeholder="词性" aria-label="词性 ${index + 1}" style="min-width:0;padding:7px"><button type="button" class="del" data-action="vocab-remove-sense" title="删除此释义">×</button></div>
     <input data-sense-field="example" value="${esc(item.example || '')}" placeholder="英文例句（可选）" aria-label="例句 ${index + 1}" style="padding:7px">
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px"><label><input data-sense-field="focus" type="checkbox" ${item.focus ? 'checked' : ''}> 重点关注</label><label><input data-sense-field="unknown" type="checkbox" ${item.unknown ? 'checked' : ''}> 这个意思不会</label><select data-sense-field="direction" aria-label="此释义的复习方向" style="margin-left:auto;padding:5px"><option value="zh2en" ${item.direction === 'zh2en' || (!item.direction && item.direction !== 'en2zh') ? 'selected' : ''}>看中文回忆英文 (zh2en)</option><option value="en2zh" ${item.direction === 'en2zh' ? 'selected' : ''}>看英文回忆中文 (en2zh)</option></select></div>
@@ -417,14 +417,15 @@ function saveVocabEditor(idx) {
   if (!word) return toastMsg('请填写英文单词或词组');
   const direction = document.getElementById('vocabEditDirection')?.value === 'word-to-meaning' ? 'word-to-meaning' : 'meaning-to-word';
   const context = document.getElementById('vocabEditContext')?.value.trim() || '';
+  const v = getVocab();
   const senseRows = document.querySelectorAll?.('#vocabSenseRows [data-sense-row]') || [];
   const senses = [...senseRows].map(row => {
     const read = name => row.querySelector(`[data-sense-field="${name}"]`);
-    return { text: read('text')?.value.trim() || '', pos: read('pos')?.value.trim() || '', example: read('example')?.value.trim() || '', focus: !!read('focus')?.checked, unknown: !!read('unknown')?.checked, direction: read('direction')?.value === 'en2zh' ? 'en2zh' : 'zh2en' };
+    const prior = row.dataset?.senseId && v[idx]?.senses?.find(s => s.id === row.dataset.senseId);
+    return { ...prior, text: read('text')?.value.trim() || '', pos: read('pos')?.value.trim() || '', example: read('example')?.value.trim() || '', focus: !!read('focus')?.checked, unknown: !!read('unknown')?.checked, direction: read('direction')?.value === 'en2zh' ? 'en2zh' : 'zh2en' };
   }).filter(sense => sense.text);
   if (!senseRows.length) senses.push(...String(document.getElementById('vocabEditMeanings')?.value || '').split(/\n+/).map(text => ({ text: text.trim(), pos: '', example: '', focus: false, unknown: false, direction: direction === 'word-to-meaning' ? 'en2zh' : 'zh2en' })).filter(sense => sense.text));
   const meanings = senses.map(sense => sense.text);
-  const v = getVocab();
   const old = idx >= 0 ? v[idx] : null;
   const item = { word, senses, meanings, translation: meanings.join(' / '), direction, context, part: senses[0]?.pos || old?.part || '', example: senses[0]?.example || old?.example || '', added: old?.added || new Date().toISOString().slice(0, 10), meaningStatus: meanings.length ? 'ready' : 'pending', meaningFormatVersion: meanings.length ? 1 : 0, needsMeaningStandardization: false };
   if (idx >= 0 && v[idx]) v[idx] = { ...v[idx], ...item };

@@ -216,6 +216,7 @@ function openSettings(targetSection = '') {
       <div style="font-size:14px;font-weight:600;margin-bottom:8px">❓ 帮助与反馈</div>
       <a href="help.html" class="settings-help-link">📘 打开帮助文档</a>
       <button data-action="open-feedback" class="settings-help-link" style="margin-left:6px;cursor:pointer">💬 提交反馈</button>
+      <button data-action="export-debug" class="settings-help-link">导出调试快照</button>
     </div>
 
     <div class="settings-about" data-section="about">
@@ -359,6 +360,7 @@ function openSettings(targetSection = '') {
     </div>
     <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)" data-section="tts">
         <div style="font-size:13px;font-weight:600;margin-bottom:8px">🔊 TTS 设置</div>
+        ${renderVoicePicker()}
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;margin-bottom:8px">
           <input type="checkbox" id="setChatVoiceAutoTts" ${getSetting('chatVoiceAutoEnableTts', true) ? 'checked' : ''}> 进入 Chat 语音模式时自动开启朗读
         </label>
@@ -461,6 +463,7 @@ function openSettings(targetSection = '') {
         </optgroup>
       </select></label>
       <div style="font-size:11px;color:var(--muted);margin:4px 0 8px">来源依据 Feeder RSS 清单；能否提取全文取决于媒体当前的文章页面。</div>
+      <label class="eye-option"><input id="setEyeCare" type="checkbox" ${getSetting('eyeCare',false) ? 'checked' : ''}> 护眼模式 · 降低白底亮度，使用暖色背景</label>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
         <input type="checkbox" id="setReadingGlossary" ${getSetting('readingShowGlossary', true) === false ? '' : 'checked'} style="width:16px;height:16px">
         为超纲难词显示中文释义
@@ -1108,6 +1111,7 @@ function saveSettings() {
   setSetting('musicAutoNext', musicAutoNextSetting);
   setSetting('ttsDuckMusic', ttsDuckSetting);
   setSetting('ttsDuckRatio', ttsDuckRatioSetting);
+  const {ttsVoice, eyeCare} = saveReadingPreferences();
   setSetting('ttsRate', ttsRateSetting);
   setSetting('speakingSyncRecordings', speakingSyncRecordings);
   setSetting('speakingAllowPause', speakingAllowPause);
@@ -1161,6 +1165,7 @@ function saveSettings() {
     musicMode: musicMode(),
     musicVolume: musicVolumeSetting,
     musicTrack: Number.isInteger(musicTrackSetting) ? musicTrackSetting : 0,
+    ttsVoice, eyeCare, ttsRate: ttsRateSetting,
     ttsDuckMusic: ttsDuckSetting,
     ttsDuckRatio: ttsDuckRatioSetting,
     userTopic,

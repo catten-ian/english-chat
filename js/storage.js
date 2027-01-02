@@ -529,6 +529,7 @@ const SYNCED_SETTING_KEYS = [
   'trQuestionRegex',  // 翻译题目正则筛选
   'progressTrendRange', // 翻译得分趋势时间范围
   'dictHistory',      // 查词历史（上限 12 条）
+  'eyeCare', 'readingOpacity', 'ttsVoice',
   'vocabAutoLemma',   // 划词加入生词本时保守还原动词原形
   'ankiVocabPhase',   // 生词卡两阶段进度
   'ankiStreak',       // 连续学习天数

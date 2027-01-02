@@ -73,6 +73,18 @@ function vocabAnswerFormat(answer) {
   return count === 1 ? '答案形式：1 个单词' : '答案形式：词组（' + count + ' 个单词）';
 }
 
+function vocabPromptMeaning(item) {
+  const focus = item.senses?.filter(s => s.focus && s.text) || [];
+  return focus.length ? focus.map(s => s.text).join('\n') : item.senses?.map(s => s.text).join('\n') || item.translation || item.meaning || '';
+}
+
+function vocabCompleteBack(back, item) {
+  if (!item?.senses?.length) return back;
+  const base = back.replace(/<br>全部释义：[\s\S]*?<!--end-senses-->/g, '');
+  const definitions = item.senses.map(s => (s.focus ? '★ ' : '') + [s.pos, s.text].filter(Boolean).join(' '));
+  return base + '<br>全部释义：' + definitions.map(s => esc(s)).join('；') + '<!--end-senses-->';
+}
+
 function vocabFrontText(meaning, answer) {
   const clean = normalizeVocabMeaning(meaning, answer);
   return clean ? clean + '\n\n' + vocabAnswerFormat(answer) : '';
@@ -301,6 +313,7 @@ async function processAnalysisForAnki(parsed, userText) {
   // 生词卡片（默写题型：中文释义→默写英文）
   if (vocabOn && parsed.new_words && parsed.new_words.length) {
     const notes = [];
+    const savedWords = new Map((typeof getVocab === 'function' ? getVocab() : []).map(v => [v.word.toLowerCase(), v]));
     for (const w of parsed.new_words) {
       let word, meaning, example;
       if (typeof w === 'string') { word = w; const p = w.split(/[—\-–]/); meaning = p.length > 1 ? p[1].trim() : ''; }
@@ -308,7 +321,8 @@ async function processAnalysisForAnki(parsed, userText) {
       if (!word) continue;
       const ctx = userText ? '\n\n💬 语境：' + (userText.substring(0, 120) || '') : '';
       // 默写题型的正面只放中文线索，并明确答案是单词还是词组。
-      const frontText = vocabFrontText(meaning, word);
+      const savedWord = savedWords.get(word.trim().toLowerCase());
+      const frontText = vocabFrontText(savedWord?.senses?.length ? vocabPromptMeaning(savedWord) : meaning, word);
       if (!frontText) continue;
       let backText = word;
       if (getSetting('ankiAutoAudio', false)) {
@@ -317,7 +331,7 @@ async function processAnalysisForAnki(parsed, userText) {
       }
       if (example) backText += '\n\n' + example;
       if (ctx) backText += '\n' + ctx;
-      notes.push({ deckName: ankiVocabDeck(), modelName: VOCAB_MODEL, fields: { Front: frontText, Back: backText }, tags: [ankiUserTag(), 'vocabulary'] });
+      notes.push({ deckName: ankiVocabDeck(), modelName: VOCAB_MODEL, fields: { Front: frontText, Back: vocabCompleteBack(backText, savedWord) }, tags: [ankiUserTag(), 'vocabulary'] });
     }
     total += notes.length;
     if (notes.length) {
@@ -693,7 +707,7 @@ async function ankiAttachAudio(text) {
   if (!text || !getSetting('ankiAutoAudio', false)) return '';
   const taskId = typeof registerAsyncTask === 'function' ? registerAsyncTask({ type: 'audio', label: 'Anki 卡片音频', stage: '生成音频' }) : null;
   try {
-    const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + ANKI_TTS_VOICE_ID, {
+    const res = await fetch((BACKEND_URL || '') + '/api/proxy/tts/' + (typeof defaultTtsVoice === 'function' ? defaultTtsVoice() : ANKI_TTS_VOICE_ID), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ text, model_id: ELEVEN_MODEL, voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.95 } })
@@ -759,7 +773,19 @@ async function pushAllToAnki() {
           if (!Array.isArray(page.data)) throw new Error('无法确认词汇卡片');
           for (const card of page.data) {
             const word = webReviewVocabAnswer(webReviewFieldText(card, 'Back'), webReviewFieldRaw(card, 'Front'));
-            if (word) existingWords.add(word.trim().toLowerCase());
+            if (!word) continue;
+            const key = word.trim().toLowerCase();
+            existingWords.add(key);
+            const item = vocabByWord.get(key);
+            if (!item?.senses?.length || !Number.isInteger(card.version) || !card.id || typeof card.fields?.Back !== 'string') continue;
+            const front = vocabFrontText(vocabPromptMeaning(item), word);
+            const back = vocabCompleteBack(card.fields.Back, item);
+            if (!front || !card.fields.Front?.includes('答案形式：') ||
+                (front === card.fields.Front && back === card.fields.Back)) continue;
+            if (owner !== currentUser() || adapter !== nativeSchedulerAdapter) return;
+            await adapter.updateCard({card_id:card.id, expected_version:card.version,
+              fields:{...card.fields, Front:front, Back:back}, tags:card.tags});
+            vocabRepaired++;
           }
           query.offset += page.data.length;
           if (!page.data.length || query.offset >= (page.total ?? query.offset)) break;
@@ -786,7 +812,7 @@ async function pushAllToAnki() {
               // 历史版本会在缺少释义时把英文答案原样写到 Front。
               // 用当前生词本中的释义原位修复，保留原卡片的学习进度与排程。
               const local = vocabByWord.get(key);
-              const meaning = local && String(local.translation || local.meaning || '').trim();
+              const meaning = local && vocabPromptMeaning(local).trim();
               const localFrontMeaning = normalizeVocabMeaning(meaning || front, word);
               if (!localFrontMeaning) {
                 repairCandidates.push({ note: n, word, front });
@@ -795,10 +821,11 @@ async function pushAllToAnki() {
               const desiredFront = vocabFrontText(localFrontMeaning, word);
               // 不只修复「Front=英文答案」：旧版本也可能把完整词典条目存进 Front，
               // 只要能从本地释义得到规范正面，就原位更新并保留 Anki 排程。
-              if (desiredFront && front !== desiredFront && Number.isSafeInteger(n.noteId)) {
+              const desiredBack = vocabCompleteBack(back, local);
+              if (desiredFront && (front !== desiredFront || desiredBack !== back) && Number.isSafeInteger(n.noteId)) {
                 const updated = await ankiPostCall({
                   action: 'updateNoteFields', version: 6,
-                  params: { note: { id: n.noteId, fields: { Front: desiredFront } } }
+                  params: { note: { id: n.noteId, fields: { Front: desiredFront, Back: desiredBack } } }
                 });
                 if (updated && updated.ok && updated.result && !updated.result.result?.error) vocabRepaired++;
               }
@@ -828,7 +855,7 @@ async function pushAllToAnki() {
     const notes = [];
     for (const v of vocab) {
       if (!v.word) continue;
-      const meaning = v.translation || v.meaning || '';
+      const meaning = vocabPromptMeaning(v);
       const example = v.example || '';
       if (existingWords.has(v.word.trim().toLowerCase())) { vocabSkipped++; continue; }
       // 没有释义的条目无法形成有效默写题，也不能用英文答案充当正面。
@@ -841,6 +868,7 @@ async function pushAllToAnki() {
       }
       if (example) back += '\n\n' + example.replace(/\n/g, ' ').slice(0, 200);
       if (v.context && v.context !== example && v.context.trim().toLowerCase() !== v.word.trim().toLowerCase()) back += '\n\n💬 语境：' + v.context.replace(/\n/g, ' ').slice(0, 200);
+      back = vocabCompleteBack(back, v);
       const concept = vocabConceptId(v.word);
       const tags = [ankiUserTag(), 'vocabulary'];
       if (nativeMode && concept) {

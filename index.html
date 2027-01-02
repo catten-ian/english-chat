@@ -14,7 +14,7 @@
 <link rel="icon" type="image/jpeg" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 <link rel="apple-touch-icon" href="img/icons/favicon.jpg?v=86801939b1c983f8">
 
-<link rel="stylesheet" href="css/style.css?v=0fb2a2e54381f7bf">
+<link rel="stylesheet" href="css/style.css?v=f11390ceb9a3c918">
 <link rel="stylesheet" href="css/smart-learning-voice.css?v=45c4d1479756a6a4">
 <link rel="stylesheet" href="css/smart-learning-fields.css?v=5561ef6d62e4e766">
 <link rel="stylesheet" href="css/smart-learning.css?v=3cb6111fa81181bb">
@@ -32,7 +32,7 @@
 <script defer src="js/review-shell.js?v=385e2f790a69951f"></script>
 <link rel="stylesheet" href="css/beta-appearance.css?v=beta-language-practice">
 <link rel="stylesheet" href="css/fluent2.css?v=2">
-<script defer src="js/beta-appearance.js?v=beta-language-practice"></script>
+<script defer src="js/beta-appearance.js?v=8257fcbd887daeda"></script>
 <link rel="stylesheet" href="css/language-games.css?v=beta-language-practice">
 <link rel="stylesheet" href="css/book-reader.css?v=beta-practice-book">
 </head>
@@ -102,7 +102,7 @@
 
     <button class="debug-btn" data-action="open-settings" title="设置">⚙️ 设置</button>
 
-    <button class="debug-btn" data-action="export-debug" title="导出调试快照">🔧 调试</button>
+    <button class="debug-btn" data-action="open-feedback" title="反馈与建议">💬 反馈</button>
 
     <button class="debug-btn" data-action="go-home" title="返回首页">🏠 首页</button>
 
@@ -116,7 +116,7 @@
       <button class="mmm-item" data-action="toggle-music"><span class="fluent-nav-emoji" aria-hidden="true">🎵 </span>背景音乐</button>
       <button class="mmm-item" data-action="prompt-new-conv"><span class="fluent-nav-emoji" aria-hidden="true">🔄 </span>新对话</button>
       <button class="mmm-item" data-action="open-settings"><span class="fluent-nav-emoji" aria-hidden="true">⚙️ </span>设置</button>
-      <button class="mmm-item" data-action="export-debug"><span class="fluent-nav-emoji" aria-hidden="true">🔧 </span>调试快照</button>
+      <button class="mmm-item" data-action="open-feedback"><span class="fluent-nav-emoji" aria-hidden="true">💬 </span>反馈</button>
       <button class="mmm-item" data-action="go-home"><span class="fluent-nav-emoji" aria-hidden="true">🏠 </span>返回首页</button>
     </div>
 
@@ -354,6 +354,8 @@
 
         <span class="toolbar-spacer"></span>
 
+        <label class="rd-opacity">纸面不透明度 <input id="rdOpacity" type="range" min="0" max="100" step="5" value="100"><output id="rdOpacityValue">100%</output></label>
+        <button class="a-btn small" id="rdEdit" data-action="edit-reading" hidden>编辑文章</button>
         <button class="a-btn small" id="rdHlBtn" data-action="toggle-hl">🖍️ 高亮</button>
 
         <button class="a-btn small" id="rdNotesBtn" data-action="toggle-notes">📒 笔记 <span id="rdNoteCount" class="draft-indicator"></span></button>
@@ -381,7 +383,7 @@
 
               <button class="active" data-src="presets">📰 时政精选</button>
 
-              <button data-src="paste">📝 粘贴文章</button>
+              <button data-src="paste">📝 粘贴 / 导入</button>
 
               <button data-src="history">🕘 最近阅读</button>
 
@@ -401,6 +403,7 @@
 
                 <div class="reading-paste-form">
 
+                  <label class="rd-import">导入 Markdown 或纯文本（最多 1 MB）<input type="file" id="rdFile" accept=".md,.markdown,.txt,.mdown,text/plain,text/markdown"></label>
                   <input type="text" id="rdPasteTitle" placeholder="文章标题（可选）" aria-label="文章标题" />
 
                   <textarea id="rdPasteText" placeholder="在此粘贴英文文章..." aria-label="文章正文"></textarea>
@@ -1387,7 +1390,7 @@
 <script src="js/shanghai-2027-exam.js?v=14805367ddec7b71"></script>
 <script src="js/summary-bank.js?v=c6dd6503c548139c"></script>
 
-<script src="js/storage.js?v=221ab84da511a504"></script>
+<script src="js/storage.js?v=073e611ae09dcf37"></script>
 
 <!-- app.js 已按领域拆分到 js/app/。
      顺序不可调整：存在顶层 IIFE、事件绑定与 const 声明的执行顺序依赖。
@@ -1396,29 +1399,29 @@
 <script src="js/app/02-agents.js?v=474dee05aacf35e0"></script>
 <script src="js/app/03-parse.js?v=2d05b4e245b22c88"></script>
 <script src="js/app/04-chat-tree.js?v=2958f56ef4cbc634"></script>
-<script src="js/app/05-chat-view.js?v=73d587d901c11e3b"></script>
-<script src="js/app/06-anki.js?v=fluent2-chart"></script>
+<script src="js/app/05-chat-view.js?v=89a7074455614765"></script>
+<script src="js/app/06-anki.js?v=2ecaa0df56bbf7a6"></script>
 <script src="js/app/07-chat-actions.js?v=bbb54f54dc88cea6"></script>
-<script src="js/app/08-selection.js?v=909f158009d3479b"></script>
+<script src="js/app/08-selection.js?v=25283fe466442313"></script>
 <script src="js/app/09-gaokao.js?v=9960398cee086d21"></script>
 <script src="js/app/10-dictionary.js?v=24a6632fdb5ae3fc"></script>
 <script src="js/app/11-ui-panels.js?v=759b3024464ed57e"></script>
-<script src="js/app/12-settings.js?v=7b9bdb92ec1befd3"></script>
+<script src="js/app/12-settings.js?v=b776b3e992cd3b36"></script>
 <script src="js/app/13-banks.js?v=14dbddccecb1c55c"></script>
 <script src="js/shanghai_exam_bank.js?v=bec5ff4e42d8f4d4"></script>
 <script src="js/app/14-music.js?v=5df1c235007edd1a"></script>
 <script src="js/app/15-modes.js?v=beta-language-practice"></script>
-<script src="js/app/16-reading.js?v=5bcf27a6236f7624"></script>
+<script src="js/app/16-reading.js?v=ac4c91fa4e3c6306"></script>
 <script src="js/app/17-practice.js?v=dda8171c14303834"></script>
 <script src="js/app/18-games.js?v=dde66f8e54ee51ab"></script>
 <script src="js/language-games.js?v=beta-language-practice"></script>
-<script src="js/app/19-init.js?v=f790dbbf474003ab"></script>
+<script src="js/app/19-init.js?v=5e5d6a128787b874"></script>
 <script src="js/app/20-progress.js?v=79c03129f00f3b8c"></script>
 <script src="js/app/21-anki-tasks.js?v=d344dca9fd98f1b6"></script>
-<script src="js/app/22-web-review.js?v=c83193336bcfacf9"></script>
+<script src="js/app/22-web-review.js?v=5f0c014459aee2f3"></script>
 <script src="js/app/23-cost.js?v=4bf4076808bd2d87"></script>
 <script src="js/app/24-anki-templates.js?v=cf8dcf97b3f91f25"></script>
-<script src="js/app/25-feedback.js?v=55ab1fd95aeaa1d2"></script>
+<script src="js/app/25-feedback.js?v=9647fd143e001598"></script>
 <script src="js/app/26-game-reading.js?v=c89428077750640d"></script>
 <script src="js/app/27-strategist.js?v=d1a8d2c65968a567"></script>
 <script src="js/app/28-reading-exports.js?v=b92c1b43cef15190"></script>
@@ -1427,7 +1430,7 @@
 <script src="js/app/31-chat-modes.js?v=4529dfa948a8fa3e"></script>
 <script src="js/app/32-settings-import.js?v=78b236e4e80991cb"></script>
 <script src="js/app/33-translation-stats.js?v=77b1a7e25d7a20cf"></script>
-<script src="js/app/34-review-fsrs.js?v=656e0ca98beeb637"></script>
+<script src="js/app/34-review-fsrs.js?v=4be5be38c4cd64a9"></script>
 <script src="js/app/35-vocab-actions.js?v=1e0d804ca99bfb1b"></script>
 <script src="js/app/36-anki-quality.js?v=225b827d04cf1b5d"></script>
 <script src="js/app/37-translation-grading.js?v=5b8ab4703fddae82"></script>
@@ -1441,7 +1444,7 @@
 <script src="js/beta-reading-bank.js?v=c8df57c3a06faa32"></script>
 <script src="js/app/43-beta-revisions.js?v=9cd36837d486fe42"></script>
 <script src="js/app/44-beta-paper.js?v=fluent2-dashboard"></script>
-<script src="js/app/45-listening-player.js?v=d540e7557a8d6168"></script>
+<script src="js/app/45-listening-player.js?v=85e9627406f5b07a"></script>
 <script src="js/speaking-paper-bank.js?v=005429ab9cc24ca8"></script>
 <script src="js/app/46-speaking.js?v=2a5de3334277ed9d"></script>
 <script src="js/app/47-chat-voice.js?v=bfdbb361ad444112"></script>

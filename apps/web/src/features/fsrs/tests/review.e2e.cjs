@@ -361,6 +361,23 @@ async function checkReview() {
       await page.locator('#wg-vocab-status').filter({hasText:'take off'}).waitFor();
       await capture('vocab-world');
     }
+    {
+      const deck = await page.evaluate(()=>ankiVocabDeck());
+      const original = await api('notes',{deck,fields:{Front:'银行 / 河岸\n\n答案形式：1 个单词',Back:'bank'}});
+      await page.evaluate(async()=>{
+        await saveVocab([{word:'bank',senses:[{text:'银行'},{text:'河岸',focus:true}]}]);
+        await pushAllToAnki();
+      });
+      const readCard = async()=> (await api('cards/all',{deck_name:deck})).find(c=>c.id===original.id);
+      const updated = await readCard();
+      assert.match(updated.fields.Front,/河岸/);
+      assert.doesNotMatch(updated.fields.Front,/银行/);
+      assert.match(updated.fields.Back,/银行.*★ 河岸/);
+      assert.equal(updated.due_at,original.due_at);
+      assert.equal(updated.version,original.version+1);
+      await page.evaluate(()=>pushAllToAnki());
+      assert.equal((await readCard()).version,updated.version);
+    }
     assert.deepEqual(errors,[]);
     console.log('FSRS browser workflow passed');
   } finally {

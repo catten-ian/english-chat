@@ -91,6 +91,9 @@ registerAction('toggle-auto-read', function () { toggleAutoRead(); });
 registerAction('toggle-music', function () { toggleMusic(); });
 registerAction('prompt-new-conv', function () { promptNewConversation(); });
 registerAction('open-settings', function () { openSettings(); });
+registerAction('submit-feedback', function () { return submitFeedback(); });
+registerAction('preview-tts', function () { return previewDefaultVoice(this); });
+registerAction('edit-reading', function () { editReadingArticle(); });
 registerAction('open-feedback', function () { openFeedbackForm(); });
 registerAction('tr-question-mode-changed', function (e) { if (e.type === 'change') trSaveQuestionMode(this.value); });
 registerAction('tr-score-filter-toggled', function (e) { if (e.type === 'click') trSaveQuestionFilters(); });
@@ -833,6 +836,7 @@ input.addEventListener('keydown', function(e) {
       document.getElementById('homeUser').textContent = currentUser() || '';
       // 应用作答字体设置
       applyAnswerFontSettings();
+      applyReadingPreferences();
       // 作答框初始边缘留白
       ['wText', 'trInput', 'chDesc'].forEach(id => {
         const ta = document.getElementById(id);

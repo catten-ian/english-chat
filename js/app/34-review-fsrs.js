@@ -40,12 +40,18 @@ function webReviewVocabQuiz(word, meaning, example) {
   const savedMeaning = savedMeanings.length
     ? savedMeanings.join('\n')
     : String(saved && (saved.translation || saved.meaning) || '');
-  const resolvedMeaning = String(meaning || '').trim() || savedMeaning.trim();
+  const focus = saved?.senses?.filter(s => s.focus && s.text).map(s => s.text) || [];
+  const selected = focus.join('\n');
+  const resolvedMeaning = selected
+    ? (typeof normalizeVocabMeaning === 'function' ? normalizeVocabMeaning(selected,word) : selected)
+    : (saved?.meaningFormatVersion && savedMeaning.trim()) || String(meaning || '').trim() || savedMeaning.trim();
+  const all = saved?.senses?.map(s => (s.focus ? '★ ' : '') + s.text).join('；');
+  const fullMeaning = all || savedMeaning || resolvedMeaning;
   const validMeaning = webReviewValidVocabMeaning(resolvedMeaning);
   const invalidReason = !String(word || '').trim()
     ? '这张卡没有英文答案，暂时无法复习。'
     : (!validMeaning ? '这张卡没有中文释义，或释义内容无效；请跳过并在生词本修正后再复习。' : '');
-  return { type, word, meaning: resolvedMeaning, example, explanation: '', invalidReason };
+  return { type, word, meaning: resolvedMeaning, fullMeaning, example, explanation: '', invalidReason };
 }
 
 function webReviewValidVocabMeaning(meaning) {

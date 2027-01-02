@@ -1509,6 +1509,7 @@
       if (event.detail.update) {
         if (lookup?.word === event.detail.word) {
           lookup.meaning = event.detail.meaning;
+          lookup.card = event.detail.card;
           cardMeaning.textContent = lookup.meaning;
           card.title = lookup.meaning;
         }
@@ -1528,12 +1529,14 @@
 
     function saveCard() {
       if (!lookup || typeof quickAddVocab !== 'function') return;
-      const { word, meaning = '' } = lookup;
+      const { word, meaning = '', card: selection } = lookup;
+      if (typeof tipLookupController !== 'undefined' && tipLookupController && word === tipSelected) return;
       const active = document.activeElement === card;
       const from = card.getBoundingClientRect();
       const to = notebook.querySelector('.beta-desk-object').getBoundingClientRect();
       lookup = undefined;
-      quickAddVocab(word, meaning);
+      if (selection && typeof saveSelectionEntry === 'function') saveSelectionEntry(selection);
+      else quickAddVocab(word, meaning);
       card.hidden = true;
       if (typeof hideTip === 'function') hideTip();
       if (typeof closeReadingTip === 'function') closeReadingTip();
