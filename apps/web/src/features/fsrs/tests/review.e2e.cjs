@@ -44,6 +44,8 @@ async function checkReview() {
       localStorage.setItem('ai_en_user','test');
       localStorage.setItem('ai_en_native_scheduler_mode','1');
     },token);
+    // The local fixture serves the release snapshot at / without the channel proxy.
+    await page.route(url+'/english-dev/**',route=>route.continue({url:route.request().url().replace(url+'/english-dev/',url+'/')}));
     await page.goto(url);
     console.log(page.url(),await page.title());
     assert.equal(await page.locator('vite-error-overlay').count(),0);
